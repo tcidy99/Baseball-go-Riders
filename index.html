@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -4539,8 +4539,8 @@ function drawTrans(){
 
 /* ================= 语言：中文 / English ================= */
 // 画面上的中文文字统一经过 tr() 翻译：先套固定句式，再按词组替换（长词组优先）
-let lang='zh';
-try{lang=localStorage.getItem('bb-lang')||((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en');}catch(e){}
+let lang='en';
+try{lang=localStorage.getItem('bb-lang')||'en';}catch(e){}
 const TRX=[
   [/打到第 (\d+) 局/g,'reached inning $1'],[/打了 (\d+) 局/g,'$1 innings'],[/打 (\d+) 局/g,'play $1 innings'],
   [/第 (\d+) \/ (\d+) 局/g,'Inning $1/$2'],[/第 (\d+) 局上/g,'Top $1'],[/第 (\d+) 局下/g,'Bottom $1'],[/第 (\d+) 局/g,'Inning $1'],[/失 1 分/g,'1 run allowed'],

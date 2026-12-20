@@ -1,18 +1,20 @@
 # Baseball, Go Riders!
 
-Rough Riders 10U 棒球网页游戏，单文件 HTML，仅供内部分享。
+A 10U baseball web game for the Rough Riders, in a single HTML file. For internal sharing only.
 
-## 怎么玩
+## How to play
 
-- 直接用浏览器打开 `index.html` 即可，不需要安装或服务器。
-- 也可以在仓库设置里打开 GitHub Pages（Settings → Pages → Deploy from a branch → `main` / root），用生成的网址在线玩。
+- Open `index.html` in a browser. Nothing to install and no server needed.
+- To play online, turn on GitHub Pages under Settings → Pages → Deploy from a branch → `main` / root, then open the link it gives you.
 
-## 玩法
+The game starts in English. Use the 中文 button at the top to switch to Chinese; the choice is remembered in that browser.
 
-- **快速比赛**：随机匹配一支 10U 对手，打 3 局。选当投手或捕手：上半局投球或接球并守备，下半局打击。
-- **锦标赛**：USSSA 赛制，小组赛后按种子分金、银、铜组单淘汰。
-- **单项练习**：全场守备、本垒捕手、投手、击球手。
+## Modes
 
-游戏设置和进度保存在各自浏览器的本地存储里，互不影响。
+- **Quick game**: a random 10U opponent and a full 3-inning game. Pick pitcher or catcher: pitch or catch and field in the top half, bat in the bottom half.
+- **Tournament**: USSSA style. Pool games, then seeded Gold / Silver / Bronze single-elimination brackets.
+- **Practice**: fielding, catcher, pitcher and batter on their own.
 
-页面会从 Google Fonts 加载字体；离线时会换成系统字体，不影响游戏。
+Settings and progress are saved in each player's own browser, so one player's changes don't affect anyone else.
+
+The page loads a font from Google Fonts. Offline, it falls back to a system font and the game still works.
