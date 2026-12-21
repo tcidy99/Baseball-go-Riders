@@ -185,6 +185,31 @@ button{font:inherit;cursor:pointer}
 @media(max-width:900px){.modes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.modes{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.mode{padding:10px 12px}.mode span{font-size:14px}.card ul{font-size:14px}}
+
+#trialGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#trials .card{width:min(750px,100%);max-width:750px;padding:10px}
+.trialChoice{font:inherit;text-align:left;cursor:pointer;border:1px solid #536886;background:linear-gradient(120deg,#173961,#101d36);border-radius:12px;color:white;padding:11px 14px}
+.trialChoice small{float:right;color:#ffdc75;font-weight:bold;letter-spacing:.05em}
+.trialChoice b{display:block;color:#bcff70;font-size:17px}
+.trialChoice span{display:block;font-size:13px;line-height:1.4;margin-top:5px}
+.trialChoice:hover,.trialChoice:focus-visible{border-color:#bcff70;background:#224773}
+#seasonPanel .card{width:min(800px,100%);padding:8px 14px;max-width:800px}
+#seasonData{text-align:left;color:#d8e6ff;font-size:14px;overflow:auto}
+#seasonData table{width:100%;border-collapse:collapse;background:#102241;border-radius:10px}
+#seasonData th,#seasonData td{white-space:nowrap;padding:6px;text-align:right;border-bottom:1px solid #ffffff21}
+#seasonData th{color:#adff63}#seasonData :is(th,td):first-child{text-align:left}
+#seasonData .schedule{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:10px 0}
+.schedule div{padding:6px;background:#163151;border-radius:6px}
+.schedule .now{color:#cdff87;box-shadow:inset 0 0 0 1px #bbff83}
+.schedule b{float:right}
+#seasonPanel .controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#seasonPanel button{margin:4px 0;padding:6px 15px;min-height:36px}
+#seasonPanel button[hidden]{display:none}
+#trialNav{grid-column:1/-1;display:flex;gap:10px}
+#trialNav .go{flex:1;margin:0;font-size:16px;min-height:38px;padding:7px 4px;border-radius:10px}
+#trialNav #mSeason{background:#ffd669}
+#mTrials{margin:0;min-height:38px;border-radius:10px}
+@media(max-width:620px){#trialGrid{grid-template-columns:1fr}.trialChoice{padding:8px}}
 </style>
 </head>
 <body>
@@ -205,6 +230,7 @@ button{font:inherit;cursor:pointer}
       <canvas id="cv"></canvas>
       <div id="vsOv" hidden></div>
       <div class="overlay" id="pauseOv" hidden><div><h2 style="margin:0 0 14px">⏸ 已暂停</h2><button class="go" id="resumeBtn">▶ 继续</button><p class="small" style="opacity:.7;margin-top:12px">按 Tab 键也可以暂停 / 继续</p></div></div>
+      <button id="redoPlay" class="go" hidden style="position:absolute;left:50%;transform:translateX(-50%);bottom:7%;z-index:4;padding:7px 14px;font-size:14px;min-height:36px"></button>
       <button class="dive" id="diveBtn" aria-label="飞扑">飞扑</button>
       <div class="overlay" id="menu">
         <div class="card wide">
@@ -212,7 +238,7 @@ button{font:inherit;cursor:pointer}
           <div class="modes">
             <button class="mode feat" id="mGame"><svg class="pic" viewBox="-60 0 280 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="-60" width="280" height="96" fill="#1d3b78"/><g fill="#ffffff22"><circle cx="-40" cy="52" r="1.4"/><circle cx="-20" cy="46" r="1.4"/><circle cx="0" cy="42" r="1.4"/><circle cx="12" cy="40" r="1.4"/><circle cx="24" cy="36" r="1.4"/><circle cx="36" cy="33" r="1.4"/><circle cx="124" cy="33" r="1.4"/><circle cx="136" cy="36" r="1.4"/><circle cx="148" cy="40" r="1.4"/><circle cx="160" cy="42" r="1.4"/><circle cx="180" cy="46" r="1.4"/><circle cx="200" cy="52" r="1.4"/></g><path d="M-60 66 Q80 24 220 66 V96 H-60Z" fill="#2f8f3a"/><path d="M80 94 L114 72 L80 52 L46 72Z" fill="#c98b54"/><path d="M80 88 L106 72 L80 58 L54 72Z" fill="#3aa346"/><circle cx="80" cy="73" r="3.5" fill="#c98b54"/><g fill="#fff"><rect x="103" y="69" width="5" height="5" transform="rotate(45 105.5 71.5)"/><rect x="77.5" y="55" width="5" height="5" transform="rotate(45 80 57.5)"/><rect x="52" y="69" width="5" height="5" transform="rotate(45 54.5 71.5)"/><path d="M77 87 H83 V89 L80 91 L77 89Z"/></g><g stroke="#0b1530" stroke-width="1"><circle cx="80" cy="70" r="3" fill="#8ef02b"/><circle cx="98" cy="64" r="3" fill="#8ef02b"/><circle cx="62" cy="64" r="3" fill="#8ef02b"/><circle cx="86" cy="86" r="3" fill="#ff6b6b"/></g><rect x="44" y="7" width="72" height="24" rx="5" fill="#0b1530" stroke="#8ef02b" stroke-width="1.5"/><text x="80" y="24" text-anchor="middle" font-family="ZCOOL KuaiLe,system-ui" font-size="14" fill="#d2ff8f">RR 3 : 2</text></svg><b>快速比赛</b><span>随机匹配一支 10U 对手，打 3 局完整比赛。只要选当投手还是捕手就马上开打：上半局投球或接球并守备，下半局打击。</span><small>投球、守备和击球的操作同下面几种模式</small></button>
             <button class="mode feat" id="mTour"><svg class="pic" viewBox="-60 0 280 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="-60" width="280" height="96" fill="#1a2d55"/><g stroke="#9fb3cc" stroke-width="2" fill="none" opacity=".8"><path d="M8 18 H26 V38 H8 M26 28 H42 M8 58 H26 V78 H8 M26 68 H42 M42 28 V68 M42 48 H56"/><path d="M152 18 H134 V38 H152 M134 28 H118 M152 58 H134 V78 H152 M134 68 H118 M118 28 V68 M118 48 H104"/></g><g transform="translate(80 0)"><path d="M-12 26 Q-24 26 -22 36 Q-20 44 -11 45" stroke="#ffd23f" stroke-width="3.5" fill="none"/><path d="M12 26 Q24 26 22 36 Q20 44 11 45" stroke="#ffd23f" stroke-width="3.5" fill="none"/><path d="M-15 20 H15 V34 Q15 54 0 56 Q-15 54 -15 34Z" fill="#ffd23f"/><path d="M-9 22 V36 Q-9 48 -2 52" stroke="#fff6" stroke-width="3" fill="none"/><rect x="-3" y="55" width="6" height="11" fill="#e0a91f"/><rect x="-13" y="66" width="26" height="8" rx="2" fill="#e0a91f"/><text y="42" text-anchor="middle" font-size="14" fill="#b07a10">★</text></g><g fill="#8ef02b"><circle cx="20" cy="88" r="2"/><circle cx="80" cy="88" r="2"/><circle cx="140" cy="88" r="2"/></g></svg><b>锦标赛模式</b><span>参照 USSSA 赛制打一届 10U 锦标赛（每届随机起名、随机抽 21 支对手）：先打 2 场 pool play，按战绩排种子分进金、银、铜牌组，再打单败淘汰赛争冠军。其他球队的比赛电脑模拟。</span><small>进度自动保存，可以随时回来接着打</small></button>
-            <p class="modeSec">单项练习 · 选一个位置</p>
+            <div id="trialNav"><button class="go" id="mTrials">★ Clutch challenges</button><button class="go" id="mSeason">Riders season</button></div><p class="modeSec">单项练习 · 选一个位置</p>
             <button class="mode" id="mFly"><svg class="pic" viewBox="0 0 160 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="160" height="96" fill="#2a7f35"/><path d="M80 96 L4 30 Q80 -14 156 30Z" fill="#35a043"/><path d="M80 92 L104 68 L80 44 L56 68Z" fill="#c98b54"/><path d="M80 86 L98 68 L80 50 L62 68Z" fill="#3aa346"/><g fill="#fff"><rect x="101" y="65" width="5" height="5" transform="rotate(45 103.5 67.5)"/><rect x="77.5" y="42" width="5" height="5" transform="rotate(45 80 44.5)"/><rect x="54" y="65" width="5" height="5" transform="rotate(45 56.5 67.5)"/></g><path d="M80 88 Q68 10 46 22" stroke="#fff" stroke-width="2" stroke-dasharray="4 3" fill="none"/><circle cx="46" cy="22" r="3" fill="#fff"/><circle cx="44" cy="26" r="5" fill="#8ef02b" stroke="#0b1530" stroke-width="1.5"/><path d="M50 30 L74 42" stroke="#ffd23f" stroke-width="3" stroke-linecap="round"/><path d="M78 44 L70 43 L74 37Z" fill="#ffd23f"/><circle cx="80" cy="44" r="4" fill="#8ef02b" stroke="#0b1530" stroke-width="1.5"/></svg><b>全场守备</b><span>对手击出高飞、平飞或地滚球，你操控离球最近的守备员把球接住，再决定传一垒、二垒、三垒、本垒还是投手——封杀、触杀、双杀全看你的判断。</span><small>方向键 / 拖动移动 · 空格飞扑 · 1–5 或点垒包传球</small></button>
             <button class="mode" id="mCatch"><svg class="pic" viewBox="0 0 160 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="160" height="96" fill="#1d3b78"/><path d="M0 62 H160 V96 H0Z" fill="#c98b54"/><path d="M0 62 Q80 50 160 62" fill="#2f8f3a"/><rect x="56" y="10" width="48" height="50" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 3" opacity=".7"/><g stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".6"><path d="M128 8 L104 26"/><path d="M138 16 L112 32"/><path d="M122 2 L104 16"/></g><circle cx="98" cy="34" r="7" fill="#fff"/><path d="M93 30 Q98 34 94 39 M103 29 Q98 34 102 39" stroke="#e33" stroke-width="1.2" fill="none"/><ellipse cx="62" cy="50" rx="8" ry="13" transform="rotate(-25 62 50)" fill="#7a4a22"/><ellipse cx="80" cy="44" rx="19" ry="17" fill="#8b5a2b"/><ellipse cx="81" cy="45" rx="10" ry="8" fill="#5e3a1a"/><g stroke="#d9b07a" stroke-width="1.5"><path d="M66 32 L70 36 M74 28 L76 33 M84 27 L84 32 M93 30 L90 34"/></g><path d="M66 86 H94 L98 90 L80 96 L62 90Z" fill="#fff"/></svg><b>本垒捕手</b><span>蹲在本垒后接投手的各种变化球，偷好球、挡暴投，还要传二垒刺杀盗垒的跑者。球进手套那一拍要点左键合上手套。</span><small>鼠标移动手套 · 左键合手套 / 传球 · 手机点「接！」</small></button>
             <button class="mode" id="mPitch"><svg class="pic" viewBox="0 0 160 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="160" height="96" fill="#1d3b78"/><path d="M0 70 Q80 58 160 70 V96 H0Z" fill="#2f8f3a"/><ellipse cx="30" cy="80" rx="27" ry="7" fill="#c98b54"/><g stroke-linecap="round" fill="none"><path d="M30 62 L21 79 M30 62 L41 77" stroke="#d9d9d9" stroke-width="5"/><path d="M30 46 L30 62" stroke="#8ef02b" stroke-width="9"/><path d="M30 48 L20 55" stroke="#8ef02b" stroke-width="4.5"/><path d="M30 48 L40 40 L45 31" stroke="#f2c9a0" stroke-width="4"/></g><circle cx="18" cy="56" r="3.5" fill="#8b5a2b"/><g transform="translate(30 39)"><circle r="6" fill="#f2c9a0"/><path d="M-6.5 -1 A6.5 6.5 0 0 1 6.5 -1 L9 0 L-6.5 0Z" fill="#14244a"/></g><circle cx="46" cy="29" r="3" fill="#fff"/><path d="M50 28 Q100 12 130 50" stroke="#ffd23f" stroke-width="2" stroke-dasharray="4 3" fill="none"/><circle cx="132" cy="52" r="9" fill="none" stroke="#ff5c5c" stroke-width="2"/><path d="M132 40 V64 M120 52 H144" stroke="#ff5c5c" stroke-width="1.5"/><defs><linearGradient id="mpG" x1="0" x2="1"><stop offset="0" stop-color="#8ef02b"/><stop offset=".6" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff5c5c"/></linearGradient></defs><rect x="62" y="84" width="80" height="7" rx="3.5" fill="url(#mpG)"/><rect x="120" y="81" width="3" height="13" rx="1" fill="#fff"/></svg><b>投手</b><span>站上投手丘：选球种、瞄准捕手手套，用力量和准度条把球投出去。变换球速、投边角、用变化球骗打者出棒，投 3 局看能三振几个。</span><small>1–3 选球种 · 鼠标瞄准 · 点击三下投球</small></button>
@@ -271,13 +297,19 @@ button{font:inherit;cursor:pointer}
           <p class="small">形象只保存在这台设备的浏览器里，比赛的打者、球星卡和夺冠合照都会用到。</p>
         </div>
       </div>
+      <div class="overlay" id="seasonPanel" hidden><div class="card">
+          <h2 id="seasonTitle"></h2>
+          <div class="controls"><button class="go" id="seasonPitch"></button><button class="go" id="seasonCatch"></button><button class="go" id="seasonNew"></button><button class="ghost" id="seasonBack"></button></div>
+          <div id="seasonData"></div>
+        </div></div>
+      <div class="overlay" id="trials" hidden><div class="card"><h2 id="trialTitle"></h2><div id="trialGrid"></div><button class="ghost" id="trialBack"></button></div></div>
       <div class="overlay" id="over" hidden>
         <div class="card">
           <h2 id="overTitle">三振出局</h2>
           <div class="big" id="final">0</div>
           <p id="overInfo"></p>
           <button class="go" id="againBtn">再来一局</button>
-          <button class="ghost" id="menuBtn">回主菜单</button>
+          <button class="ghost" id="moreTrials" hidden></button><button class="ghost" id="menuBtn">回主菜单</button>
         </div>
       </div>
     </div>
@@ -681,7 +713,21 @@ function say(x,y,t,c,size){ // 飘字：附近已经有字就往上错开，避�
   x=Math.max(90,Math.min(W-90,x));texts.push({x,y,t,c:c||'#fff',s:size||26,life:1.2});commentFrom(t);}
 function burst(x,y,c,n){for(let i=0;i<(n||16);i++){const a=Math.random()*7,v=rnd(60,220);fx.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-60,life:rnd(.4,.8),c});}}
 
+let playSession=0;
+function scheduleHalf(ms){
+  const game=GAME,half=game.half,inning=game.inning;
+  setTimeout(()=>{
+    if(GAME===game&&!game.over&&state==='play'&&game.half===half&&game.inning===inning)halfOver();
+  },ms);
+}
+function endPracticeAfter(ms){
+  if(D.endQueued)return;
+  D.endQueued=true;
+  const round=D,session=playSession;
+  setTimeout(()=>{if(playSession===session&&D===round&&!GAME&&state==='play')gameOver();},ms);
+}
 function gameOver(){
+  $('redoPlay').hidden=true;
   if(state!=='play')return;state='over';
   const nb=score>best;if(nb){best=score;try{localStorage.setItem(bestKeyOf(mode),best)}catch(e){}}
   $('final').textContent=score;$('overTitle').textContent=GAME?(gSum('us')>gSum('them')?'胜利！':gSum('us')<gSum('them')?'惜败':'平局')+(nb?' · 新纪录':''):nb?'新纪录！':'比赛结束';
@@ -708,6 +754,7 @@ function clutchUpdate(dt){
 function drawClutch(){if(CLUTCH<3)return;const a=.25+.15*Math.sin(time*6);const g=ctx.createRadialGradient(450,300,220,450,300,560);g.addColorStop(0,'rgba(226,65,47,0)');g.addColorStop(1,'rgba(226,65,47,'+a*(CLUTCH>=4?1:.6)+')');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillStyle='#ffb3a8';ctx.fillText(CLUTCH>=4?'⚡ 关键时刻 ⚡':'关键时刻',450,H-14);}
 function update(dt){
+  if(drill?.result){trialStep(dt);return;}
   time+=dt;
   if(state==='play'&&(mode==='bat'||mode==='pitch'))clutchUpdate(dt);
   // 最紧张的时候，投出去的那一球稍微慢放
@@ -717,6 +764,7 @@ function update(dt){
   if(state==='play'&&mode==='fly')dUpdate(dt);
   if(state==='play'&&mode==='bat')bUpdate(dt);
   if(state==='play'&&mode==='pitch')pmUpdate(dt);
+  if(drill)trialStep(dt);
   for(const f of fx){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=300*dt;f.life-=dt;}fx=fx.filter(f=>f.life>0);
   for(const t of texts){t.y-=40*dt;t.life-=dt;}texts=texts.filter(t=>t.life>0);
   for(const b of dead){b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;b.vz-=500*dt;if(b.z<0){b.z=0;b.vz*=-.45;b.vx*=.7;b.vy*=.7;}b.life-=dt;}dead=dead.filter(b=>b.life>0);
@@ -730,7 +778,7 @@ function draw(){
   ctx.setTransform(dpr,0,0,dpr,sx*scale*dpr,sy*scale*dpr);
   ctx.setTransform(scale*dpr,0,0,scale*dpr,sx*scale*dpr,sy*scale*dpr);
   if(mode==='catch')cDraw();else if(mode==='bat')bDraw();else if(mode==='pitch')pmDraw();else dDraw();
-  drawFx();drawClutch();drawCaption();
+  drawFx();drawClutch();drawCaption();trialHUD();coachDraw();
   if(GAME&&GAME.trans)drawTrans();
   else if(GAME&&state==='play'&&!(mode==='pitch'&&PM&&PM.view==='mound')){ctx.fillStyle='#0b1530e6';ctx.beginPath();ctx.font='bold 15px system-ui';{const ww=Math.max(184,2*(ctx.measureText(gSum('them')+' '+oppShort()).width+24));ctx.roundRect(W/2-ww/2,H-40,ww,30,15);}ctx.fill();ctx.textAlign='center';ctx.font='bold 15px system-ui';ctx.fillStyle='#8ef02b';ctx.textAlign='right';ctx.fillText('RR '+gSum('us'),W/2-8,H-20);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(':',W/2,H-20);ctx.fillStyle='#ff9b8f';ctx.textAlign='left';ctx.fillText(gSum('them')+' '+oppShort(),W/2+8,H-20);ctx.textAlign='center';}
 }
@@ -802,7 +850,8 @@ function fw(X,Y){const b=(X-450)/FOC,a=(Y-YC)/FOC,f=CAM.f,r=CAM.r,u=CAM.u,C=CAM.
 function camUpdate(dt){
   let px=0,py=80,zt=1;const b=D&&D.ball;
   const trot=D&&b&&b.st==='dead'&&D.runners.some(r=>r.hr);
-  if(trot){ // 全垒打绕垒：镜头拉低对准内野，本垒和四个垒包都在画面里
+  if(D&&D.rrParty&&D.rrParty.t>=0){px=D.rrParty.x;py=D.rrParty.y;zt=.49;}
+  else if(trot){ // 全垒打绕垒：镜头拉低对准内野，本垒和四个垒包都在画面里
     px=0;py=48;zt=1.12;
   }else if(D&&D.phase==='live'&&b){
     if(b.st==='air'){px=L(b.x,b.lx,.65);py=L(b.y,b.ly,.65);}
@@ -831,7 +880,7 @@ const RS=23,FSP=27,THR=125,REL_T=.45,TS=1,MAXRUNS=5;
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 // 传球飞行时间：长传要带弧度、常常弹地一次，超过 160 英尺越远越慢
 // 难度：新手（长子弹时间、显示来得及/来不及）/ 普通 / 专家（没有子弹时间、球员和真人一样快、传球会失误）
-const DIFF={easy:{n:'新手',cj:[.05,.1,.16],ctl:.8,bullet:8,hints:true,terr:0,bat:1.12,meter:.85,fs:1},normal:{n:'普通',cj:[.03,.065,.11],ctl:1,bullet:2,hints:false,terr:.03,bat:1,meter:1,fs:.9},hard:{n:'专家',cj:[.02,.045,.08],ctl:1.2,noRing:true,bullet:0,hints:false,terr:.06,bat:.9,meter:1.15,fs:.84}};
+const DIFF={easy:{n:'新手',flight:1.10,cj:[.05,.1,.16],ctl:.8,bullet:8,hints:true,terr:0,bat:1.12,meter:.85,fs:1},normal:{n:'普通',flight:.78,cj:[.03,.065,.11],ctl:1,bullet:2,hints:false,terr:.03,bat:1,meter:1,fs:.9},hard:{n:'专家',flight:.57,cj:[.02,.045,.08],ctl:1.2,noRing:true,bullet:0,hints:false,terr:.06,bat:.9,meter:1.15,fs:.84}};
 let diffK='normal';try{diffK=localStorage.getItem('bb-diff')||'normal';}catch(e){}if(!DIFF[diffK])diffK='normal';
 const DF=()=>DIFF[diffK];
 const BSTOP=24; // 本垒后挡网离本垒的距离（英尺）
@@ -865,9 +914,44 @@ function dMult(){return 1+Math.min(combo,8)*.25;}
 function flyLead(rr,b){const bp=BASE[rr.base],d=Math.hypot(b.lx-bp[0],b.ly-bp[1]);
   const tt=REL_T+(d>MAXTHR?thrT(MAXTHR*.6)+thrT(d-MAXTHR*.6)+.35:thrT(d));
   return Math.max(8,Math.min(55,rs(rr)*(tt-.4)*.85));}
+let practicePlay=null;
+function repeatPlay(){
+  if(!practicePlay||PAUSED||mode!=='fly'||GAME||drill||!['over','play'].includes(state)||D.phase!=='end'||D.replay)return;
+  const p=practicePlay;
+  dReset();Object.assign(D,structuredClone(p.before),{phase:'pre',timer:.7,repeat:p.spec});
+  score=p.points;combo=p.combo;errors=D.runs;level=D.inning;
+  state='play';$('over').hidden=true;$('redoPlay').hidden=true;fx=[];texts=[];hud();
+}
+$('redoPlay').onclick=repeatPlay;
+function coachDraw(){
+  const active=state==='play'&&mode==='fly'&&!GAME&&!drill&&practicePlay&&D.phase==='end'&&!D.replay&&!PAUSED;
+  const btn=$('redoPlay');
+  if(btn.hidden===!!active)btn.hidden=!active;
+  if(!active)return;
+  const first=D.firstThrow;
+  const label=Z('同球重试','Retry play')+' · R';
+  if(btn.textContent!==label)btn.textContent=label;
+  const tip=D.playOuts>=2?Z('漂亮的双杀！','Great double play!'):
+    D.playOuts?Z('拿到出局！','Out recorded!'):
+    D.foul?Z('界外球','Foul ball'):
+    !D.touched?Z('先到落点，再准备接球','Get to the landing spot early'):
+    !first?Z('接稳后按 1–4 传垒','Use 1–4 to throw after the catch'):
+    D.runs>practicePlay.before.runs&&first!==4?Z('留意冲本垒的跑者','Watch the runner heading home'):
+    Z('试试更早出手','Try an earlier release');
+  const line=(first?Z('首传 ','First throw ')+(first===4?Z('本垒','Home'):first)+'   ·   ':'')+tip+
+    (D.margin!=null?'   ·   '+(D.margin>=0?Z('早 ','Ahead '):Z('晚 ','Late '))+Math.abs(D.margin).toFixed(2)+' s':'');
+  ctx.save();ctx.textAlign='center';ctx.font='bold 16px system-ui';ctx.fillStyle='#071936ed';
+  ctx.beginPath();ctx.roundRect(223,433,454,38,11);ctx.fill();ctx.fillStyle='#dcffab';ctx.fillText(line,450,458,428);ctx.restore();
+}
 function hitBall(spec,quiet){
+  if(mode==='fly'&&!drill&&!GAME){
+    spec=spec||D.repeat;D.repeat=null;
+    const {inning,outs,runs,tot,batterNo,runners,fl}=D;
+    practicePlay={before:structuredClone({inning,outs,runs,tot,batterNo,runners,fl}),points:score,combo};
+  }
+  D.firstThrow=null;D.margin=null;D.celebrate=null;
   D.arr={};D.catchAt={};D.replayDone=false;D.replay=null;D.rpPend=null; // 慢动作回放：每一球重新记
-  D.hrLine=null;D.hrJoin=0; // 上一支全垒打来击掌的队友回休息区
+  D.hrLine=null;D.hrJoin=0;D.rrParty=null; // 上一支全垒打来击掌的队友回休息区
   const inn=D.inning,r=Math.random();
   const type=spec?spec.type:r<.44?'ground':r<.77?'fly':r<.92?'line':'pop';
   let a=spec?spec.a:type==='ground'?rnd(-.74,.74):rnd(-.9,.9);
@@ -886,6 +970,7 @@ function hitBall(spec,quiet){
     b.hr=type!=='pop'&&isFair(b.lx,b.ly)&&Math.hypot(b.lx,b.ly)>wallD(Math.atan2(b.lx,b.ly));
     banner(type==='fly'?'高飞球！':type==='line'?'平飞球！':'内野高飞！','#d2ff8f',isFair(b.lx,b.ly)?'':'可能是界外');
   }
+  if(mode==='fly'&&!GAME&&!drill)practicePlay.spec={type,a,v:b.v,d:Math.hypot(b.lx,b.ly),T:b.T,h:b.h};
   D.ball=b;D.dead=false;D.pend=[];D.nullRuns=false;D.playOuts=0;D.idle=0;D.liveT=0;D.foul=false;D.holder=null;D.touched=false; // touched：被守备员碰过的球就不再判界外
   if(!quiet)sfx.crack();
   // 跑者：两出局时打出去全部起跑；否则高飞球先留在垒上等接杀
@@ -983,6 +1068,8 @@ function runMsg(r,t,c){const p=runnerXY(r),s=fs(p[0],p[1]);say(s.X,s.Y-30,t,c||'
 
 /* ---- 出局 / 得分 ---- */
 function outRunner(r,how){
+  if(GAME?.league&&mode!=='bat'&&D.holder)trackPlay(fielderOf(D.holder,D.inning),'po');
+  if(drill?.i===4&&r.from===3&&r.target===4&&drill.first)drill.atHome=true;
   if(D.rpPend&&D.rpPend.r!==r)D.rpPend=null; // 后面又有出局：前面那一杀不回放
   if(D.outs===2&&(r.batter||(r.forced&&!r.mustTouch)))D.nullRuns=D.nullRuns||true; // 第三个出局是封杀/打者没上一垒：这一球的得分作废
   setTimeout(()=>{if(D&&D.phase==='live')refreshForce();},0);
@@ -1001,14 +1088,76 @@ function outRunner(r,how){
 /* ---- 全垒打：打击方所有队友从三垒侧休息区出来，在本垒旁边（三垒线外侧）排成一排，和绕垒回来的跑者一个个击掌 ---- */
 const HRL_DIR=[-.7071,.7071],HRL_N=[-.7071,-.7071],hrSlot=t=>[HRL_DIR[0]*90*t+HRL_N[0]*9,HRL_DIR[1]*90*t+HRL_N[1]*9];
 function hrMate(num,nm,x,y,t,wait){const p=hrSlot(t);return{num,nm,x,y,tx:p[0],ty:p[1],wait,hand:0,run:0,mv:false,ph:Math.random()*6,fived:new Set()};}
+// RR teammates wait in foul territory. The hitter, never an earlier scorer,
+// cues the circle. Positions use field units until the fall is projected.
+function partyAdd(p,pl,fromPlate){
+  if(!pl||pl[2]===p.hero[2]||p.members.some(m=>m.num===pl[2]))return;
+  // Sample once per teammate so changing the frame rate never changes a pose.
+  const i=p.members.length,r=p.rand;
+  p.members.push({num:pl[2],x:fromPlate?0:-70,y:fromPlate?0:-9,
+    tx:p.x-10-4*(i%5)+r()*3,ty:p.y-5+5*Math.floor(i/5)+r()*3,run:0,
+    jitter:(r()-.5)*.54,radius:.82+r()*.35,delay:r()*.26,
+    tilt:(r()-.5)*.76,slide:.65+r()*2.2,duration:.36+r()*.29,
+    bend:(r()-.5)*3.6,lean:(r()-.5)*.32,reach:r()*2.4});
+}
+const partyCue=1.84;
+function partyEase(v){
+  v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);
+}
+function partyUpdate(p,dt){
+  if(p.t>=0)p.t+=dt;
+  p.members.forEach((m,i)=>{
+    const a=(i+.46+m.jitter)*2*Math.PI/p.members.length;
+    m.a=a;
+    const wait=p.t<.36+m.delay;
+    const x=wait?m.tx:p.x+3.45*m.radius*Math.cos(a);
+    const y=wait?m.ty:p.y+4.85*m.radius*Math.sin(a);
+    const dx=x-m.x,dy=y-m.y,d=Math.hypot(dx,dy),step=Math.min(d,dt*(wait?40:52));
+    m.moving=d>.2;
+    if(d){m.x+=dx*step/d;m.y+=dy*step/d;m.run+=step*2;}
+  });
+  if(p.t>=partyCue&&!p.boom){
+    p.boom=true;sfx.cheer(true);
+    const q=fs(p.x,p.y);burst(q.X,q.Y-35,'#bcff37',28);
+  }
+}
+function partyDraw(p){
+  const t=p.t,center=fs(p.x,p.y),group=[];
+  if(t>=0){
+    const v=1-Math.pow(1-Math.min(1,t/.94),1.6);
+    group.push({hero:true,x:p.x*v,y:p.y*v-2*Math.sin(v*Math.PI),num:p.hero[2],
+      run:68*v,moving:t<.92,fall:0,hand:partyEase((t-partyCue+.31)/.31)*(1-partyEase((t-partyCue-.14)/.37))});
+  }
+  for(const m of p.members){
+    const fall=partyEase((t-partyCue-m.delay)/m.duration);
+    const q=fs(m.x,m.y),dir=m.a+m.tilt,slide=m.slide*fall;
+    const hand=m.moving?0:(.56+.26*Math.sin(time*8+m.num))*(1-partyEase(fall*2));
+    group.push({...m,x:m.x+Math.cos(dir)*slide,y:m.y+Math.sin(dir)*slide,fall,hand,
+      angle:Math.atan2(q.Y-center.Y,q.X-center.X)+Math.PI/2+m.tilt});
+  }
+  for(const m of group.sort((a,b)=>b.y-a.y)){
+    drawMan(m.x,m.y,0,1,{...m,cap:!m.hero,vx:m.moving?100:0,vy:0,party:true});
+  }
+}
 function hrLineStart(){
   const busy=new Set(D.runners.map(r=>r.pl&&r.pl[2]).filter(Boolean));let ms;
+  const hitter=D.runners.find(r=>r.me);
+  if(mode==='bat'&&hitter&&hitter.pl){
+    const p=D.rrParty={hero:hitter.pl,members:[],x:-22,y:-4,t:-1,rand:seeded(Math.floor(Math.random()*1e8))};
+    for(const pl of LINEUP())if(!busy.has(pl[2]))partyAdd(p,pl,false);
+    D.hrLine=[];return;
+  }
   if(mode==='bat')ms=LINEUP().filter(p=>!busy.has(p[2])).map(p=>[p[2],p[1]]);
   else ms=(typeof OPP_NUM!=='undefined'?OPP_NUM:[]).slice(D.runners.length).map(n=>[n,'']);
   D.hrLine=ms.slice(0,8).map((m,i)=>hrMate(m[0],m[1],-78+rnd(-5,5),-14+rnd(-6,6),.09+i*.07,.1+i*.1));D.hrJoin=0;}
 function hrJoin(r){ // 跑回来的人站到本垒后面，接着和后面的跑者击掌
+  if(D.rrParty){
+    if(r.me)D.rrParty.t=0;
+    else partyAdd(D.rrParty,r.pl,true);
+    return;
+  }
   D.hrLine.push(hrMate(r.pl?r.pl[2]:'',r.pl?r.pl[1]:'',0,0,-.06-.09*(D.hrJoin++),0));}
-function hrLineUpd(dt){const H=D&&D.hrLine;if(!H)return;
+function hrLineUpd(dt){if(D.rrParty)return partyUpdate(D.rrParty,dt);const H=D&&D.hrLine;if(!H)return;
   for(const r of D.runners)if(r.hand)r.hand=Math.max(0,r.hand-dt*2.2);
   for(const m of H){m.hand=Math.max(0,m.hand-dt*2.2);
     if(m.wait>0){m.wait-=dt;continue;}
@@ -1017,11 +1166,11 @@ function hrLineUpd(dt){const H=D&&D.hrLine;if(!H)return;
       if(Math.hypot(p[0]-m.x,p[1]-m.y)<13){m.fived.add(r);m.hand=1;r.hand=1;
         nz({type:'highpass',f:2200,v:.22,d:.07});
         if(!r.fiveSaid){r.fiveSaid=1;const q=fs(m.x,m.y);say(q.X,q.Y-38,'击掌！','#ffd23f',16);}}}}}
-function hrLineDraw(){const H=D&&D.hrLine;if(!H)return;
+function hrLineDraw(){if(D.rrParty)return partyDraw(D.rrParty);const H=D&&D.hrLine;if(!H)return;
   for(const m of H.slice().sort((a,b)=>b.y-a.y)){if(m.wait>0)continue;const jump=m.mv?0:Math.abs(Math.sin(time*7+m.ph))*3*(m.hand>0?0:1);
     drawMan(m.x,m.y,jump,1,{vx:m.mv?1e3:0,vy:0,run:m.run,num:m.num,nm:m.nm,cap:true,hand:Math.max(m.hand,m.mv?0:.35+.25*Math.sin(time*9+m.ph))});}}
 function scoreRun(r,live){
-  if(r&&r.hr&&D&&D.hrLine)try{hrJoin(r);}catch(e){}
+  if(r&&r.hr&&D&&D.hrLine)hrJoin(r);
   if(live&&D.outs>=3){D.runners=D.runners.filter(x=>x!==r);return;}
   if(live&&D.phase==='live'){D.runners=D.runners.filter(x=>x!==r);(D.pend=D.pend||[]).push(r);const s=fs(0,0);say(s.X,s.Y-62,'跑回本垒','#fff',18);return;}
   D.runners=D.runners.filter(x=>x!==r);creditRun(r);
@@ -1034,7 +1183,7 @@ function creditRun(r){
   D.runs++;errors=D.runs;combo=0;
   const s=fs(0,0);say(s.X,s.Y-40,'失 1 分','#ff9b8f',24);sfx.miss();hud();
   if(GAME)gameRun('them',1);
-  else if(D.runs>=MAXRUNS){D.dead=true;setTimeout(gameOver,900);}
+  else if(D.runs>=MAXRUNS){D.dead=true;endPracticeAfter(900);}
 }
 function runnerXY(r){if(r.state!=='run'&&r.state!=='back'){if(r.lead>0&&r.base<4){const a=BASE[r.base],b=BASE[r.base+1],u=r.lead/90;return[L(a[0],b[0],u),L(a[1],b[1],u)];}return BASE[r.base];}const a=BASE[r.base],b=BASE[r.target],u=Math.max(0,r.prog)/90;return[L(a[0],b[0],u),L(a[1],b[1],u)];}
 
@@ -1042,6 +1191,8 @@ function runnerXY(r){if(r.state!=='run'&&r.state!=='back'){if(r.lead>0&&r.base<4
 function throwTo(tg,quick){
   if(D.phase!=='live'||!D.holder||!D.ball||D.ball.st!=='held')return;
   {const h=D.fl[D.holder];if(h&&(h.dive>0||h.rec>0)){if(!D.pendThrow&&!D.ai){const q=fs(h.x,h.y);say(q.X,q.Y-30,'起身中…','#bfeaff',16);}D.pendThrow=[tg,quick];return;}} // 飞扑后要先站起来
+  if(!D.firstThrow){D.firstThrow=tg;D.firstArm=D.holder;}
+  if(drill&&mode==='fly'&&drill.first==null)drill.first=tg;
   D.relayPend=null;
   if(tg==='R'){const rk=D.cover.R;if(!rk||rk===D.holder)return;const f=D.fl[rk],h=D.fl[D.holder],d=Math.hypot(h.x-f.x,h.y-f.y);
     D.ball={st:'thrown',x0:h.x,y0:h.y,x1:f.x,y1:f.y,t:-REL_T,T:thrT(Math.min(d,MAXTHR)),tg:'R',recv:rk,x:h.x,y:h.y,z:5};D.holder=null;sfx.whoosh();exitBullet();
@@ -1116,7 +1267,7 @@ function dUpdate(dtRaw){
   const dt=dtRaw*TS*L(1,.1,D.ov);
   if(D.banner){D.banner.life-=dtRaw;if(D.banner.life<=0)D.banner=null;}
   if(D.phase==='pre'){D.timer-=dtRaw;if(D.timer<=0){D.phase='pitch';D.timer=1.1;}return;}
-  if(D.phase==='pitch'){D.timer-=dtRaw;if(D.timer<=0){D.phase='live';hitBall();}moveFielders(dt);return;}
+  if(D.phase==='pitch'){D.timer-=dtRaw;if(D.timer<=0){D.phase='live';hitBall(drill&&mode==='fly'?drillBall():undefined);}moveFielders(dt);return;}
   if(D.phase==='end'){D.timer-=dtRaw;if(D.timer<=0)nextBatter();return;}
   // live
   D.liveT+=dt;
@@ -1159,6 +1310,7 @@ function dUpdate(dtRaw){
   updateRunners(dt);
   // 回合结束：球在手里、没有人在跑
   if(D.phase==='live'){
+    if(D.rrParty&&D.rrParty.t<3.32&&D.liveT<30){D.idle=0;return;}
     const moving=D.runners.some(r=>r.state==='run'||r.state==='wait'||r.state==='back');
     if((b.st==='held'||D.dead)&&!moving){D.idle+=dtRaw;if(D.idle>(D.dead||!D.runners.length?.35:1.1))endPlay(false);}else D.idle=0;
     if(D.liveT>30)endPlay(false);
@@ -1170,6 +1322,10 @@ function touchBaseSoft(k){D.runners.filter(r=>r.state==='run'&&r.target===k&&(r.
   D.runners.filter(r=>r.state==='back'&&r.mustTouch&&r.base===k&&r.prog>0).forEach(r=>outRunner(r,'回垒不及出局'));}
 // 10U 小朋友的守备失误：电脑守备员偶尔会掉球
 function kidFumble(f,msg){if(D.ball&&D.ball.st==='air'&&D.ball.lx!==undefined&&!isFair(D.ball.lx,D.ball.ly)){foulBall();return;} // 界外飞球掉了就是界外球
+  if(GAME){
+    const side=mode==='bat'?'them':'us';
+    GAME.miscues??={us:0,them:0};GAME.miscues[side]++;
+  }
   const a=rnd(0,6.28),sp=rnd(10,18);D.ball={type:'ground',st:'ground',x:f.x,y:f.y,z:0,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp};D.holder=null;D.fumbleT=.7;
   const s=fs(f.x,f.y);say(s.X,s.Y-34,msg,'#ff9b8f',22);sfx.miss();
   // 没被迫进垒的跑者看情况：球就掉在守备员脚边时别硬冲（以前一律往前跑，二垒跑者常在三垒被触杀）；被迫的由 forceAdvanceOnDrop 推着跑
@@ -1177,10 +1333,12 @@ function kidFumble(f,msg){if(D.ball&&D.ball.st==='air'&&D.ball.lx!==undefined&&!
 function catchFly(f,diving){
   D.touched=true;
   if(D.ai&&Math.random()<(diving?.3:mode==='bat'?.1:.07)||!D.ai&&Math.random()<(diving?(GAME?.28:.12):GAME?.05:0)){kidFumble(f,'掉球！失误');return;} // 飞扑接飞球：失误率高一些 // 10U 守备会掉球（比赛里我们也会） // 10U 对手守备会掉球
+  if(drill?.i===3)drill.caught=true;
   const b=D.ball;D.holder=f.k;D.ctrl=f.k;D.ball={st:'held',x:f.x,y:f.y,z:4};D.caughtAt=D.liveT;D.relWait=0;
   // 打者跑过一垒后 batter 标记会清掉，所以用 from===0（这一棒的打者）来认人：高飞球被接住，打者跑到哪都是出局
   const br=D.runners.find(r=>r.batter||r.from===0);const s=fs(f.x,f.y);
   sfx.pop();sfx.cheer(diving);
+  if(diving)D.celebrate=f.k;
   if(diving){const pts=Math.round(80*dMult());score+=pts;say(s.X,s.Y-56,'飞扑接杀！','#d2ff8f',24);}
   if(!isFair(b.lx,b.ly))say(s.X,s.Y-56,'界外飞球接杀','#fff',20);
   if(br){if(D.outs===2)D.nullRuns='catch';outRunner(br,'接杀出局');} // 接杀是第三个出局：打者已经跑过一垒也一样，这一球里跑回来的分都不算
@@ -1204,8 +1362,9 @@ function landFly(b){
   if(!isFair(b.lx,b.ly)){foulBall();return;}
   if(b.hr){ // 全垒打：所有跑者（含打者）绕垒跑回本垒，逐个得分
     const n=D.runners.length;D.dead=true;D.ball={st:'dead',x:b.lx,y:b.ly,z:0};
+    if(GAME)GAME.homerLeft=n;
     D.runners.forEach(r=>{r.hr=true;r.forced=false;if(r.state!=='run')go(r);});
-    try{hrLineStart();}catch(e){}
+    hrLineStart();
     if(mode==='bat'){B.res='hr';banner(n===4?'满贯全垒打！！！':'全垒打！！','#ffd23f',n+' 分打点');sfx.cheer(true);sfx.homer();for(let i=0;i<5;i++)setTimeout(()=>burst(rnd(150,750),rnd(60,260),['#ffd23f','#e2412f','#fff','#5ed37a'][i%4],26),i*180);}
     else{combo=0;banner('全垒打…','#ff9b8f','失 '+n+' 分');sfx.miss();}
     return;}
@@ -1284,7 +1443,7 @@ function updateRunners(dt){
       const tp=BASE[r.target],rem=(90-r.prog)/rs(r);let danger=false;
       if(b.st==='thrown'&&b.t>=0&&b.tg===r.target&&(b.T-b.t)+.15<rem)danger=true;
       if(b.st==='held'&&D.holder){const h=D.fl[D.holder];if(Math.hypot(h.x-tp[0],h.y-tp[1])<10)danger=true;}
-      if(danger){r.state='back';runMsg(r,'退回'+BNAME[r.base],'#fff');continue;}
+      if(danger&&!(drill?.i===4&&r.from===3)){r.state='back';runMsg(r,'退回'+BNAME[r.base],'#fff');continue;}
     }
     r.prog+=rs(r)*dt;
     // 不能超过前面的跑者（Rey 跑得快也只能跟在后面）
@@ -1320,7 +1479,7 @@ function endPlay(inningOver){
   if(D.phase!=='live')return;
   if(D.rpPend){D.replay=D.rpPend;D.rpPend=null;sfx.slow&&sfx.slow();} // 这一球打完：放最后一个差一点的判定
   settleRuns();
-  D.phase='end';D.timer=inningOver?2.2:1.5;D.dead=true;
+  D.phase='end';D.timer=mode==='fly'&&!drill&&!GAME?3.6:inningOver?2.2:1.5;D.dead=true;
   if(inningOver){banner('三出局，换局','#d2ff8f');}
 }
 // 守备布阵（投手模式，投球前按 V 切换）
@@ -1332,7 +1491,7 @@ function nextBatter(){
   if(D.outs>=3){D.inning++;level=D.inning;D.outs=0;D.runners=[];const lastI=mode==='bat'?INNINGS:mode==='pitch'?INN_P:99;if(D.inning<=lastI)banner('第 '+D.inning+' 局','#d2ff8f',mode==='bat'?'':'对手打者更强了');hud();}
   D.runners.forEach(r=>{r.state='hold';r.prog=0;r.target=r.base;r.batter=false;});
   D.arr={};D.catchAt={};D.replayDone=false;
-  D.hrLine=null;D.hrJoin=0;
+  D.hrLine=null;D.hrJoin=0;D.rrParty=null;
   for(const k in D.fl){const f=D.fl[k];[f.x,f.y]=mode==='pitch'?alignPos(k):FPOS[k];f.vx=f.vy=0;f.tx=f.ty=null;f.dive=f.rec=0;}
   D.ball=null;D.ctrl=null;D.holder=null;D.cover={};D.bullet=false;D.phase='pre';D.timer=.9;D.batterNo++;
 }
@@ -1489,14 +1648,14 @@ const ROSTER=[['Hudson','Jiang',2,'R','R'],['Ace','Leon',15,'R','R'],['Avery','R
 // 球员特长
 const SKILL={Jiang:{t:'会投蝴蝶球、横扫滑球'},Leon:{t:'击球接触 +10%',contact:1.1},Rey:{t:'跑垒速度 +50%'},KollenKark:{t:'守备范围 +10%',reach:1.1},
   Ogden:{t:'击球力量 +10%',power:1.1},Koon:{t:'守备范围 +10%',reach:1.1},Curtis:{t:'投球力量/准度条慢 10%',meter:.9},Palacios:{t:'球速 +10%',velo:1.1},
-  Lundberg:{t:'平飞球机会 +10%',line:.1},M:{t:'击球接触 +10%',contact:1.1},Pomeroy:{t:'接高飞球 +10%',popC:1.1},Graham:{t:'接高飞球 +10%',popC:1.1},Melo:{t:'接平飞球 +10%',lineC:1.1}};
+  Lundberg:{t:'平飞球机会 +10%',line:.1},Marcelino:{t:'击球接触 +10%',contact:1.1},Pomeroy:{t:'接高飞球 +10%',popC:1.1},Graham:{t:'接高飞球 +10%',popC:1.1},Melo:{t:'接平飞球 +10%',lineC:1.1}};
 const sk=(p,k,d)=>p&&SKILL[p[1]]&&SKILL[p[1]][k]!==undefined?SKILL[p[1]][k]:d;
 const skT=p=>p&&SKILL[p[1]]?SKILL[p[1]].t:'';
 const handZh=(h,kind)=>(h==='L'?'左':'右')+kind;
 const pName=p=>p[0]+' '+p[1];
 // 守备轮换：第 1 局的 9 人先发，之后每局换 4 人上场，人人都有守备时间
 const POS9=['P','C','1B','2B','SS','3B','LF','CF','RF'];
-const DEF_ORDER=['Koon','Curtis','Palacios','Ogden','Jiang','Rey','Pomeroy','Leon','Lundberg','KollenKark','M','Graham','Melo'].map(l=>ROSTER.find(r=>r[1]===l));
+const DEF_ORDER=['Koon','Curtis','Palacios','Ogden','Jiang','Rey','Pomeroy','Leon','Lundberg','KollenKark','Marcelino','Graham','Melo'].map(l=>ROSTER.find(r=>r[1]===l));
 function fielderOf(k,inn){return defPlan(inn)[k]||ROSTER[0];} // 按擅长位置布阵（见 defPlan）
 const curInn=()=>GAME?GAME.inning:(D&&D.inning)||1;
 // 守备特长：打击模式里守备的是对手，不加成
@@ -1511,50 +1670,120 @@ function closePlay(base,out,tr,tc,r,fk,tag){
   if(D.replay)return;D.rpRunner=r;
   const rUs=mode==='bat';
   // 先记下来，等这一球打完再放；双杀、三杀时后面的出局会把前面的换掉，只放最后一杀
+  D.margin=tr-tc-(tag?TAG_T:0);
   D.rpPend={t:0,dur:3.9,P:2.8,base,out,tr,tc,rUs,num:r&&r.pl?r.pl[2]:'',fk,popped:false,stepped:false,tag:!!tag,tt:tc+TAG_T,tagged:false,r};}
-function rpRunner(c,hx,G,K,num,ph,planted){ // 侧面跑者（脸朝右），hx=腰的位置，G=地面
-  const hy=G-64,a=planted?.75:.75*Math.sin(ph),leg=(an,front)=>{const fx=hx+62*Math.sin(an),fy=Math.min(G,hy+62*Math.cos(an)),kx=(hx+fx)/2+(front?10:6),ky=(hy+fy)/2-4;
-      c.strokeStyle=K.pants;c.lineWidth=13;c.beginPath();c.moveTo(hx,hy);c.lineTo(kx,ky);c.lineTo((kx+fx)/2,(ky+fy)/2);c.stroke();
-      c.strokeStyle=K.sock;c.lineWidth=10;c.beginPath();c.moveTo((kx+fx)/2,(ky+fy)/2);c.lineTo(fx,fy-4);c.stroke();
-      c.fillStyle=K.shoe;c.beginPath();c.roundRect(fx-8,fy-8,22,9,4);c.fill();return[fx,fy];};
-  c.lineCap='round';c.lineJoin='round';
-  leg(-a,false);const fr=leg(a,true);
-  const sx=hx+16,sy=hy-56;
-  c.strokeStyle=K.jer;c.lineWidth=9;c.beginPath();c.moveTo(sx-2,sy+8);c.lineTo(sx-2+34*Math.sin(a),sy+8+30*Math.cos(a));c.stroke(); // 后面的手
-  c.strokeStyle=K.jer;c.lineWidth=30;c.beginPath();c.moveTo(hx,hy-6);c.lineTo(sx,sy);c.stroke(); // 身体（往前倾）
-  c.fillStyle=K.num||K.trim;c.font='bold 18px system-ui';c.textAlign='center';c.fillText(String(num||''),hx+4,hy-24);
-  c.strokeStyle=K.jer;c.lineWidth=9;c.beginPath();c.moveTo(sx+2,sy+8);c.lineTo(sx+2+34*Math.sin(-a),sy+8+30*Math.cos(-a));c.stroke(); // 前面的手
-  c.fillStyle='#e8b48a';c.beginPath();c.arc(sx+2+34*Math.sin(-a),sy+8+30*Math.cos(-a),5,0,7);c.fill();
-  c.fillStyle='#e8b48a';c.beginPath();c.arc(sx+10,sy-20,16,0,7);c.fill();
-  c.fillStyle=K.helm;c.beginPath();c.arc(sx+8,sy-24,17,Math.PI*1.02,Math.PI*2.05);c.fill();c.fillRect(sx+8,sy-27,24,5);c.beginPath();c.arc(sx-1,sy-17,7,0,7);c.fill(); // 头盔
-  c.fillStyle='#1b1b1b';c.beginPath();c.arc(sx+18,sy-19,2.2,0,7);c.fill();
-  return fr;}
-function rpFielder(c,bx,G,K,k,tgt){ // 侧面守备员：后脚踩垒，往右跨步伸手套（tgt：手套伸到哪里，触杀时往下伸）
-  const hx=bx+40+30*k,hy=G-58+6*k,ff=[bx+70+45*k,G],bf=[bx+18,G];
-  c.lineCap='round';c.lineJoin='round';
-  for(const [fx,fy] of [bf,ff]){const kx=(hx+fx)/2+6,ky=(hy+fy)/2-8;c.strokeStyle=K.pants;c.lineWidth=13;c.beginPath();c.moveTo(hx,hy);c.lineTo(kx,ky);c.lineTo((kx+fx)/2,(ky+fy)/2);c.stroke();
-    c.strokeStyle=K.sock;c.lineWidth=10;c.beginPath();c.moveTo((kx+fx)/2,(ky+fy)/2);c.lineTo(fx,fy-4);c.stroke();c.fillStyle=K.shoe;c.beginPath();c.roundRect(fx-8,fy-8,22,9,4);c.fill();}
-  const sx=hx+28+18*k,sy=hy-50+4*k;
-  c.strokeStyle=K.jer;c.lineWidth=9;c.beginPath();c.moveTo(sx-6,sy+8);c.lineTo(sx-36,sy+26);c.stroke();
-  c.strokeStyle=K.jer;c.lineWidth=30;c.beginPath();c.moveTo(hx,hy-6);c.lineTo(sx,sy);c.stroke();
-  c.fillStyle='#e8b48a';c.beginPath();c.arc(sx+12,sy-20,16,0,7);c.fill();
-  c.fillStyle=K.cap;c.beginPath();c.arc(sx+10,sy-24,16.5,Math.PI*1.02,Math.PI*2.02);c.fill();c.fillStyle=K.bill||K.cap;c.fillRect(sx+14,sy-27,22,5);
-  c.fillStyle='#1b1b1b';c.beginPath();c.arc(sx+20,sy-19,2.2,0,7);c.fill();
-  const gx=tgt?tgt[0]:sx+64+26*k,gy=tgt?tgt[1]:sy-4-6*k;
-  c.strokeStyle=K.jer;c.lineWidth=9;c.beginPath();c.moveTo(sx+4,sy+6);c.lineTo(gx+(tgt?8:-14),gy+(tgt?-10:4));c.stroke();
-  return[gx,gy];}
-function rpSlide(c,fx,G,K,num){ // 侧面滑垒：脚在前（fx），身体往后躺
-  c.lineCap='round';c.lineJoin='round';const hx=fx-58,hy=G-13;
-  c.strokeStyle=K.pants;c.lineWidth=13;c.beginPath();c.moveTo(hx,hy);c.lineTo(fx-22,G-8);c.stroke();c.beginPath();c.moveTo(hx,hy);c.lineTo(hx+20,G-26);c.lineTo(fx-30,G-22);c.stroke();
-  c.strokeStyle=K.sock;c.lineWidth=10;c.beginPath();c.moveTo(fx-22,G-8);c.lineTo(fx-6,G-6);c.stroke();c.fillStyle=K.shoe;c.beginPath();c.roundRect(fx-8,G-12,20,9,4);c.fill();
-  c.strokeStyle=K.jer;c.lineWidth=30;c.beginPath();c.moveTo(hx,hy-4);c.lineTo(hx-34,hy-26);c.stroke();
-  c.fillStyle=K.num||K.trim;c.font='bold 16px system-ui';c.textAlign='center';c.fillText(String(num||''),hx-16,hy-12);
-  c.strokeStyle=K.jer;c.lineWidth=9;c.beginPath();c.moveTo(hx-28,hy-30);c.lineTo(hx-48,hy-62);c.stroke();c.fillStyle='#e8b48a';c.beginPath();c.arc(hx-49,hy-64,5,0,7);c.fill();
-  c.fillStyle='#e8b48a';c.beginPath();c.arc(hx-48,hy-44,15,0,7);c.fill();c.fillStyle=K.helm;c.beginPath();c.arc(hx-50,hy-48,16,Math.PI*.95,Math.PI*2);c.fill();c.fillRect(hx-48,hy-51,22,5);}
+// Replay coordinates stay anchored to the adjudicated foot and glove positions.
+function rpLeg(K,x,y,kx,ky,fx,fy){
+  const joint=(X,Y)=>({X,Y}),sock=joint(L(kx,fx,.43),L(ky,fy,.43));
+  tLimb([joint(x,y),joint(kx,ky),sock],16,K.pants);
+  tLimb([sock,joint(fx,fy-5)],11,K.sock);
+  tShoe(fx+2,fy-5,12,5,1);
 
-function rpGlove(c,gx,gy,ball){c.fillStyle='#8a4f22';c.beginPath();c.ellipse(gx,gy,17,21,-.3,0,7);c.fill();c.strokeStyle='#5a3214';c.lineWidth=2;c.stroke();
-  c.beginPath();for(const d of [-7,0,7]){c.moveTo(gx+d,gy-14);c.lineTo(gx+d*.8,gy+8);}c.stroke();
-  if(ball){c.fillStyle='#fff';c.beginPath();c.arc(gx+4,gy-6,7.5,0,7);c.fill();c.strokeStyle='#c33';c.lineWidth=1.2;c.beginPath();c.arc(gx+1,gy-6,5,-.8,.8);c.stroke();}}
+}
+function rpArm(K,x,y,ex,ey,fx,fy,skin){
+  const a={X:x,Y:y},b={X:ex,Y:ey},h={X:fx,Y:fy};
+  tLimb([a,b,h],10,skin);
+  tLimb([a,{X:L(x,ex,.56),Y:L(y,ey,.56)}],15,K.jer);
+  tCircle(fx,fy,5.7,skin,1.4);
+}
+// Replay-only profile. Mirror the silhouette and brim together.
+function rpProfile(c,x,y,K,look,helmet,dir,pitch){
+  c.save();c.translate(x,y);c.scale(dir,1);c.rotate(pitch);
+  c.lineJoin=c.lineCap='round';
+  const p=(d,color,w=1.45,line=OL)=>ink(c,d,color,w,line);
+  p('M-14 -6Q-10 -19 13 -10L16 -4L16 2L20 6L16 7L15 13Q14 18 9 18L-4 14L-13 7Z',look.skin);
+  p('M-8 -2L16 -4L16 0L6 -1L1 10L13 16L8 17L-8 12Z',look.skin2,0);
+  p('M-18 -6L11 -7L5 1L5 -4L0 5L-4 4L-6 15L-10 11L-10 15Q-19 9 -18 -6Z',look.hair);
+  p('M-6 7Q-12 -1 -5 -1Q0 -1 -1 7Q-3 10 -6 7Z',look.skin,1);
+  p('M-6 3Q-4 1 -4 5',null,.9,look.skin2);
+  if(!look.acc?.sh){
+    p('M7 6Q6 -1 13 1L14 6Q11 8 7 6Z','#fff',1);
+    p('M11 2Q14 0 14 5Q12 8 11 5Z','#291d20',.7);
+    p('M12 3h.5',null,1,'white');
+  }else{
+    p('M-6 1L16 0L15 7Q7 11 5 3L-6 3Z','#132035',1.2);
+    p('M8 2H12L8 5Z','#92bbde',0);
+  }
+  p('M6 -3L15 0L14 1L6 -1Z',look.hair,.7);
+  p('M10 11L15 10M7 9L9 8',null,1,'#753e33');
+  const crown=helmet?K.helm:K.cap;
+  p('M-20 0Q-21 -22 0 -22Q16 -22 18 -6Q3 -7 -20 0Z',crown,1.8);
+  p('M-17 -6Q-13 -19 1 -20L-7 -16L-11 -8Z','#ffffff33',0);
+  p('M-5 -20Q6 -18 6 -7',null,1,'#0006');
+  p('M3 -6Q20 -11 30 -6L28 -4Q19 -5 10 -3Z',helmet?crown:K.bill,1.4);
+  if(helmet){
+    p('M-15 -3L1 -6L0 7Q-5 14 -12 8Z',crown);
+    p('M-9 3Q-7 -2 -5 3Q-7 8 -9 3Z','#111622',1,'#ffffff66');
+    p('M-11 -10L-8 -14M-6 -11L-3 -15',null,1.8);
+  }
+  if(K===PAL.us)rrLogo(c,10,-10,8);
+  c.restore();
+}
+function rpBody(c,K,x,y,sx,sy,num,helmet,turn=0){
+  const rr=K===PAL.us;
+  const look=rr&&num!==''?batterLook('us#'+num):{skin:SKIN,skin2:SKIN2,hair:HAIR,style:0};
+  c.save();c.translate(x,y);c.rotate(Math.atan2(sx-x,y-sy));c.scale(1,Math.hypot(sx-x,sy-y)/55);
+  c.lineJoin='round';
+  ink(c,'M-15 0L-17 -12L-15 -15L-20 -49Q-20 -63 -7 -62L8 -62Q22 -60 19 -47L15 -16L17 -11L15 0Z',K.jer,2);
+  ink(c,'M-18 -48L-6 -21L-14 -28L-11 -13L6 -9L-11 -9L-4 -4H-14L-16 -12L-14 -16Z','#10132c50',0);
+  ink(c,'M-11 -59Q0 -42 11 -59M-15 -4H15',null,4,K.trim);
+  ink(c,'M-4 -6H4V-2H-4Z',K.trim,1,'#bcc5cc');
+  ink(c,'M14 -44L9 -17L14 -25Z','#ffffff65',0);
+  if(num!==''){c.font='900 20px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillStyle=K.num||K.trim;c.fillText(String(num),1,-29,25);}
+  c.restore();
+  const X=sx+6-12*turn,Y=sy-22;
+  tLimb([{X:sx,Y:sy-4},{X,Y:Y+9}],12,look.skin);
+  rpProfile(c,X,Y,K,look,helmet,turn>.5?-1:1,helmet?.13:.48*turn);
+}
+function rpRunner(c,hx,G,K,num,ph,planted){
+  const stride=planted?1:Math.sin(ph),hy=G-58-4*(1-stride*stride),sx=hx+14,sy=hy-51;
+  const skin=K===PAL.us?batterLook('us#'+num).skin:SKIN;
+  c.fillStyle='#301c2544';c.beginPath();c.ellipse(hx,G+3,45,5,0,0,7);c.fill();
+  for(const d of [-1,1]){
+    const v=d*stride,x=hx+62*Math.sin(.75*v),y=G-(d===1&&planted?0:Math.max(0,-d*Math.cos(ph))*21+Math.max(0,-v)*12);
+    rpLeg(K,hx,hy,(x+hx)/2+12,(y+hy)/2-8,x,y);
+  }
+  rpArm(K,sx,sy,sx+26*stride,sy+23,sx+25+25*stride,sy+13-16*stride,skin);
+  rpBody(c,K,hx,hy,sx,sy,num,true);
+  rpArm(K,sx-7,sy+4,sx-10-27*stride,sy+27,sx+12-28*stride,sy+16+17*stride,skin);
+}
+function rpFielder(c,bx,G,K,k,tgt){
+  const hx=bx+40+30*k,hy=G-58+6*k;
+  const gx=tgt?tgt[0]:hx+28+18*k+64+26*k,gy=tgt?tgt[1]:hy-54-2*k;
+  const reach=tgt?Math.min(1,Math.max(0,(gy-hy+56)/91)):0;
+  const sx=L(hx+28+18*k,hx-40,reach),sy=L(hy-50+4*k,hy-12,reach);
+  const fk=D.replay.fk,num=fk&&FPOS[fk]?(K===PAL.us?fielderOf(fk,curInn())[2]:ONUM[fk]):'';
+  const skin=K===PAL.us&&num!==''?batterLook('us#'+num).skin:SKIN;
+  for(const foot of [bx+18,bx+70+45*k])rpLeg(K,hx,hy,(hx+foot)/2+6,(hy+G)/2-8,foot,G);
+  rpArm(K,sx,sy,sx-29,sy+21,sx-47,sy+8,skin);
+  rpBody(c,K,hx,hy,sx,sy,num,false,reach);
+  // Keep the pocket on its target. Anchor the cuff to the forearm.
+  const ax=sx+4,ay=sy+6,dx=gx-ax,dy=gy-ay,len=Math.hypot(dx,dy)||1;
+  const bend=Math.min(17,Math.max(4,(90-len)*.32));
+  const ex=ax+dx*.42-dy/len*bend,ey=ay+dy*.42+dx/len*bend;
+  const angle=Math.atan2(gy-ey,gx-ex)+Math.PI/2;
+  const wristX=gx-2*Math.cos(angle)-15*Math.sin(angle);
+  const wristY=gy-2*Math.sin(angle)+15*Math.cos(angle);
+  rpArm(K,ax,ay,ex,ey,wristX,wristY,skin);
+  return [gx,gy,angle];
+}
+function rpSlide(c,fx,G,K,num){
+  const hx=fx-58,hy=G-15,skin=K===PAL.us?batterLook('us#'+num).skin:SKIN;
+  c.save();c.translate(hx,G);
+  ink(c,'M-102 0L-66 -7L-85 -22L-38 -9L-48 -18L14 -2Z','#f9ce8baf',0);
+  c.restore();
+  rpLeg(K,hx,hy,hx+18,G-40,fx-27,G-4);
+  rpLeg(K,hx,hy,fx-27,G-14,fx-3,G-2);
+  rpArm(K,hx-29,hy-29,hx-34,hy-48,hx-27,hy-69,skin);
+  rpBody(c,K,hx,hy,hx-37,hy-32,num,true);
+  rpArm(K,hx-40,hy-29,hx-66,hy-17,hx-86,G-6,skin);
+}
+function rpGlove(c,gx,gy,angle,ball){
+  c.save();c.translate(gx,gy);c.rotate(angle);
+  tGlove(0,0,20,true);
+  if(ball){c.fillStyle='#fff';c.beginPath();c.arc(4,-6,7.5,0,7);c.fill();c.strokeStyle='#c33';c.lineWidth=1.2;c.beginPath();c.arc(1,-6,5,-.8,.8);c.stroke();}
+  c.restore();
+}
 function rpPanel(x,y,w,h,title){ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,14);ctx.clip();
   const g=ctx.createLinearGradient(0,y,0,y+h);g.addColorStop(0,'#2f7a3a');g.addColorStop(.62,'#3d8f45');g.addColorStop(.63,'#b9875a');g.addColorStop(1,'#a8784d');ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
   ctx.fillStyle='#0008';ctx.fillRect(x,y,w,30);ctx.fillStyle='#fff';ctx.font='bold 15px system-ui';ctx.textAlign='left';ctx.fillText(title,x+12,y+20);}
@@ -1579,11 +1808,11 @@ function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
    ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(bagX+30,GY+6,46,7,0,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.roundRect(bagX-6,GY-6,72,13,3);ctx.fill();
    let tgt=null;
    if(R.tag){const vR=230,footX=t=>bagX+12-Math.max(0,R.tr-t)*vR; // 跑者滑进来的那只脚
-     {const fx=footX(g);ctx.strokeStyle=KR.pants;ctx.lineWidth=13;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(457-10,GY-16);ctx.lineTo(fx-22,GY-8);ctx.stroke();ctx.strokeStyle=KR.sock;ctx.lineWidth=10;ctx.beginPath();ctx.moveTo(fx-22,GY-8);ctx.lineTo(fx-6,GY-6);ctx.stroke();ctx.fillStyle=KR.shoe;ctx.beginPath();ctx.roundRect(fx-8,GY-12,20,9,4);ctx.fill();}
-     if(g>R.tc){const u=Math.min(1,(g-R.tc)/TAG_T),ex=footX(Math.min(g,R.tt))-14,ey=GY-20,sx0=bagX+40+30+28+18+64+26,sy0=GY-58+6-50+4-4-6;tgt=[sx0+(ex-sx0)*u,sy0+(ey-sy0)*u];}}
-   const [gx,gy]=rpFielder(ctx,bagX,GY,KF,k,tgt);rpGlove(ctx,gx,gy,caught);
+     rpSlide(ctx,footX(g),GY,KR,R.num);
+     if(g>R.tc){const u=Math.min(1,(g-R.tc)/TAG_T),ex=footX(Math.min(g,R.tt))-14,ey=GY-20,sx0=bagX+40+30+28+18+64+26,sy0=GY-58+6-50+4-4-6;tgt=[sx0+(ex-sx0)*u,sy0+(ey-sy0)*u+26*Math.sin(Math.PI*u)];}}
+   const [gx,gy,angle]=rpFielder(ctx,bagX,GY,KF,k,tgt);rpGlove(ctx,gx,gy,angle,caught);
    if(R.tag&&g>=R.tt){const q=Math.min(1,(g-R.tt)*6);ctx.strokeStyle='rgba(255,90,74,'+(1-q)+')';ctx.lineWidth=4;ctx.beginPath();ctx.arc(gx,gy,18+28*q,0,7);ctx.stroke();if(!R.tagged){R.tagged=true;sfx.pop();}}
-   if(!caught){const vB=900,bx=gx+4+(R.tc-g)*vB,by=gy-6-(R.tc-g)*60;
+   if(!caught){const vB=900,bx=gx+4*Math.cos(angle)+6*Math.sin(angle)+(R.tc-g)*vB,by=gy+4*Math.sin(angle)-6*Math.cos(angle)-(R.tc-g)*60;
      ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+40,by-3);ctx.stroke();
      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(bx,by,7.5,0,7);ctx.fill();}
    else{const q=Math.min(1,(g-R.tc)*6);ctx.strokeStyle='rgba(255,255,255,'+(1-q)+')';ctx.lineWidth=4;ctx.beginPath();ctx.arc(gx,gy,20+30*q,0,7);ctx.stroke();
@@ -1603,6 +1832,14 @@ function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
     ctx.font='bold 84px "ZCOOL KuaiLe",system-ui';ctx.lineWidth=10;ctx.strokeStyle='#0b1530';ctx.strokeText(R.out?'OUT!':'SAFE!',0,0);ctx.fillStyle=R.out?'#ff5a4a':'#5df07a';ctx.fillText(R.out?'OUT!':'SAFE!',0,0);
     ctx.font='bold 22px system-ui';ctx.lineWidth=6;const sub=R.tag?(R.out?Z('手套先碰到跑者，早 '+dt+' 秒','Tag beat the foot by '+dt+'s'):Z('脚先碰到垒，比触杀早 '+dt+' 秒','Foot beat the tag by '+dt+'s')):R.out?Z('球比脚早 '+dt+' 秒','Ball beat the foot by '+dt+'s'):Z('脚比球早 '+dt+' 秒','Foot beat the ball by '+dt+'s');ctx.strokeText(sub,0,44);ctx.fillStyle='#fff';ctx.fillText(sub,0,44);}
   ctx.restore();}
+// Track the actual hit, not its projected landing point. A deep fielder
+// still facing an approaching ball should not turn with the infield.
+function fieldBack(f){
+  if(!f||f.k==='P'||fvWide()||!D||D.phase!=='live')return false;
+  const b=D.ball;
+  if(!b||(b.st!=='air'&&b.st!=='ground'))return false;
+  return Math.hypot(b.x,b.y)>135&&b.y>f.y+4;
+}
 function drawDiver(f,x,y,sel){
   const us=mode!=='bat',K=pal(us);
   const s=fs3(x,y,0),sc=Math.max(L(.42,.62,(D&&D.ov)||0),Math.min(1.9,s.k/4.3)),R=8*sc;
@@ -1628,13 +1865,12 @@ function drawDiver(f,x,y,sel){
   ctx.fillStyle=K.jer;ctx.beginPath();ctx.roundRect(-6,-17,12,12,4);ctx.fill();
   ctx.fillStyle=K.trim;ctx.fillRect(-6,-7,12,1.6);
   // 头、帽子
-  ctx.fillStyle='#e8b48a';ctx.beginPath();ctx.arc(0,-21,4.2,0,7);ctx.fill();
-  ctx.fillStyle=K.cap;ctx.beginPath();ctx.arc(0,-22,4.6,Math.PI,0);ctx.fill();ctx.fillStyle=K.bill;ctx.fillRect(-1,-22.4,6.5,1.6);
-  // 戴手套的手：伸到头前面去够球
+  const back=fieldBack(f);
+  tFace(0,-21,4.8,0,K===PAL.us,back);
+  tCap(0,-21,4.8,K,0,back);
   const ax=4.2,ay=-15,gx=3.2,gy=-16-15*reach;
   ctx.strokeStyle=K.jer;ctx.lineWidth=2.8;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(gx+.4,gy+3);ctx.stroke();
-  ctx.fillStyle='#8a4f22';ctx.beginPath();ctx.ellipse(gx,gy,3.6,4.4,0,0,7);ctx.fill();ctx.strokeStyle='#5a3214';ctx.lineWidth=.8;ctx.stroke();
-  ctx.strokeStyle='#5a3214';ctx.beginPath();ctx.moveTo(gx-2,gy-1.5);ctx.lineTo(gx-2,gy+2);ctx.moveTo(gx,gy-2.5);ctx.lineTo(gx,gy+2);ctx.moveTo(gx+2,gy-1.5);ctx.lineTo(gx+2,gy+2);ctx.stroke();
+  tGlove(gx,gy,4,false);
   if(D&&D.holder===f.k){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(gx+.4,gy-2.6,1.9,0,7);ctx.fill();ctx.strokeStyle='#c33';ctx.lineWidth=.5;ctx.stroke();} // 接到了：球在手套里
   ctx.restore();}
 function drawMan(x,y,z,team,f,sel){
@@ -1643,19 +1879,48 @@ function drawMan(x,y,z,team,f,sel){
   ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(s.X,s.Y+1,R*1.1,R*.5,0,0,7);ctx.fill();
   if(sel){const p=1+.12*Math.sin(time*8);ctx.strokeStyle='#ffd23f';ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(s.X,s.Y+1,R*1.9*p,R*.9*p,0,0,7);ctx.stroke();}
   ctx.save();ctx.translate(s.X,s.Y-(z||0));ctx.scale(sc,sc);
-  const run=f&&Math.hypot(f.vx||0,f.vy||0)>3,st=run?Math.sin((f.run||time*20)/3)*3:0;
+  if(f&&f.party){
+    if(!f.hero)ctx.rotate(f.lean*(1-f.fall));
+    if(f.fall){
+      const a=f.angle>Math.PI?f.angle-2*Math.PI:f.angle;
+      ctx.rotate(a*f.fall+f.lean*Math.sin(Math.PI*f.fall));
+      ctx.save();ctx.globalAlpha*=f.fall*.32;ctx.fillStyle='#281911';
+      ctx.beginPath();ctx.ellipse(0,-9,6,12,0,0,7);ctx.fill();ctx.restore();
+      ctx.scale(1,1-(.18+.28*Math.abs(Math.cos(a)))*f.fall);
+    }
+  }
+  const run=f&&Math.hypot(f.vx||0,f.vy||0)>3,st=run?Math.sin((f.run||time*20)/3)*3:f&&f.fall?f.bend*f.fall:0;
   ctx.strokeStyle=K.pants;ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-2,-6);ctx.lineTo(-2.6+st*.8,-2);ctx.moveTo(2,-6);ctx.lineTo(2.6-st*.8,-2);ctx.stroke();
   ctx.strokeStyle=K.sock;ctx.beginPath();ctx.moveTo(-2.6+st*.8,-2);ctx.lineTo(-3+st,0);ctx.moveTo(2.6-st*.8,-2);ctx.lineTo(3-st,0);ctx.stroke();
   ctx.fillStyle=K.shoe;ctx.fillRect(-4.5+st,-.5,3,1.6);ctx.fillRect(1.5-st,-.5,3,1.6);
-  ctx.fillStyle=K.jer;ctx.beginPath();ctx.roundRect(-6,-17,12,12,4);ctx.fill();
-  ctx.fillStyle=K.trim;ctx.fillRect(-6,-7,12,1.6);ctx.fillRect(-7,-16,2,4.5);ctx.fillRect(5,-16,2,4.5);ctx.font='bold 6px system-ui';ctx.textAlign='center';ctx.fillText(f&&f.k?(us?String(fielderOf(f.k,curInn())[2]):ONUM[f.k]):(f&&f.num!==undefined?String(f.num):''),0,-9.5);
-  ctx.fillStyle='#e8b48a';ctx.beginPath();ctx.arc(0,-21,4.2,0,7);ctx.fill();
+  ctx.lineJoin='round';
+  ink(ctx,'M-3 -17L-6 -16L-8 -12L-5 -11L-5 -6Q0 -5 5 -6L5 -11L8 -12L6 -16L3 -17Z',K.jer,.85);
+  ink(ctx,'M-5 -14L-4 -8L2 -7L-5 -7ZM3 -15L7 -12L5 -11Z','#0003',0);
+  ink(ctx,'M-5 -6H5M-7 -13L-5 -12M5 -12L7 -13',null,1.25,K.trim);
+  ctx.fillStyle=K.trim;ctx.font='bold 6px system-ui';ctx.textAlign='center';ctx.fillText(f&&f.k?(us?String(fielderOf(f.k,curInn())[2]):ONUM[f.k]):(f&&f.num!==undefined?String(f.num):''),0,-9.5);
   const hm=team&&!(f&&f.cap); // 队友戴球帽
-  if(f&&f.hand>0){const a=f.hand;ctx.strokeStyle=K.jer;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(4.5,-15);ctx.lineTo(6+2*a,-17-9*a);ctx.stroke();ctx.fillStyle='#e8b48a';ctx.beginPath();ctx.arc(6.4+2*a,-18.5-9.5*a,2,0,7);ctx.fill();} // 举手击掌
-  ctx.fillStyle=hm?K.helm:K.cap;ctx.beginPath();ctx.arc(0,-22,4.6,Math.PI,0);ctx.fill();
-  if(!hm){ctx.fillStyle=K.bill;ctx.fillRect(-1,-22.4,6.5,1.6);}else{ctx.fillStyle=K.helm;ctx.beginPath();ctx.arc(-3.6,-20.5,1.9,0,7);ctx.fill();}
-  if(us){ctx.fillStyle=K.logo;ctx.font='bold 4px system-ui';ctx.textAlign='center';ctx.fillText('R',0,-23);}
-  if(!team){ctx.fillStyle='#8a4f22';ctx.beginPath();ctx.arc(7,-11,3.4,0,7);ctx.fill();}
+  if(f&&f.party&&!f.hero){
+    for(const d of [-1,1]){
+      const lift=d>0?f.hand:0,x=d*(6.4+f.reach*f.fall+lift*2),y=-8-17*lift+d*f.lean*12;
+      ctx.strokeStyle=OL;ctx.lineWidth=3.4;ctx.beginPath();ctx.moveTo(d*6,-13);ctx.lineTo(x,y);ctx.stroke();
+      ctx.strokeStyle=SKIN;ctx.lineWidth=2.2;ctx.stroke();tCircle(x,y,1.35,SKIN,.5);
+    }
+  }else if(f&&f.hero){
+    const a=f.hand;
+    for(const d of [-1,1]){
+      const x=d*(6+8*a),y=-10-10*a;
+      ctx.strokeStyle=OL;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(4*d,-15);ctx.lineTo(x,y);ctx.stroke();
+      ctx.strokeStyle=SKIN;ctx.lineWidth=2.5;ctx.stroke();tCircle(x,y,1.75,'white',.55);
+    }
+  }else if(f&&f.hand>0){const a=f.hand;ctx.strokeStyle=K.jer;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(4.5,-15);ctx.lineTo(6+2*a,-17-9*a);ctx.stroke();ctx.fillStyle='#e8b48a';ctx.beginPath();ctx.arc(6.4+2*a,-18.5-9.5*a,2,0,7);ctx.fill();} // 举手击掌
+  const back=!team&&fieldBack(f);
+  tFace(0,-21,4.8,0,us,back);
+  if(hm){
+    ctx.save();ctx.translate(0,-21);ctx.scale(.24,.24);
+    tHelmet(0,-2,20,K,.45,-1);ctx.restore();
+  }
+  else tCap(0,-21,4.8,K,0,back);
+  if(!team)tGlove(7,-11,3.7,false);
   ctx.restore();
   if(team&&us&&f&&f.nm){ctx.fillStyle='#0b1530cc';ctx.font='10px system-ui';const tw2=ctx.measureText(f.nm).width+8;ctx.fillRect(s.X-tw2/2,s.Y-31*sc-12,tw2,13);ctx.fillStyle='#8ef02b';ctx.textAlign='center';ctx.fillText(f.nm,s.X,s.Y-31*sc-2);}
 }
@@ -1667,17 +1932,21 @@ function dDraw(){
   drawFieldBG();
   const b=D.ball;
   // 跑者
-  for(const r of D.runners){const p=runnerXY(r);drawMan(p[0],p[1],0,1,{vx:r.state==='run'||r.state==='back'?1e3:0,vy:0,run:r.prog*3,num:r.pl?r.pl[2]:'',nm:r.pl?r.pl[1]:'',hand:r.hand||0});}
-  hrLineDraw();
+  for(const r of D.runners){const p=runnerXY(r);drawMan(p[0],p[1],0,1,{vx:r.state==='run'||r.state==='back'?1e3:0,vy:0,run:r.prog*3,num:r.pl?r.pl[2]:'',nm:r.pl?r.pl[1]:'',hand:r.salute?.6+.4*Math.sin(time*10):r.hand||0});}
+  if(!D.rrParty)hrLineDraw();
   // 击球前：打者
   if(D.phase==='pre'||D.phase==='pitch'){const s=fs(-4,0);drawMan(-4,0,0,1,null);
     if(D.phase==='pitch'){const u=1-D.timer/1.1;if(u>.45){const k=Math.min(1,(u-.45)/.55),x=L(MOUND[0],0,k),y=L(MOUND[1],1,k),q=fs3(x,y,5-k*2);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(q.X,q.Y,2.5,0,7);ctx.fill();}}}
   // 守备球员（远的先画）
   const order=Object.values(D.fl).sort((a,b)=>b.y-a.y);
   const occ=D.runners.filter(r=>r.base>=1&&r.base<=3&&r.state!=='run'&&r.state!=='back').map(r=>runnerXY(r));
-  for(const f of order){const lay=(f.dive>0||f.rec>0)?1:0,[fx,fy]=offBag(f.x,f.y,occ);
+  for(const f of order){
+    if(D.rrParty&&f.k==='C')continue;
+    const lay=(f.dive>0||f.rec>0)?1:0,[fx,fy]=offBag(f.x,f.y,occ);
     if(lay){drawDiver(f,fx,fy,f.k===D.ctrl&&D.phase==='live');continue;} // 飞扑：倒地伸手套
-    drawMan(fx,fy,0,0,f,f.k===D.ctrl&&D.phase==='live');}
+    const salute=D.phase==='end'&&(D.celebrate===f.k||D.playOuts>=2&&(f.k===D.holder||f.k===D.firstArm));
+    drawMan(fx,fy,0,0,salute?{...f,hand:.65+.35*Math.sin(time*11)}:f,f.k===D.ctrl&&D.phase==='live');}
+  if(D.rrParty)hrLineDraw();
   // 子弹时间：传球路线与来得及/来不及
   if(DF().hints&&D.ov>.05&&b&&b.st==='held'&&D.holder===D.ctrl){
     const h=D.fl[D.holder],hs=fs(h.x,h.y);ctx.globalAlpha=Math.min(1,D.ov*1.4);
@@ -1802,7 +2071,10 @@ function newPitch(){C.rec=C.bat>=.5?.45:0;C.bat=-1;
   // 打击模式：10U 投手偶尔会失控投到打者身上（约 2%）
   if(bat&&!dirt&&!(C.b===3&&C.s===0)&&Math.random()<.02){tx=-batSg()*rnd(1.45,2.7);ty=rnd(1,3.9);p_wild=true;}
   const q=PT[type],mph=Math.round((rnd(q.mph[0],q.mph[1])+Math.min(4,(C.inning-1)*.6))*(mode==='bat'&&GAME?(.87+(OPP_STR-.9)*.5)*(1+.06*rf((OPP_ACE.rat||{}).vel)):1));
-  const T=Math.max(.5,1.1-(C.inning-1)*.06)*(94/mph);
+  // Sample the level once per pitch. Rendering and swing timing share T.
+  // Limit the extra-inning speedup so hard mode stays playable.
+  const baseTime=Math.max(.5,1.1-(C.inning-1)*.06);
+  const T=(bat?Math.max(.44,DF().flight*baseTime/1.1):baseTime)*(94/mph);
   const p={type,shown,cross:shown!==type,ax,ay,tx,ty,T,t:0,ph:rnd(0,6),dirt,hit:0,mph,h:pitHand(),wildIn:p_wild};p_wild=false;
   const f=cPos(p,1);p.fx=f.x;p.fy=f.y;
   p.inZ=f.x>ZL-.1&&f.x<ZR+.1&&f.y>ZB-.1&&f.y<ZT+.1;
@@ -1813,6 +2085,7 @@ function newPitch(){C.rec=C.bat>=.5?.45:0;C.bat=-1;
   // 盗垒：跑者在投手抬腿时起跑
   if(mode==='catch'){let from=0;
     if(C.o<3&&C.bases[0]&&!C.bases[1]&&Math.random()<.32)from=1;else if(C.o<3&&C.bases[1]&&!C.bases[2]&&Math.random()<.15)from=2;
+    if(drill?.i===7){from=1;p.swing=p.contact=false;drill.started=true;}
     if(from){const v=RS*rnd(.82,1.08),lead00=rnd(7,12);const lead0=from===2?rnd(12,17):lead00;C.run={from,t:-.55,v,lead0,R:(90-lead0)/v,phase:'lead',res:null};}else C.run=null;
   }else if(C.bases[0]&&!C.bases[1]&&C.o<3&&Math.random()<.32){
     const win=Math.max(1.5,1.88-C.inning*.04);
@@ -1972,7 +2245,7 @@ function camLook(Cp,T){CAM.C=Cp;CAM.tx=T[0];CAM.ty=T[1];let f=[T[0]-Cp[0],T[1]-C
   let r=[f[1],-f[0],0];const rl=Math.hypot(...r)||1;r=r.map(v=>v/rl);CAM.f=f;CAM.r=r;CAM.u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];}
 function fvCover(k){return k===1?'1B':k===2?'SS':k===3?'3B':'C';}
 function fvRunXY(r){const a=BASE[r.b],c=BASE[Math.min(4,r.b+1)],u=r.pos/90;return[L(a[0],c[0],u),L(a[1],c[1],u)];}
-function fvStart(q){
+function fvStart(q){if(drill?.i===7)drill.transfer=q;
   const F={t:0,tr:FV_TR[q]||.45,held:true,hold:'C',ball:null,tag:{},aiAt:0,outs:[],runs:0,end:0,fl:{},run:[],q};
   for(const k of ['P','1B','2B','SS','3B','LF','CF','RF']){let p=FPOS[k].slice();if(k==='1B'&&C.bases[0])p=[BASE[1][0]+3,BASE[1][1]+3];
     if(k==='P')p=[MOUND[0],MOUND[1]-4];if(k==='SS'&&C.bases[1])p=[-17,131];if(k==='2B'&&C.bases[1])p=[20,134];F.fl[k]={k,x:p[0],y:p[1],tx:p[0],ty:p[1],vx:0,vy:0,dir:{x:0,y:-1}};}
@@ -1986,12 +2259,16 @@ function fvStart(q){
   if(R){const k=R.from+1,f=F.fl[fvCover(k)];f.tx=BASE[k][0];f.ty=BASE[k][1];}
   C.fv=F;C.phase='field';texts=[];
 }
+function catcherSpeed(){
+  return CT_SPD*(fielderOf('C',C.inning||1)[1]==='Jiang'?1.08:1);
+}
 function fvThrow(k){
   const F=C.fv;if(!F||!F.held||C.phase!=='field')return;
   F.held=false;
+  if(k!=='P'&&catcherSpeed()>CT_SPD)say(450,135,Z('#2 强肩 +8%','#2 Cannon arm +8%'),'#bcff70',17);
   const rel=Math.max(F.t,F.tr)-F.t+.08,to=k==='P'?[MOUND[0],MOUND[1]-3]:BASE[k],d=Math.hypot(to[0],to[1]+3);
   const wild=k!=='P'&&Math.random()<(DF().hints?.04:DF().bullet===0?.09:.06);
-  F.ball={x0:0,y0:-3,x1:to[0],y1:to[1],t0:F.t+rel,dur:k==='P'?d/78:d/CT_SPD,k,to:k==='P'?'P':fvCover(k),wild};
+  F.ball={x0:0,y0:-3,x1:to[0],y1:to[1],t0:F.t+rel,dur:k==='P'?d/78:d/catcherSpeed(),k,to:k==='P'?'P':fvCover(k),wild};
   if(wild){const a=Math.atan2(to[0],to[1]+3)+rnd(-.25,.25)*(Math.random()<.5?1:-1);F.ball.x1=Math.sin(a)*(d+45);F.ball.y1=Math.cos(a)*(d+45)-3;F.ball.dur*=1.35;}
   if(k!=='P'){const f=F.fl[fvCover(k)];f.tx=BASE[k][0];f.ty=BASE[k][1];}
   const occ=b=>F.run.some(o=>o.b===b&&o.st!=='run'&&o.st!=='out');
@@ -2031,6 +2308,7 @@ function fvAI(){ // 拿到球的队友：有把握就继续传，没有就持球
 }
 function fvOut(r,k){
   const F=C.fv;if(C.o+F.outs.length>=3)return; // 已经三出局：后面的跑不算
+  if(GAME?.league)trackPlay(fielderOf('C',GAME.inning),'po');
   r.st='out';r.outT=F.t;F.outs.push(r);combo++;C.kills=(C.kills||0)+1;
   let pts,lab;
   if(r.steal){if(C.run&&C.run.ko){pts=600;lab='三振双杀！';}else{pts=350;lab=(k===3?'三垒':'二垒')+'盗垒刺杀！';}}
@@ -2068,7 +2346,7 @@ function fvFinish(){
 }
 function fvPredict(k){
   const F=C.fv,rel=Math.max(F.t,F.tr)-F.t+.08,bag=BASE[k],d=Math.hypot(bag[0],bag[1]+3),f=F.fl[fvCover(k)],reach=Math.hypot(f.x-bag[0],f.y-bag[1])/FSP;
-  const tt=Math.max(rel+d/CT_SPD,reach)+.1;let best=null;
+  const tt=Math.max(rel+d/catcherSpeed(),reach)+.1;let best=null;
   for(const r of F.run){let rt=null;if(r.b===k&&(r.st==='lead'||r.st==='back'))rt=rel+.28+r.pos/(r.v*.95);else if(r.st==='run'&&r.b+1===k)rt=(90-r.pos)/r.v;
     if(rt===null)continue;const m=rt-tt;if(!best||m<best.m)best={m,r};}
   return best;
@@ -2223,6 +2501,31 @@ const shd=c=>TONE[c]||c;
 const SKIN='#f0c39b',SKIN2='#d69a70',HAIR='#15151c',SKIN0=SKIN;
 // 一段肢体：黑色描边 → 底色 → 偏右下的阴影条
 function tLimb(pts,w,c,noShade){
+  // Project each segment into its local frame so the folds follow the joint.
+  if(w>=5&&!noShade&&pts.length>=2){
+    const kit=[PAL.us,PAL.them];
+    const pant=kit.some(k=>k.pants===c),shirt=kit.some(k=>k.jer===c);
+    for(let i=1;i<pts.length;i++){
+      const a=pts[i-1],b=pts[i],dx=b.X-a.X,dy=b.Y-a.Y,len=Math.hypot(dx,dy);
+      if(len<w*.32){tCircle(a.X,a.Y,w*.47,c,w*.09);continue;}
+      ctx.save();ctx.translate(a.X,a.Y);ctx.rotate(Math.atan2(dy,dx)-Math.PI/2);
+      ctx.scale(w,len);ctx.lineJoin='round';
+      const edge=.095*Math.sqrt(w/len);
+      ink(ctx,'M-.54 .06Q-.48 -.19 0 -.18Q.57 -.18 .55 .12L.39 .92Q.34 1.12 0 1.12Q-.39 1.12 -.4 .91Z',c,edge);
+      ink(ctx,'M.24 -.08Q.55 -.05 .5 .19L.36 .97L.04 1.08L.25 .71L.17 .54Z','#14183138',0);
+      ink(ctx,'M-.46 .06L-.37 .63L-.32 .08Z','#ffffff45',0);
+      if(pant){
+        ink(ctx,'M-.39 .74L.21 .88L-.23 .85L-.35 .96L.17 .99L-.38 1Z M.45 .55L-.06 .7L.42 .64Z','#1c223455',0);
+        ink(ctx,'M-.4 .2L-.34 .7M-.34 .91L.01 .94',null,edge*.43,'#313a51');
+      }
+      if(shirt){
+        ink(ctx,'M-.43 .8Q0 .94 .43 .8L.4 .94Q0 1.05 -.4 .94Z',kit.find(k=>k.jer===c).trim,0);
+        ink(ctx,'M-.5 .37L-.16 .74L-.42 .58Z','#13233655',0);
+      }
+      ctx.restore();
+    }
+    return;
+  }
   const ow=Math.max(1.2,w*.16+1.2);line3(pts,w+ow*2,OL);line3(pts,w,c);
   if(noShade||w<5)return;const a=pts[0],b=pts[pts.length-1];let nx=b.Y-a.Y,ny=-(b.X-a.X);const l=Math.hypot(nx,ny)||1;nx/=l;ny/=l;if(nx+ny<0){nx=-nx;ny=-ny;}
   line3(pts.map(p=>({X:p.X+nx*w*.24,Y:p.Y+ny*w*.24})),w*.44,shd(c));
@@ -2249,47 +2552,81 @@ function tShoe(x,y,rx,ry,dir){ctx.fillStyle='#2b2f38';ctx.beginPath();ctx.ellips
   ctx.fillStyle='#f6f6f2';ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1,ry*.25);ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,7);ctx.fill();ctx.stroke();
   if(rx>6){ctx.strokeStyle='#d8322a';ctx.lineWidth=Math.max(1,ry*.28);ctx.beginPath();ctx.moveTo(x-rx*.45*dir,y+ry*.1);ctx.quadraticCurveTo(x,y-ry*.5,x+rx*.5*dir,y-ry*.2);ctx.stroke();}}
 // 守备手套：藏青带黄白泼点（A2000 香蕉队配色）、亮黄掌面
-function tGlove(x,y,r,palmOut){tCircle(x,y,r,palmOut?'#f2c230':'#1b2a4a',Math.max(1.2,r*.14));
-  if(r>5){ctx.fillStyle='#f2c230';for(let i=0;i<7;i++){const a=i*2.3,d=r*(.3+.5*((i*37)%10)/10);ctx.beginPath();ctx.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,r*.08,0,7);ctx.fill();}
-    ctx.strokeStyle='#c99a5b';ctx.lineWidth=Math.max(1,r*.1);ctx.beginPath();ctx.arc(x,y,r*.62,-2.4,-.7);ctx.stroke();}}
-// 脸：dir=-1/1 朝左/右的 3/4 侧脸，0 正脸；back=true 只画后脑
+// Cel art in head-radius units. Cache vector outlines across animation frames.
+const inkPaths=new Map();
+function ink(c,d,fill,weight=.032,line='#111525'){
+  let p=inkPaths.get(d);
+  if(!p){p=new Path2D(d);inkPaths.set(d,p);}
+  if(fill){c.fillStyle=fill;c.fill(p);}
+  if(weight){c.strokeStyle=line;c.lineWidth=weight;c.stroke(p);}
+}
+function ridersFace(c,x,y,r,lk,focus=false,back=false){
+  c.save();c.translate(x,y);c.scale(r,r);c.lineJoin=c.lineCap='round';
+  const p=(...args)=>ink(c,...args),H=lk.hair;
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    p('M.75 .1Q1.12 -.12 1 .36Q.95 .56 .74 .54Z',lk.skin,.039);
+    p('M.86 .32Q.95 .09 .95 .28L.89 .38',null,.022,'#9f5640');
+    c.restore();
+  }
+  if(back){
+    p('M-.88 -.32L.89 -.32Q1 .44 .57 .81L.59 .65L.25 .97L.21 .83L.03 1L-.31 .8L-.26 .95Q-.95 .57 -.88 -.32Z',H,.05);
+    p('M-.8 .03L-.52 .47L-.56 .15L-.33 .48L-.4 .06L-.22 .59L-.63 .38Z','#ffffff30',0);
+    c.restore();return;
+  }
+  p('M-.86 -.22Q-.87 .48 -.61 .68L-.22 .94Q0 1.06 .22 .94L.61 .68Q.87 .48 .86 -.22Q0 -1.48 -.86 -.22Z',lk.skin,.043);
+  p('M-.81 -.17L.82 -.19Q.89 .43 .56 .69L.19 .92L-.07 .97Q.66 .58 .68 .13Q.05 -.07 -.78 .13Z',lk.skin2,0);
+  if(lk.style===0){
+    p('M-.87 .24L-.93 -.39L.89 -.42L.84 .26L.68 -.08L.63 .04L.41 -.18L.31 .03L.25 -.19L.16 .09L.1 -.19L.03 .07L-.12 -.17L-.1 .04L-.33 -.14L-.61 .05L-.57 -.12Z',H,.022);
+  }
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    if(!lk.acc?.sh){
+      p(focus?'M.16 .35Q.18 .16 .53 .06Q.65 .09 .59 .4Q.37 .46 .16 .35Z':'M.16 .4C.09 -.03 .57 -.1 .57 .31L.55 .42Q.36 .45 .16 .4Z','#fffdf6',.023);
+      p('M.25 .3C.25 .11 .44 .11 .44 .3C.44 .48 .25 .47 .25 .3','#542f21',.02);
+      p('M.27 .27C.27 .11 .42 .12 .42 .27C.42 .41 .27 .41 .27 .27','#151019',0);
+      c.fillStyle='#fff';c.beginPath();c.arc(.34-side*.034,.22,.038,0,7);c.fill();
+    }
+    p(focus?'M.09 .15L.68 -.09L.6 .028L.13 .2Z':'M.1 .075Q.38 -.18 .66 .04Q.43 -.06 .14 .13Z',H,.015);
+    p('M.4 .49L.58 .47M.56 .54L.61 .5M.63 .54L.68 .5',null,.015,'#a45c47');
+    c.restore();
+  }
+  p('M.005 .44L-.04 .51L.012 .536M-.2 .65Q0 .74 .205 .63M-.046 .79L.035 .79',null,.023);
+  c.restore();
+}
+function ridersCap(c,x,y,r,K,rr,back=false){
+  c.save();c.translate(x,y);c.scale(r,r);c.lineJoin='round';
+  const p=(...args)=>ink(c,...args);
+  p('M-.99 -.11Q-.99 -1.24 0 -1.24Q1 -1.24 .99 -.11Q0 -.35 -.99 -.11Z',K.cap,.046);
+  p('M.49 -1.1Q.94 -.92 .96 -.16L.63 -.24Z','#04091e66',0);
+  p('M-.92 -.36Q-.81 -1.02 -.25 -1.15Q-.69 -.97 -.76 -.42Z','#fff2',0);
+  p('M-.76 -.22Q-.77 -.96 -.25 -1.2M.76 -.22Q.77 -.96 .25 -1.2M0 -1.22V-.35',null,.017,'#080c1e99');
+  if(back){
+    p('M-.32 -.18Q0 -.73 .32 -.18Z','#10111c');
+    p('M-.38 -.2H.38V-.09H-.38Z',K.cap);
+  }else{
+    p('M-1.02 -.07Q0 -.65 1.02 -.07Q1.04 .035 .88 .006Q0 -.37 -.88 .006Q-1.04 .035 -1.02 -.07Z',K.bill,.036);
+    p('M-.83 -.11Q0 -.5 .83 -.11',null,.016,'#fff9');
+    if(rr){c.save();c.scale(.01,.01);rrLogo(c,0,-52,66);c.restore();}
+    else{c.font='900 .6px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle=K.logo;c.fillText(K.L||K.ltr||'H',0,-.72);}
+  }
+  c.restore();
+}
+function tGlove(x,y,r,palmOut,mitt=false){
+  ctx.save();ctx.translate(x,y);ctx.scale(r,r);ctx.lineJoin=ctx.lineCap='round';
+  const p=(...args)=>ink(ctx,...args),lace=mitt?'#d99860':'#ffc445';
+  p('M-.62 .78Q-1.14 .12 -.94 -.53Q-.79 -.94 -.15 -.99Q.59 -1.09 .73 -.63L.59 -.04Q1.15 -.57 1 .04Q.84 .63 .29 .94L-.46 .93Z',mitt?'#302127':palmOut?'#ecaa27':'#152544',.09);
+  p('M-.7 .47Q-.96 -.53 -.43 -.77Q.07 -.99 .57 -.71M.48 .68L.85 .03',null,.076,lace);
+  p('M-.61 -.51L-.27 .2M-.26 -.68L-.06 .09M.11 -.68L.16 .09M.43 -.59L.3 -.05',null,.085,'#080a1b');
+  p('M-.54 .35Q-.25 -.28 .49 .16L.28 .62L-.4 .74Z','#04081a77',.036,lace);
+  p('M-.51 .63L.27 .55L.32 .85L-.41 .89Z',mitt?'#684332':'#1c315b',.04,lace);
+  p('M-.84 -.4L-.62 -.52M-.69 -.71L-.51 -.56M-.36 -.9L-.28 -.68M-.02 -.92L.04 -.73M.31 -.9L.28 -.67',null,.05,'#fff6c9');
+  ctx.restore();
+}
 function tFace(x,y,r,dir,us,back){
-  if(back){tCircle(x,y,r,HAIR);ctx.fillStyle='#2c2c36';ctx.beginPath();ctx.arc(x-r*.3,y-r*.3,r*.35,0,7);ctx.fill();
-    ctx.fillStyle=SKIN;ctx.beginPath();ctx.ellipse(x,y+r*.85,r*.42,r*.22,0,0,7);ctx.fill();return;}
-  tCircle(x,y,r,SKIN,Math.max(1.2,r*.11));
-  // 下颌阴影
-  tShadeClip([{X:x-r*1.1,Y:y+r*.25},{X:x+r*1.1,Y:y+r*.25},{X:x+r*1.1,Y:y+r*1.2},{X:x-r*1.1,Y:y+r*1.2}],()=>{ctx.fillStyle=SKIN2;ctx.globalAlpha=.55;ctx.beginPath();ctx.arc(x+r*.25*(dir||1),y+r*.3,r*.85,0,7);ctx.fill();ctx.globalAlpha=1;});
-  if(r<4)return;
-  const ex=dir*r*.28,eyes=dir===0?[-.34,.34]:[dir*.05,dir*.55];
-  // 耳朵（侧脸时在靠镜头一边）
-  if(dir!==0){const ear=x-dir*r*.62;tCircle(ear,y+r*.1,r*.2,SKIN,Math.max(1,r*.08));}
-  // 黑色直发齐刘海
-  ctx.fillStyle=HAIR;ctx.beginPath();ctx.moveTo(x-r*1.02,y-r*.05);for(let i=0;i<=6;i++){const u=i/6,px=x-r+2*r*u;ctx.lineTo(px,y-r*(.42+(i%2?.12:0)));}ctx.lineTo(x+r*1.02,y-r*.05);ctx.arc(x,y-r*.2,r*1.02,0,Math.PI,true);ctx.fill();
-  // 大眼睛：棕色、白色高光
-  for(const ox of eyes){const cx=x+ox*r,cy=y+r*.08,ew=r*(dir===0?.17:.15),eh=r*.24;
-    ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(cx,cy,ew*1.15,eh,0,0,7);ctx.fill();
-    ctx.fillStyle='#6b3a1c';ctx.beginPath();ctx.ellipse(cx+dir*ew*.25,cy+eh*.12,ew*.82,eh*.78,0,0,7);ctx.fill();
-    ctx.fillStyle='#120b08';ctx.beginPath();ctx.ellipse(cx+dir*ew*.3,cy+eh*.18,ew*.42,eh*.42,0,0,7);ctx.fill();
-    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(cx-ew*.25+dir*ew*.2,cy-eh*.25,ew*.3,0,7);ctx.fill();
-    ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,r*.09);ctx.beginPath();ctx.moveTo(cx-ew*1.25,cy-eh*.85);ctx.quadraticCurveTo(cx,cy-eh*1.25,cx+ew*1.25,cy-eh*.8);ctx.stroke();
-    // 浓眉（热血）
-    ctx.lineWidth=Math.max(1.2,r*.1);ctx.beginPath();ctx.moveTo(cx-ew*1.2,cy-eh*1.55);ctx.lineTo(cx+ew*1.2,cy-eh*1.35-(dir===0?0:dir*ew*.2));ctx.stroke();}
-  // 鼻子、嘴（自信的笑）
-  ctx.strokeStyle=SKIN2;ctx.lineWidth=Math.max(1,r*.07);ctx.beginPath();ctx.moveTo(x+ex+dir*r*.12,y+r*.3);ctx.lineTo(x+ex+dir*r*.2,y+r*.42);ctx.stroke();
-  ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1,r*.08);ctx.beginPath();ctx.arc(x+ex,y+r*.52,r*.2,.25,Math.PI-.25);ctx.stroke();
+  ridersFace(ctx,x,y,r,{hair:HAIR,skin:SKIN,skin2:SKIN2,style:0},true,back);
 }
-// 球帽：藏青帽身 + RR 标志 + 帽檐（我方荧光绿帽檐）
-function tCap(x,y,r,K,dir,back){
-  const crown=K.cap,brim=K.bill;
-  ctx.fillStyle=crown;ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,r*.12);ctx.beginPath();ctx.arc(x,y-r*.15,r*1.06,Math.PI*1.02,Math.PI*1.98);ctx.closePath();ctx.fill();ctx.stroke();
-  tShadeClip([{X:x-r*1.1,Y:y-r*1.3},{X:x+r*1.1,Y:y-r*1.3},{X:x+r*1.1,Y:y},{X:x-r*1.1,Y:y}],()=>{ctx.fillStyle=shd(crown);ctx.beginPath();ctx.arc(x+r*.55,y-r*.15,r*.75,0,7);ctx.fill();});
-  if(back){ctx.fillStyle=OL;ctx.beginPath();ctx.ellipse(x,y-r*.3,r*.28,r*.16,0,Math.PI,0);ctx.fill();
-    ctx.fillStyle=brim;ctx.strokeStyle=OL;ctx.beginPath();ctx.ellipse(x,y-r*.2,r*1.25,r*.18,0,Math.PI*1.05,Math.PI*1.95,true);ctx.fill();return;}
-  // 帽檐
-  ctx.fillStyle=brim;ctx.beginPath();if(dir===0){ctx.ellipse(x,y-r*.1,r*1.15,r*.3,0,0,Math.PI);}else{ctx.ellipse(x+dir*r*.75,y-r*.15,r*.75,r*.2,dir*.08,0,7);}ctx.fill();ctx.stroke();
-  if(r>7){if(K===PAL.us)rrLogo(ctx,x+dir*r*.15,y-r*.42,r*.62);else tText(K.ltr||'H',x+dir*r*.15,y-r*.42,r*.72,K.logo,OL);}
-}
-// 打击头盔：哑光藏青、凸起荧光绿 RR、单侧护耳（护颚片）
+function tCap(x,y,r,K,dir,back){ridersCap(ctx,x,y,r,K,K===PAL.us,back);}
 function tHelmet(x,y,r,K,dir,flapSide){
   ctx.fillStyle=K.helm;ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,r*.12);
   ctx.beginPath();ctx.arc(x,y-r*.05,r*1.12,Math.PI*.98,Math.PI*2.02);ctx.closePath();ctx.fill();ctx.stroke();
@@ -2595,15 +2932,26 @@ function drawBatter3D(lk,num,wk){
    if(lk.style===3){for(let q=0;q<5;q++){const a=Math.PI*(dir>0?.55+q*.2:.45-q*.2);ctx.beginPath();ctx.arc(h.X-dir*r*.1+Math.cos(a)*r*.95,h.Y+Math.sin(a)*r*.95,r*.24,0,7);ctx.fill();}} // 卷发
    if(lk.style===4){ctx.strokeStyle=HAIR;ctx.lineWidth=r*.32;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(h.X-dir*r*.8,h.Y+r*.1);ctx.quadraticCurveTo(h.X-dir*r*1.45,h.Y+r*.5,h.X-dir*r*1.15,h.Y+r*1.2);ctx.stroke();} // 马尾
    tCircle(h.X-dir*r*.02,h.Y+r*.18,r*.2,SKIN,Math.max(1,r*.08));ctx.strokeStyle=SKIN2;ctx.lineWidth=Math.max(1,r*.05);ctx.beginPath();ctx.arc(h.X-dir*r*.02,h.Y+r*.18,r*.1,0,7);ctx.stroke(); // 右耳
-   // 侧脸：脸颊、眼睛（侧面）、浓眉
-   ctx.fillStyle=SKIN2;ctx.globalAlpha=.5*A0;ctx.beginPath();ctx.arc(h.X+dir*r*.55,h.Y+r*.45,r*.3,0,7);ctx.fill();ctx.globalAlpha=A0;
-   const ex=h.X+dir*r*.72,ey=h.Y+r*.05;ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(ex,ey,r*.1,r*.18,0,0,7);ctx.fill();ctx.fillStyle='#3a2010';ctx.beginPath();ctx.ellipse(ex+dir*r*.04,ey+r*.03,r*.07,r*.13,0,0,7);ctx.fill();
-   ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,r*.09);ctx.beginPath();ctx.moveTo(ex-dir*r*.14,ey-r*.24);ctx.lineTo(ex+dir*r*.14,ey-r*.28);ctx.stroke();
+   ctx.save();ctx.translate(h.X,h.Y);ctx.scale(dir*r,r);
+   ink(ctx,'M.43 .49L.91 .34Q.8 .72 .38 .88L.68 .54Z',SKIN2,0);
+   if(!lk.acc?.sh){
+     ink(ctx,'M.51 .38Q.45 .12 .81 .075Q.89 .2 .8 .38Z','#fff',.025);
+     ink(ctx,'M.68 .27C.68 .08 .82 .1 .82 .26C.82 .4 .68 .43 .68 .27Z','#391e1c',.025);
+     ink(ctx,'M.72 .2H.77',null,.048,'white');
+   }
+   ink(ctx,'M.36 .015L.88 .1L.78 .17Z',HAIR,.028);
+   ink(ctx,'M.53 .46L.66 .43M.54 .63L.72 .61',null,.023);
+   ctx.restore();
    accBat(lk,h,r,dir);
    // 头盔：从右后方看，帽檐指向投手（画面里朝上方偏向本垒）
    ctx.fillStyle=K.helm;ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,r*.12);ctx.beginPath();ctx.arc(h.X,h.Y-r*.02,r*1.12,Math.PI*.96,Math.PI*2.04);ctx.closePath();ctx.fill();ctx.stroke();
    ctx.beginPath();ctx.ellipse(h.X+dir*r*.85,h.Y-r*.18,r*.55,r*.15,dir*-.35,0,7);ctx.fill();ctx.stroke();
-   ctx.fillStyle='#ffffff30';ctx.beginPath();ctx.ellipse(h.X-dir*r*.35,h.Y-r*.7,r*.35,r*.15,-dir*.4,0,7);ctx.fill();
+   ctx.save();ctx.translate(h.X,h.Y);ctx.scale(dir*r,r);
+   ink(ctx,'M-.96 -.39Q-.64 -1.09 .28 -1Q-.46 -.86 -.66 -.43Z','#ffffff2c',0);
+   ink(ctx,'M-.55 -.84L-.68 -.65M-.36 -.87L-.49 -.68M-.17 -.9L-.3 -.71',null,.06,'#080e1c');
+   ink(ctx,'M-.46 -.05Q-.33 .73 .14 .52L.23 -.06Z',K.helm,.045);
+   ink(ctx,'M-.18 .21Q-.09 -.02 .04 .19Q-.04 .39 -.18 .21Z','#090e20',.03,'#ffffff48');
+   ctx.restore();
    // 头盔后方：背号贴纸
    if(r>8)tText(String(num),h.X-dir*r*.55,h.Y-r*.25,r*.42,K.logo,OL);}
 });
@@ -3037,7 +3385,7 @@ function bReset(){
   C.timer=1.5;level=1;
 }
 function bMult(){return 1+Math.min(combo,8)*.25;}
-function bRun(n){if(!n)return;B.runs+=n;boxOf(curBatter()).rbi+=n;if(GAME)gameRun('us',n);const pts=Math.round(150*n*bMult());score+=pts;const s=fs(0,0);
+function bRun(n,rbi=true){if(!n)return;B.runs+=n;if(rbi)boxOf(curBatter()).rbi+=n;if(GAME)gameRun('us',n);const pts=Math.round(150*n*bMult());score+=pts;const s=fs(0,0);
   say(s.X,s.Y-46,'得 '+n+' 分！ +'+pts,'#ffd23f',24);sfx.cheer(n>1);hud();}
 function bSync(){C.inning=D.inning;C.o=D.outs;const on=[0,0,0,0];D.runners.forEach(r=>{if(r.state!=='run')on[r.base]=1;});C.bases=[on[1],on[2],on[3]];}
 function bUnprj(X,Y){const k=F/ZD;return{x:(X-450)/k,y:CAMH-(Y-HOR)/k};}
@@ -3046,16 +3394,16 @@ function curBatter(){const o=GAME?GAME.order||0:B.order||0,L=LINEUP();return L[o
 function onDeck(){const o=(GAME?GAME.order||0:B.order||0)+1,L=LINEUP();return L[o%L.length];}
 function boxOf(p){const bx=GAME?(GAME.box=GAME.box||{}):(B.box=B.box||{});return bx[p[2]]=bx[p[2]]||{p,pa:0,r:0,h:0,hr:0,rbi:0,bb:0};}
 function bScored(r){if(r&&r.pl){const v=boxOf(r.pl);v.r=(v.r||0)+1;}} // 跑回本垒的那个人记 1 分（R）
-function newCount(){C.b=0;C.s=0;B.ab++;boxOf(curBatter()).pa++;if(GAME)GAME.order=(GAME.order||0)+1;else B.order=(B.order||0)+1;
+function newCount(){B.guess=null;B.gm=1;C.b=0;C.s=0;B.ab++;boxOf(curBatter()).pa++;if(GAME)GAME.order=(GAME.order||0)+1;else B.order=(B.order||0)+1;
   if(mode==='bat'&&!sideOut()){const p=curBatter();setTimeout(()=>{if(mode==='bat'&&curBatter()===p&&!sideOut())announce(batIntro(p),1);},1500);}}
 function mvpLine(){const bx=GAME?GAME.box:B&&B.box;if(!bx)return '';let best=null,bs=-1;for(const k in bx){const v=bx[k],sc=v.h*2+v.hr*2+v.rbi;if(sc>bs){bs=sc;best=v;}}
   return best&&bs>0?' · MVP：#'+best.p[2]+' '+pName(best.p)+'（'+best.h+' 安打 '+best.rbi+' 打点）':'';}
 function bOut(txt){
   WALK_OUT=true;
   D.outs++;combo=0;setCall(txt,'#ff9b8f');newCount();
-  if(GAME&&D.outs>=3){C.phase='halt';hud();setTimeout(()=>{if(GAME&&!GAME.over&&state==='play')halfOver();},1000);return;}
+  if(GAME&&D.outs>=3){C.phase='halt';hud();scheduleHalf(1000);return;}
   if(D.outs>=3){D.inning++;level=D.inning;D.outs=0;D.runners=[];
-    if(D.inning>INNINGS){setTimeout(gameOver,1000);}else setTimeout(()=>{if(state==='play'&&mode==='bat')say(450,330,'三出局 · 第 '+D.inning+' 局','#d2ff8f',30)},600);}
+    if(D.inning>INNINGS){endPracticeAfter(1000);}else setTimeout(()=>{if(state==='play'&&mode==='bat')say(450,330,'三出局 · 第 '+D.inning+' 局','#d2ff8f',30)},600);}
   hud();
 }
 function walkD(){
@@ -3076,43 +3424,77 @@ function bStealResolve(){const r=B.steal;B.steal=null;if(!r||!D.runners.includes
   // 成功率：跑者速度、起跑（离垒多远）、球速、球种、球的高低；偷三垒比偷二垒难
   let ps=.66+(rs(r)/RS-1)*.5+(lastP.type==='fast'?-.06:lastP.type==='knuckle'?.15:.05)-(lastP.mph-82)*.01+(lastP.fy<1.3?.06:0)-(r.base===2?.08:0);
   ps=Math.max(.2,Math.min(.95,ps));const nb=r.base+1;
-  if(Math.random()<ps){r.base=nb;r.target=nb;r.prog=0;r.lead=0;setCall('盗垒成功！','#aef5c0');score+=Math.round(60*bMult());sfx.cheer(false);}
+  if(Math.random()<ps){trackPlay(r.pl,"sb");r.base=nb;r.target=nb;r.prog=0;r.lead=0;setCall('盗垒成功！','#aef5c0');score+=Math.round(60*bMult());sfx.cheer(false);}
   else{D.runners=D.runners.filter(x=>x!==r);D.outs++;setCall('盗垒刺杀！','#ff9b8f');sfx.pop();
-    if(D.outs>=3){if(GAME){C.phase='halt';hud();setTimeout(()=>{if(GAME&&!GAME.over&&state==='play')halfOver();},1000);return 'end';}
-      D.inning++;level=D.inning;D.outs=0;D.runners=[];newCount();if(D.inning>INNINGS){setTimeout(gameOver,1000);}}}
+    if(D.outs>=3){if(GAME){C.phase='halt';hud();scheduleHalf(1000);return 'end';}
+      D.inning++;level=D.inning;D.outs=0;D.runners=[];C.b=C.s=0;B.guess=null;B.gm=1;if(D.inning>INNINGS){endPracticeAfter(1000);}}}
   hud();}
 // 砸地球捕手没挡住：所有跑者推进一个垒，三垒跑者回本垒得分
 function bWildPitch(){if(B.steal){B.steal.steal=false;B.steal=null;}
   const rs_=[...D.runners].sort((a,c)=>c.base-a.base);let sc=0;
   for(const r of rs_){if(r.base>=3){D.runners=D.runners.filter(x=>x!==r);bScored(r);sc++;}else{r.base++;r.target=r.base;r.prog=0;r.lead=0;}}
-  setCall(sc?'暴投！跑回本垒得分！':'暴投！跑者推进','#aef5c0');sfx.cheer(false);if(sc)bRun(sc);hud();}
+  setCall(sc?'暴投！跑回本垒得分！':'暴投！跑者推进','#aef5c0');sfx.cheer(false);if(sc)bRun(sc,false);hud();}
 function bStrike(kind){
   C.s++;
   if(C.s>=3){bOut(kind==='swing'?'挥棒落空 · 三振！':'站着被三振！');sfx.ump();}
   else setCall(kind==='swing'?'挥棒落空':'好球','#d2ff8f');
 }
-function bHBP(p){setCall('触身球！保送上一垒','#aef5c0');sfx.thud&&sfx.thud();try{sfx.miss();}catch(e){}
+function bHBP(p){trackPlay(curBatter(),"hbp");setCall('触身球！保送上一垒','#aef5c0');sfx.thud&&sfx.thud();try{sfx.miss();}catch(e){}
   {const s=prj(p.fx*1,p.fy,PD);say(s.X,s.Y-20,'哎哟！','#ff9b8f',22);}
   if(B.steal)B.steal=null;walkD();score+=Math.round(30*bMult());newCount();hud();}
 function bBall(){C.b++;if(C.b>=4){setCall('四坏球保送','#aef5c0');{const v=boxOf(curBatter());v.bb=(v.bb||0)+1;}walkD();score+=Math.round(30*bMult());newCount();hud();}else setCall('坏球');}
 // 瞄准用的球棒：甜区在瞄准点，握把在打者那一侧；来球越低，棒头越往下斜
 const BAT_SW=2.15,BAT_R=.36; // 甜区判定放宽一点，好碰球
-const batR=()=>BAT_R*(mode==='bat'&&B?sk(curBatter(),'contact',1)*(1+.25*rf((ratOfRR(curBatter())||{}).con))*DF().bat*(B.gm||1):1); // 击球接触特长：能碰到球的范围更大
+const clutchBat=()=>mode==='bat'&&B&&curBatter()[1]==='Jiang'&&D.runners.some(r=>r.base===2||r.base===3);
+const batR=()=>BAT_R*growth()*(clutchBat()?1.07:1)*(mode==='bat'&&B?sk(curBatter(),'contact',1)*(1+.25*rf((ratOfRR(curBatter())||{}).con))*DF().bat*(B.gm||1):1); // 击球接触特长：能碰到球的范围更大
 function batGeom(){const a=B.aim,sg=batSg();let th=-.12-(2.9-a.y)*.55-sg*a.x*.06;th=Math.max(-1.05,Math.min(.3,th));
   const c=Math.cos(th),s=Math.sin(th);return{th,c,s,sg,hx:a.x-sg*BAT_SW*c,hy:a.y-BAT_SW*s};}
+// Contact coordinates are measured in the bat's own frame at impact.
+function swingCard(){
+  const h=B.feedback;
+  if(!h||h.age>3.6||D.replay||D.rrParty||(B.view==='bat'&&C.phase==='fly'&&!B.swing))return;
+  const ms=Math.round(Math.abs(h.dt)*1000),onTime=Math.abs(h.dt)<=.02;
+  const timing=onTime?Z('正好','On time'):h.dt<0?Z('偏早','Early'):Z('偏晚','Late');
+  const quality=h.miss?Z('挥空','Miss'):h.foul?Z('界外','Foul'):h.q>=.9?Z('完美触球','Perfect'):h.q>=.68?Z('扎实','Solid'):Z('偏心','Off center');
+  const gold=onTime&&h.q>=.9&&!h.foul,accent=gold?'#ffd457':h.miss?'#ff9f82':'#b1ff59';
+  ctx.save();ctx.translate(12,145);
+  ctx.globalAlpha=Math.min(1,(3.6-h.age)*3);
+  ctx.fillStyle='#081831ec';ctx.beginPath();ctx.roundRect(0,0,210,110,12);ctx.fill();
+  ctx.beginPath();ctx.roundRect(0,11,4,88,2);ctx.fillStyle=accent;ctx.fill();
+  ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='800 16px system-ui';
+  ctx.fillText(gold?Z('★ 双完美','★ PERFECT ×2'):quality,13,18,95);
+  ctx.fillStyle='white';ctx.font='bold 13px system-ui';ctx.textAlign='right';
+  ctx.fillText(timing+' '+ms+' ms',199,18,96);
+  ctx.fillStyle='#51607a';ctx.fillRect(15,36,180,3);ctx.fillStyle='#9dee57';ctx.fillRect(93,36,24,3);
+  ctx.fillStyle='white';ctx.fillRect(103+Math.max(-88,Math.min(88,h.dt*600)),32,4,11);
+  ctx.textAlign='left';ctx.font='13px system-ui';
+  if(h.u!=null){
+    ink(ctx,'M18 63L75 62Q105 56 182 57Q194 64 182 71Q105 72 75 66L18 65Z','#a6b4ca',0);
+    ctx.fillStyle='#8bf52d';ctx.fillRect(118,57,36,14);
+    const x=Math.max(14,Math.min(195,18+h.u*55)),y=64-Math.max(-16,Math.min(16,h.v*9));
+    ctx.fillStyle='white';ctx.strokeStyle='#e03934';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();ctx.stroke();
+  }else ctx.fillText(h.dirt?Z('落地球，试试放过','In the dirt · take it'):Z('再等一下再挥棒','Wait for the pitch'),14,64);
+  const stats=h.stats;
+  ctx.fillStyle='#e5efff';
+  ctx.fillText(stats?mphOf(stats.ev)+' mph   '+stats.la+'°   '+(stats.dist?'≈ '+ftOf(stats.dist)+' ft':Z('滚地球','Grounder')):
+    h.u==null?Z('绿区为最佳时机','Green = timing window'):Z('绿区为甜区 · 白点为球','Green = barrel · white = ball'),13,94,186);
+  ctx.restore();
+}
 function bSwing(){
   if(!B||B.view!=='bat')return;
-  if(C.bat<0)C.bat=0;
-  const p=C.p;if(C.phase!=='fly'||!p||B.swing)return;
+  const p=C.p;if(C.phase!=='fly'||!p||B.swing||PAUSED)return;
+  C.bat=0;
   B.gm=B.guess?((B.guess==='fast')===(p.type==='fast'||p.type==='sinker')?1.15:.88):1; // 猜中球种甜区变大，猜错变小
-  const dt=p.t-p.T;B.swing={dt};sfx.whoosh();B.lastPitch={mph:p.mph,type:p.type,fy:p.fy};
+  const dt=p.t-p.T;B.feedback={age:0,dt,dirt:p.dirt,miss:true};B.swing={dt};sfx.whoosh();B.lastPitch={mph:p.mph,type:p.type,fy:p.fy};
   const ps=prj(B.aim.x,B.aim.y,ZD);
   const tlab=Math.abs(dt)<.02?'正好':(dt<0?'早 ':'晚 ')+Math.round(Math.abs(dt)*1000)+'ms';
   if(p.dirt||dt<-.16){B.swing.res='miss';B.lastWhiff=p.type;say(ps.X,ps.Y-70,dt<-.16?'挥早了':'砸地球','#fff',20);bStrike('swing');return;}
   // 用挥棒那一刻球在画面上的位置来判定（看到哪里就打哪里）：以前固定用本垒上的落点，挥晚时准星跟着球往下走，就会系统性地削到球底打成高飞
   const cs=cPos(p,Math.max(.8,Math.min(1,p.t/p.T))),cps=prj(cs.x,cs.y,cs.d),ap=bUnprj(cps.X,cps.Y);
   const G=batGeom(),rx=G.sg*(ap.x-G.hx),ry=ap.y-G.hy,u=rx*G.c+ry*G.s,bv=-rx*G.s+ry*G.c; // u：沿球棒到握把的距离，v：球在棒子上方(+)/下方(-)
+  Object.assign(B.feedback,{u,v:bv/batR()});
   if(u<.85-(batR()/BAT_R-1)*1.5||u>3+(batR()/BAT_R-1)*1.5||Math.abs(bv)>batR()){B.swing.res='miss';say(ps.X,ps.Y-70,'没碰到 · '+tlab,'#fff',20);bStrike('swing');return;}
+  B.feedback.miss=false;B.feedback.foul=true;
   if(Math.abs(dt)>.12){if(B.steal){B.steal.steal=false;B.steal=null;}B.swing.res='foul';sfx.crack();say(ps.X,ps.Y-70,'擦棒 · '+tlab,'#fff',20);if(C.s<2)C.s++;setCall('界外球');return;}
   // 击中：时机决定方向，上下偏差决定仰角，两者精度决定初速
   // 品质：离甜区越远、上下偏得越多（削到球底/压到球顶）、时机越偏，打得越软
@@ -3127,11 +3509,19 @@ function bSwing(){
   if(Math.random()<sk(cbP,'line',0))la=Math.round(rnd(10,19)); // 平飞球特长
   // 方向：早挥拉打、晚挥推打；时机正好也略往拉打方向；内角球更容易拉、外角球更容易推
   const dir=G.sg*((dt/.12)*34-10+(u-BAT_SW)*10+p.fx*G.sg*12)+rnd(-8,8); // 右打拉往左外野，左打拉往右外野
+  B.guess=null;B.gm=1;
   B.stats={ev,la,dir:Math.round(dir),q,dt,tlab,dist:0,vo:Math.round(bv*12*10)/10};
-  bImpact(ps.X,ps.Y,q,Math.abs(dir)>46||la>66);
+  const foul=Math.abs(dir)>46||la>66;
+  Object.assign(B.feedback,{q,stats:B.stats,foul});
+  bImpact(ps.X,ps.Y,q,foul);
+  if(!foul&&q>=.9&&Math.abs(dt)<=.02){
+    B.impact.perfect=true;
+    burst(ps.X,ps.Y,'#ffdb54',24);
+    sfx.cheer(false);
+  }
   sfx.crack();C.p=null;C.phase='result';C.timer=.75;B.res=null;B.meScored=false;
   burst(ps.X,ps.Y,'#ffffff',q>.8?30:14);
-  if(q>.82){B.flash=.35;say(450,180,'完美击球！','#ffd23f',36);shake=.25;}
+  if(B.impact.perfect){B.flash=.16;say(450,180,'完美击球！','#ffd23f',36);shake=.25;}
   const v=ev*1.467,a=dir*Math.PI/180;
   if(Math.abs(dir)>46||la>66){if(B.steal){B.steal.steal=false;B.steal=null;}setCall('界外球');if(C.s<2)C.s++;B.stats=null;C.timer=1.1;
     B.hitFly={t:0,x0:B.aim.x,y0:B.aim.y,spec:la<8?{type:'ground',a,v:v*.8}:{type:'fly',a,d:Math.max(60,v*v/32*Math.sin(2*la*Math.PI/180)*.6),T:Math.max(1,2*v*Math.sin(la*Math.PI/180)/32*.85),h:Math.max(6,Math.pow(v*Math.sin(la*Math.PI/180),2)/64*.8)},foul:1};return;}
@@ -3181,7 +3571,7 @@ function bHitArrow(){const H=B.hitFly;if(!H)return;const q=bHitBall(H),p=prj(q.x
   const x=Math.max(30,Math.min(W-30,(p.X-450)*cz+450));ctx.fillStyle=H.foul?'#ffffff':'#ffd23f';ctx.beginPath();ctx.moveTo(x,8);ctx.lineTo(x-10,26);ctx.lineTo(x+10,26);ctx.closePath();ctx.fill();}
 // 击球瞬间的特效：顿帧（hit-stop）、白色闪光、动画风的放射冲击线、冲击波圈、火花、画面震动
 function bImpact(x,y,q,foul){
-  const big=q>.82&&!foul;B.impact={x,y,t:0,q:foul?.35:q,big,seed:Math.random()*6};
+  const big=q>=.9&&!foul&&Math.abs(B.feedback.dt)<=.02;B.impact={x,y,t:0,q:foul?.35:q,big,seed:Math.random()*6};
   const n=Math.round(10+q*22);for(let i=0;i<n;i++){const a=Math.random()*7,v=rnd(90,320)*(.5+q);fx.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-80,life:rnd(.35,.75),c:i%3?'#ffffff':big?'#ffd23f':'#8ef02b'});}
   if(big){sfx.boom&&sfx.boom();crowdSwell&&crowdSwell(.12,1.2);}
 }
@@ -3216,6 +3606,7 @@ function bResult(){
     else{B.hits++;combo++;pts=[0,100,200,350][n]||100;lab=['','一垒安打！','二垒安打！','三垒安打！'][n]||'安打！';}}
   {const bx=boxOf(curBatter());if(r==='hr'||B.meScored){bx.h++;bx.hr++;}else if(me&&D.playOuts===0&&r!=='out'&&r!=='foul')bx.h++;}
   if(lab&&r!=='foul')lab=curBatter()[1]+' '+lab;
+  if(me&&B.res!=='out'&&B.res!=='foul'&&D.playOuts===0)me.salute=true;
   if(pts){pts=Math.round(pts*bMult());score+=pts;lab+='  +'+pts;}
   if(lab)banner(lab,col,B.stats?'初速 '+mphOf(B.stats.ev)+' mph · 仰角 '+B.stats.la+'°'+(B.stats.dist&&r!=='hr'?' · 落点 '+ftOf(B.stats.dist)+' 英尺':''):'');
   D.runners.forEach(x=>x.me=false);
@@ -3232,7 +3623,8 @@ function leadUpdate(dt){
     const cur=r.lead||0,sp=tgt>cur?(act?11:7):9;r.lead=cur+Math.sign(tgt-cur)*Math.min(Math.abs(tgt-cur),sp*dt);r.shuffle=Math.abs(tgt-cur)>.4;}
 }
 function bUpdate(dt){
-  if(B.impact){B.impact.t+=dt;if(B.impact.t<(B.impact.big?.12:.06))dt*=.05;} // 顿帧：击中的一瞬间画面几乎停住
+  if(B.feedback)B.feedback.age+=dt;
+  if(B.impact){B.impact.t+=dt;if(B.impact.t<(B.impact.perfect?.18:B.impact.big?.12:.06))dt*=.05;} // 顿帧：击中的一瞬间画面几乎停住
   if(B.flash>0)B.flash-=dt;leadUpdate(dt);if(B.hitFly)B.hitFly.t+=dt;bHitCam(dt);
   if(B.view==='field'){
     dUpdate(dt);
@@ -3258,7 +3650,8 @@ function bUpdate(dt){
       B.lastPitch={mph:p.mph,type:p.type,fy:p.fy};B.guess=null;B.gm=1;
       if(!B.swing&&hbpZone(p.fx,p.fy))bHBP(p);
       else if(!B.swing){if(p.inZ)bStrike('look');else bBall();}
-      if(p.dirt&&D.runners.length&&Math.random()<(p.type==='knuckle'?.3:.15))setTimeout(()=>{if(mode==='bat'&&B.view==='bat')bWildPitch();},350);
+      const atPitch=B;
+      if(p.dirt&&D.runners.length&&Math.random()<(p.type==='knuckle'?.3:.15))setTimeout(()=>{if(B===atPitch&&state==='play'&&mode==='bat'&&B.view==='bat')bWildPitch();},350);
       traceOf(p,1);C.p=null;C.phase='result';C.timer=.9;hud();
       if(B.steal&&B.steal.base!==undefined){const st=B.steal;setTimeout(()=>{if(B.steal===st&&mode==='bat'&&B.view==='bat')bStealResolve();},450);}
     }
@@ -3288,6 +3681,7 @@ function bStealBtnDraw(){const r=bStealable();if(!r||!(C.phase==='wait'||C.phase
   ctx.fillStyle=on?'#8ef02bee':'#0b1530e6';ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,10);ctx.fill();ctx.strokeStyle=on?'#ffffff':'#8ef02b';ctx.lineWidth=2;ctx.stroke();
   ctx.fillStyle=on?'#0b1530':'#fff';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText(on?'跑者起跑中':(lang==='en'?'Steal '+['','1B','2B','3B','home'][r.base+1]:'盗'+BNAME[r.base+1])+' (G)',b.x+b.w/2,b.y+25);}
 function bHUD(){
+  if(clutchBat()){ctx.save();ctx.fillStyle='#102441';ctx.fillRect(10,110,200,25);ctx.fillStyle='#c6ff73';ctx.font='bold 13px system-ui';ctx.textAlign='left';ctx.fillText(Z('★ 关键打席 · 甜区 +7%','★ Clutch · barrel +7%'),20,127);ctx.restore();}
   bStealBtnDraw();
   {ctx.font='12px system-ui';const t='对手投手 #'+OPP_ACE.num+' '+OPP_ACE.name+' · '+OPP_ACE.arsenal,w=ctx.measureText(tr(t)).width+20;ctx.fillStyle='#0b1530cc';ctx.beginPath();ctx.roundRect(W-10-w,H-96,w,24,8);ctx.fill();ctx.fillStyle='#ff9b8f';ctx.textAlign='left';ctx.fillText(t,W-w,H-80);}
   if(B.view==='bat'){ctx.font='bold 13px system-ui';const t=B.guess?'猜：'+(B.guess==='fast'?'直球':'变化球')+'（F/B 切换）':'F 猜直球 · B 猜变化球';const w=ctx.measureText(tr(t)).width+20;ctx.fillStyle=B.guess?'#8ef02bdd':'#0b1530cc';ctx.beginPath();ctx.roundRect(W-10-w,H-126,w,24,8);ctx.fill();ctx.fillStyle=B.guess?'#0b1530':'#d2ff8f';ctx.textAlign='left';ctx.fillText(t,W-w,H-109);}
@@ -3308,9 +3702,7 @@ function bHUD(){
 function bDraw(){
   if(!B){if(bgC)ctx.drawImage(bgC,0,0,W,H);return;}
   if(B.view==='field'){dDraw();
-    if(B.stats){const t2='仰角 '+B.stats.la+'° · '+(Math.abs(B.stats.vo)<.3?'正中':(B.stats.vo>0?'甜区偏低 ':'甜区偏高 ')+Math.abs(B.stats.vo)+' 英寸')+' · '+(B.stats.dist?'约 '+ftOf(B.stats.dist)+' 英尺':'滚地球')+' · '+B.stats.tlab;ctx.font='13px system-ui';const bw=Math.max(190,ctx.measureText(tr(t2)).width+28);
-      ctx.fillStyle='#0b1530e6';ctx.beginPath();ctx.roundRect(W-10-bw,52,bw,62,10);ctx.fill();ctx.textAlign='left';ctx.fillStyle='#d2ff8f';ctx.font='20px "ZCOOL KuaiLe",system-ui';
-      ctx.fillText(mphOf(B.stats.ev)+' mph',W-bw+2,78);ctx.font='13px system-ui';ctx.fillStyle='#fff';ctx.fillText(t2,W-bw+2,102);}
+    swingCard();
     return;}
   const pan=B.pan||0,cz=B.cz||1,zm=(cz-1)/.75;ctx.save();
   if(B.impact&&B.impact.t<.3){const m=(B.impact.big?9:5)*B.impact.q*(1-B.impact.t/.3);ctx.translate(rnd(-m,m),rnd(-m,m));} // 画面震动
@@ -3332,7 +3724,7 @@ function bDraw(){
   ctx.restore();
   bImpactDraw();
   bHitArrow();
-  drawRadar();bHUD();
+  drawRadar();bHUD();swingCard();
   if(C.call){ctx.globalAlpha=Math.min(1,C.call.life*2);ctx.textAlign='center';sideCall(C.call.t,C.call.c,40,232);ctx.globalAlpha=1;} // 判定字放右边，不挡来球
   if(B.flash>0){ctx.fillStyle='rgba(255,255,255,'+(B.flash*1.6)+')';ctx.fillRect(0,0,W,H);}
 }
@@ -3504,10 +3896,10 @@ function assignPos(list){const left=list.filter(p=>!p.pos);
   for(const pos of ['SS','C','CF','2B','3B','RF','LF','1B']){let b=null;for(const p of left)if(!p.pos&&(!b||sc[pos](p.rat)>sc[pos](b.rat)))b=p;if(b)b.pos=pos;}
   for(const p of left)if(!p.pos)p.pos='UT';}
 // Rough Riders：特长决定球员类型
-const RR_ARCH={Leon:'contact',Rey:'speed',KollenKark:'glove',Ogden:'power',Koon:'glove',Curtis:'eye',Palacios:'cannon',Lundberg:'power',M:'contact',Pomeroy:'glove',Graham:'cannon',Melo:'glove',Jiang:'all'};
+const RR_ARCH={Leon:'contact',Rey:'speed',KollenKark:'glove',Ogden:'power',Koon:'glove',Curtis:'eye',Palacios:'cannon',Lundberg:'power',Marcelino:'contact',Pomeroy:'glove',Graham:'cannon',Melo:'glove',Jiang:'all'};
 // ===== RR 擅长位置（教练给的表）：决定能力倾向和每局布阵 =====
 const RR_POS={Jiang:['C','P','2B'],Leon:['P','3B','CF'],Rey:['P','CF','1B'],KollenKark:['1B','SS','2B'],Ogden:['2B','1B','P'],Koon:['LF','2B','3B'],Curtis:['1B','C','P'],
-  Palacios:['3B','P','LF'],Lundberg:['SS','P','C'],M:['RF','3B','LF'],Pomeroy:['LF','P','2B'],Graham:['3B','P','2B'],Melo:['2B','CF','P']};
+  Palacios:['3B','P','LF'],Lundberg:['SS','P','C'],Marcelino:['RF','3B','LF'],Pomeroy:['LF','P','2B'],Graham:['3B','P','2B'],Melo:['2B','CF','P']};
 const posPref=(p,k)=>{const a=p&&RR_POS[p[1]]||[];const i=a.indexOf(k);return i<0?0:3-i;}; // 第一位置 3、第二 2、第三 1
 // 每个位置需要的能力（打击/力量/速度/选球/守备/传球）
 const POS_OFF={P:[-2,0,-4,0,2,8],C:[-2,2,-8,2,6,8],'1B':[2,10,-6,2,-2,-4],'2B':[4,-4,6,2,8,-4],SS:[0,-2,4,0,10,6],'3B':[0,6,-4,0,4,8],LF:[2,4,4,2,0,-2],CF:[2,-2,10,2,6,2],RF:[2,6,2,0,0,6]};
@@ -3666,7 +4058,12 @@ function cardPortrait(cv2,c0,K,isRR){
   // 肩膀 + 球衣
   c.beginPath();c.moveTo(cx-r*2.6*sw,H2+2);c.quadraticCurveTo(cx-r*2.5*sw,hy+r*1.35,cx-r*.9,hy+r*1.25);c.lineTo(cx+r*.9,hy+r*1.25);c.quadraticCurveTo(cx+r*2.5*sw,hy+r*1.35,cx+r*2.6*sw,H2+2);c.closePath();
   c.fillStyle=K.jer;c.fill();c.lineWidth=3;c.strokeStyle=OLc;c.stroke();
-  c.save();c.clip();c.fillStyle='#00000026';c.fillRect(cx+r*.6,hy,W2,H2);c.restore();
+  c.save();c.clip();c.translate(cx,hy);c.scale(r,r);
+  ink(c,'M-2.5 2.9L-1.73 2.07L-1.87 2.77L-1.42 2.47L-1.61 3ZM.55 1.27L2.66 1.31L2.6 3L2.14 3L1.87 2.13L1.79 2.49L1.6 1.7Z','#101b3738',0);
+  ink(c,'M-2.18 2.13Q-1.76 1.32 -.65 1.37L-1.72 1.72Z','#ffffff63',0);
+  ink(c,'M-.13 1.79V3M.13 1.79V3M-1.66 1.49L-1.92 2.8M1.66 1.49L1.92 2.8',null,.025,'#11152899');
+  for(const y of [2.02,2.61]){c.beginPath();c.arc(0,y,.051,0,7);c.fillStyle=K.jer;c.fill();c.stroke();}
+  c.restore();
   // 脖子 + V 领
   c.fillStyle=lk.skin;c.beginPath();c.moveTo(cx-r*.42,hy+r*.6);c.lineTo(cx+r*.42,hy+r*.6);c.lineTo(cx+r*.5,hy+r*1.28);c.lineTo(cx,hy+r*1.75);c.lineTo(cx-r*.5,hy+r*1.28);c.closePath();c.fill();c.stroke();
   c.strokeStyle=K.trim;c.lineWidth=4;c.beginPath();c.moveTo(cx-r*.62,hy+r*1.22);c.lineTo(cx,hy+r*1.85);c.lineTo(cx+r*.62,hy+r*1.22);c.stroke();
@@ -3675,27 +4072,13 @@ function cardPortrait(cv2,c0,K,isRR){
   poseBehind(c,lk,K,cx,hy,r,W2,H2,OLc); // 扛在肩上的球棒在头后面
   // 头
   c.fillStyle=lk.skin;c.lineWidth=3;c.strokeStyle=OLc;
-  for(const d of[-1,1]){c.beginPath();c.ellipse(cx+d*r*.98,hy+r*.12,r*.2,r*.26,0,0,7);c.fill();c.stroke();}
   if(!lk.girl)hairBack(c,lk,cx,hy,r,OLc);c.fillStyle=lk.skin;c.strokeStyle=OLc;c.lineWidth=3; // 两侧/后面的头发（在脸后面）
   if(lk.girl||lk.style===4){c.fillStyle=lk.hair;c.beginPath();c.moveTo(cx+r*.55,hy-r*.55);c.quadraticCurveTo(cx+r*1.9,hy-r*.2,cx+r*1.45,hy+r*1.25);c.quadraticCurveTo(cx+r*1.25,hy+r*.5,cx+r*.6,hy+r*.1);c.closePath();c.fill();c.stroke();
     c.beginPath();c.moveTo(cx-r*.55,hy-r*.55);c.quadraticCurveTo(cx-r*1.9,hy-r*.2,cx-r*1.45,hy+r*1.25);c.quadraticCurveTo(cx-r*1.25,hy+r*.5,cx-r*.6,hy+r*.1);c.closePath();c.fill();c.stroke();c.fillStyle=lk.skin;}
-  c.beginPath();c.ellipse(cx,hy,r*.95,r*1.02,0,0,7);c.fill();c.stroke();
-  c.fillStyle=lk.skin2;c.globalAlpha=.45;c.beginPath();c.ellipse(cx+r*.2,hy+r*.45,r*.7,r*.45,0,0,7);c.fill();c.globalAlpha=1;
-  // （帽檐下的头发在画完眼睛后再画）
-  // 眼睛、眉毛、笑
-  for(const ox of[-.34,.34]){const ex=cx+ox*r,ey=hy+r*.12;c.fillStyle='#fff';c.beginPath();c.ellipse(ex,ey,r*.17,r*.21,0,0,7);c.fill();
-    c.fillStyle='#5b3418';c.beginPath();c.ellipse(ex,ey+r*.03,r*.13,r*.16,0,0,7);c.fill();c.fillStyle='#120b08';c.beginPath();c.arc(ex,ey+r*.04,r*.07,0,7);c.fill();
-    c.fillStyle='#fff';c.beginPath();c.arc(ex-r*.05,ey-r*.05,r*.045,0,7);c.fill();
-    c.strokeStyle=OLc;c.lineWidth=lk.girl?1.8:2.6;c.beginPath();c.moveTo(ex-r*.2,ey-r*.33);lk.girl?c.quadraticCurveTo(ex,ey-r*.42,ex+r*.2,ey-r*.33):c.lineTo(ex+r*.2,ey-r*.3);c.stroke();
-    if(lk.girl){c.lineWidth=2;c.beginPath();c.moveTo(ex-r*.17,ey-r*.13);c.quadraticCurveTo(ex,ey-r*.26,ex+r*.17,ey-r*.13);c.stroke();c.beginPath();c.moveTo(ex+ox*r*.5,ey-r*.15);c.lineTo(ex+ox*r*.75,ey-r*.24);c.stroke();}}
-  if(lk.girl){c.fillStyle='#f08a8a55';for(const d of[-1,1]){c.beginPath();c.ellipse(cx+d*r*.55,hy+r*.42,r*.16,r*.1,0,0,7);c.fill();}}
-  hairFront(c,lk,cx,hy,r,OLc); // 帽檐下露出的刘海/碎发
+  ridersFace(c,cx,hy,r,lk,false);
+  if(lk.style!==0)hairFront(c,lk,cx,hy-r*.13,r,OLc);
   accCard(c,lk,cx,hy,r);
-  c.strokeStyle=OLc;c.lineWidth=2.4;c.beginPath();c.arc(cx,hy+r*.5,r*.24,.3,Math.PI-.3);c.stroke();
-  // 帽子
-  c.fillStyle=K.cap;c.strokeStyle=OLc;c.lineWidth=3;c.beginPath();c.arc(cx,hy-r*.28,r*1.02,Math.PI*1.03,Math.PI*1.97);c.closePath();c.fill();c.stroke();
-  c.fillStyle=K.bill;c.beginPath();c.ellipse(cx,hy-r*.24,r*1.12,r*.26,0,0,Math.PI);c.closePath();c.fill();c.stroke();
-  if(isRR)rrLogo(c,cx,hy-r*.62,r*.62);else{c.font='900 '+Math.round(r*.7)+'px "Arial Black",system-ui';c.textBaseline='middle';c.lineWidth=3;c.strokeStyle=OLc;c.strokeText(K.L||'?',cx,hy-r*.75);c.fillStyle=K.logo;c.fillText(K.L||'?',cx,hy-r*.75);}
+  ridersCap(c,cx,hy,r,K,isRR);
   poseFront(c,lk,K,cx,hy,r,W2,H2,OLc);c.lineCap='round';
 }
 const POSZ={P:['投手','P'],C:['捕手','C'],'1B':['一垒','1B'],'2B':['二垒','2B'],SS:['游击','SS'],'3B':['三垒','3B'],LF:['左外野','LF'],CF:['中外野','CF'],RF:['右外野','RF'],UT:['替补','UT']};
@@ -3801,30 +4184,61 @@ function batThumb(B){const cv=document.createElement('canvas');cv.width=150;cv.h
 // 默认形象（写进游戏里，所有人打开都一样）；每个人自己改的存在本机，盖在默认上面
 const DEF_LOOK={"rr":{"2":{"skin":0,"hair":0,"style":0,"acc":{},"bat":0,"pose":1},"3":{"skin":5,"hair":1,"style":1,"acc":{"ch":true},"bat":12},"4":{"skin":0,"hair":5,"style":5,"acc":{},"bat":0},"5":{"skin":1,"hair":4,"style":0,"acc":{},"bat":2},"7":{"skin":0,"hair":3,"style":1,"acc":{},"bat":2},"8":{"skin":5,"hair":3,"style":1,"acc":{"ch":true,"eb":true},"bat":11},"14":{"skin":5,"hair":0,"style":0,"acc":{"ch":true,"bub":false},"bat":2},"15":{"skin":1,"hair":2,"style":3,"acc":{},"bat":7},"35":{"skin":1,"hair":1,"style":1,"acc":{"bub":true},"bat":11},"44":{"skin":0,"hair":5,"style":1,"acc":{},"bat":0},"50":{"skin":3,"hair":6,"style":1,"acc":{},"bat":12},"72":{"skin":3,"hair":3,"style":0,"acc":{"sh":true},"bat":2},"77":{"skin":1,"hair":5,"style":0,"acc":{},"bat":1}},"ot":{"Mustang Marlins#ace":{"skin":0,"hair":5,"style":0,"acc":{"ch":true},"bat":0,"pose":2},"Mustang Marlins#2":{"skin":4,"hair":2,"style":0,"acc":{},"bat":6,"pose":1},"Mustang Marlins#4":{"skin":0,"hair":4,"style":3,"acc":{},"bat":2,"pose":0},"Mustang Marlins#7":{"skin":1,"hair":0,"style":5,"acc":{},"bat":8,"pose":1},"Mustang Marlins#5":{"skin":0,"hair":5,"style":2,"acc":{},"bat":2,"pose":3},"Mustang Marlins#8":{"skin":0,"hair":0,"style":1,"acc":{},"bat":2,"pose":3},"Mustang Marlins#Hudson J.":{"skin":0,"hair":0,"style":0,"acc":{},"bat":2,"pose":2},"Mustang Marlins#Darren C.":{"skin":1,"hair":0,"style":0,"acc":{"eb":false,"bub":false,"sh":true},"bat":2,"pose":2},"Mustang Marlins#1":{"skin":1,"hair":0,"style":1,"acc":{},"bat":8,"pose":0},"SBA Bolts West#Kasper Kwang":{"skin":2,"hair":0,"style":3,"acc":{},"bat":0,"pose":3}}};
 let RR_LOC={};try{RR_LOC=JSON.parse(localStorage.getItem('rrLook')||'{}')||{};}catch(e){RR_LOC={};}
-let RR_LOOK=Object.assign({},DEF_LOOK.rr,RR_LOC);
+// Fresh rosters share #2's base complexion. Old rosters retain their
+// original defaults even when only a subset of players has been edited.
+let uniformRoster=true;
+try{
+  uniformRoster=localStorage.getItem('rrLook')===null||localStorage.getItem('rr-base-skin')==='uniform';
+}catch{}
+function rrLooks(){
+  const out={};
+  for(const [, ,num] of ROSTER){
+    const base=DEF_LOOK.rr[num]||{};
+    out[num]={...base,...(uniformRoster?{skin:DEF_LOOK.rr[2].skin}:{}),...RR_LOC[num]};
+  }
+  return out;
+}
+let RR_LOOK=rrLooks();
 function applyRRLook(){for(const p of ROSTER){const k='us#'+p[2],o=RR_LOOK[p[2]]||{},v={acc:o.acc||{},bat:o.bat!=null?o.bat:hashS('bat'+p[2])%BATS.length}; // 没选过的人随机发一支棒
   if(o.skin!=null){v.skin=SKINS[o.skin][0];v.skin2=SKINS[o.skin][1];}if(o.hair!=null)v.hair=HAIRS[o.hair];if(o.style!=null)v.style=o.style;if(o.pose!=null)v.pose=o.pose;LOOK_OV.set(k,v);}}
-function saveRRLook(){try{localStorage.setItem('rrLook',JSON.stringify(RR_LOC));}catch(e){}RR_LOOK=Object.assign({},DEF_LOOK.rr,RR_LOC);applyRRLook();}
+function saveRRLook(){try{if(uniformRoster)localStorage.setItem('rr-base-skin','uniform');localStorage.setItem('rrLook',JSON.stringify(RR_LOC));}catch(e){}RR_LOOK=rrLooks();applyRRLook();}
 applyRRLook();
 // 小配件画在球星卡头像上（cx,hy 是头的中心，r 是头半径）
+// Draw opaque wraparound lenses in eye-centered coordinates.
+function drawShades(c,x,y,r){
+  c.save();c.translate(x,y);c.scale(r,r);c.lineJoin='round';
+  ink(c,'M-.83 -.15Q0 -.29 .83 -.15',null,.09,'#0a1020');
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    ink(c,'M.05 -.15Q.32 -.26 .71 -.19L.66 .07Q.61 .28 .31 .25Q.1 .24 .05 -.15Z','#13213a',.05,'#080f1e');
+    ink(c,'M.11 -.13Q.34 -.21 .65 -.16L.61 -.05L.16 .05Z','#335173',0);
+    ink(c,'M.25 -.14L.38 -.16L.23 .02L.16 .04Z','#a5c9e4',0);
+    c.restore();
+  }
+  c.restore();
+}
 function accCard(c,lk,cx,hy,r){const a=lk.acc||{};if(!a)return;const OLc='#14182a';
   if(a.eb){c.fillStyle='#111';for(const ox of[-.34,.34])c.fillRect(cx+ox*r-r*.17,hy+r*.38,r*.34,r*.09);}
-  if(a.sh){c.fillStyle='#141820';c.strokeStyle=OLc;c.lineWidth=2;for(const ox of[-.34,.34]){c.beginPath();c.ellipse(cx+ox*r,hy+r*.12,r*.25,r*.2,0,0,7);c.fill();c.stroke();c.fillStyle='#ffffff55';c.beginPath();c.ellipse(cx+ox*r-r*.08,hy+r*.06,r*.07,r*.04,-.5,0,7);c.fill();c.fillStyle='#141820';}
-    c.beginPath();c.moveTo(cx-r*.1,hy+r*.1);c.lineTo(cx+r*.1,hy+r*.1);c.stroke();}
+  if(a.sh)drawShades(c,cx,hy+.24*r,r);
+
   if(a.ch){c.fillStyle='#f2c14a';c.strokeStyle='#8a6a1a';c.lineWidth=1;for(let i=0;i<=10;i++){const t=Math.PI*(.15+.7*i/10),x=cx+Math.cos(t)*r*.62,y=hy+r*1.15+Math.sin(t)*r*.35;c.beginPath();c.arc(x,y,r*.07,0,7);c.fill();c.stroke();}}
   if(a.bub){c.fillStyle='#ff8ac8';c.strokeStyle='#c0508a';c.lineWidth=1.5;c.beginPath();c.arc(cx+r*.05,hy+r*.62,r*.26,0,7);c.fill();c.stroke();c.fillStyle='#ffffffaa';c.beginPath();c.arc(cx-r*.03,hy+r*.54,r*.07,0,7);c.fill();}
 }
 // 小配件画在合照里的小朋友脸上
 function accKid(c,lk,x,headY,s){const a=lk.acc||{};
   if(a.eb){c.fillStyle='#111';for(const d of[-1,1])c.fillRect(x+d*12*s-7*s,headY+13*s,14*s,3.5*s);}
-  if(a.sh){for(const d of[-1,1]){c.fillStyle='#141820';c.beginPath();c.ellipse(x+d*12*s,headY+4*s,10*s,8.5*s,0,0,7);c.fill();c.fillStyle='#ffffff55';c.beginPath();c.ellipse(x+d*12*s-3*s,headY+1*s,3*s,1.6*s,-.5,0,7);c.fill();}c.strokeStyle='#141820';c.lineWidth=2.5*s;c.beginPath();c.moveTo(x-3*s,headY+3*s);c.lineTo(x+3*s,headY+3*s);c.stroke();}
+  if(a.sh)drawShades(c,x,headY+4*s,34*s);
   if(a.ch){c.fillStyle='#f2c14a';for(let i=0;i<=8;i++){const t=Math.PI*(.15+.7*i/8);c.beginPath();c.arc(x+Math.cos(t)*14*s,headY+38*s+Math.sin(t)*7*s,2.2*s,0,7);c.fill();}}
   if(a.bub){c.fillStyle='#ff8ac8';c.strokeStyle='#c0508a';c.lineWidth=1.5*s;c.beginPath();c.arc(x+2*s,headY+24*s,8*s,0,7);c.fill();c.stroke();}
 }
 // 小配件画在打击区的打者（侧脸）上
 function accBat(lk,h,r,dir){const a=lk.acc||{};const ex=h.X+dir*r*.72,ey=h.Y+r*.05;
   if(a.eb){ctx.fillStyle='#111';ctx.fillRect(ex-r*.14,ey+r*.24,r*.28,r*.08);}
-  if(a.sh){ctx.fillStyle='#141820';ctx.beginPath();ctx.ellipse(ex,ey,r*.17,r*.2,0,0,7);ctx.fill();ctx.strokeStyle='#141820';ctx.lineWidth=Math.max(1,r*.06);ctx.beginPath();ctx.moveTo(ex-dir*r*.15,ey);ctx.lineTo(h.X-dir*r*.1,ey-r*.02);ctx.stroke();}
+  if(a.sh){
+    ctx.save();ctx.translate(h.X,h.Y);ctx.scale(dir*r,r);
+    ink(ctx,'M-.1 .07L.91 .04L.87 .33Q.82 .49 .57 .42L.45 .17L-.1 .14Z','#122039',.035);
+    ink(ctx,'M.55 .11H.76L.58 .27Z','#93b6d9',0);ctx.restore();
+  }
   if(a.bub){ctx.fillStyle='#ff8ac8';ctx.beginPath();ctx.arc(h.X+dir*r*1.02,h.Y+r*.55,r*.22,0,7);ctx.fill();}
   if(a.ch){ctx.fillStyle='#f2c14a';for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(h.X+dir*r*(.1+i*.12),h.Y+r*(1.02+Math.sin(i*.7)*.06),Math.max(1,r*.06),0,7);ctx.fill();}}
 }
@@ -3867,7 +4281,7 @@ function renderCards(t){
     const row=k=>'<div class="srow"><span>'+Z(RLAB[k][0],RLAB[k][1])+'</span><i><em style="width:'+Math.round((r[k]-25)/72*100)+'%;background:'+(r[k]>=80?'#ffd23f':r[k]>=65?'#8ef02b':r[k]>=50?'#7cc4ee':'#e57a6b')+'"></em></i><b>'+r[k]+'</b></div>';
     d.innerHTML='<div class="ctop"><div class="covr"><b>'+o+'</b><small>OVR</small></div><div class="cpos">'+(p.poss?p.poss.map(x=>x).join(' · '):Z(POSZ[p.pos][0],POSZ[p.pos][1])+(r.vel&&p.pos!=='P'?' / '+Z('投手','P'):''))+'</div></div><canvas width="200" height="150"></canvas>'+
       '<div class="cname">'+esc2(p.name)+'</div><div class="csub">#'+p.num+' · '+bt+(th?' · '+th:'')+'</div><div class="carch">'+Z(ARCHN[r.arch][0],ARCHN[r.arch][1])+'</div>'+
-      RK.map(row).join('')+(r.vel?'<div class="sdiv"></div>'+row('vel')+row('ctl'):'')+(p.spec?'<div class="cspec">★ '+esc2(tr(p.spec))+'</div>':'')+'<div class="cbat">🏏 '+esc2(Z(batOf(batterLook(p.look)).n,batOf(batterLook(p.look)).en))+'</div>'+(canEditTeam(t)?'<button class="editLook" data-num="'+p.num+'">'+Z('✏️ 编辑形象','✏️ Edit look')+'</button>':'');
+      RK.map(row).join('')+(r.vel?'<div class="sdiv"></div>'+row('vel')+row('ctl'):'')+(p.spec?'<div class="cspec">★ '+esc2(tr(p.spec)+(t===-1&&p.num===2?Z(' · 得点圈甜区 +7% · 捕手传速 +8%',' · Clutch +7% · Catcher arm +8%'):''))+'</div>':'')+'<div class="cbat">🏏 '+esc2(Z(batOf(batterLook(p.look)).n,batOf(batterLook(p.look)).en))+'</div>'+(canEditTeam(t)?'<button class="editLook" data-num="'+p.num+'">'+Z('✏️ 编辑形象','✏️ Edit look')+'</button>':'');
     g.appendChild(d);cardPortrait(d.querySelector('canvas'),p,K,isRR);const eb=d.querySelector('.editLook');if(eb)eb.onclick=()=>openLookEd(t,p);}
   relangDOM&&relangDOM();
 }
@@ -3888,7 +4302,11 @@ function pmSetPitcher(pl){
 // 选投手（开场和每局开始前）
 function pmPick(between){
   if(!PM)return;const mid=between==='mid';PM.phase='pick';PM.stamOf=PM.stamOf||{};if(PM.pitcher)PM.stamOf[PM.pitcher[1]]=PM.stam;
-  if(between&&!mid)for(const k in PM.stamOf)PM.stamOf[k]=Math.min(100,PM.stamOf[k]+8); // 局间休息（局中换人不恢复体力）
+  if(between&&!mid&&PM.restInning!==D.inning){
+    PM.restInning=D.inning;
+    for(const k in PM.stamOf)PM.stamOf[k]=Math.min(100,PM.stamOf[k]+8);
+    if(PM.pitcher)PM.stam=PM.stamOf[PM.pitcher[1]];
+  } // 局间休息（局中换人不恢复体力）
   $('pickT').textContent=mid?Z('换投手（第 '+D.inning+' 局）','Pitching change (inning '+D.inning+')'):between?'第 '+D.inning+' 局：换投手吗？':'选择投手';
   $('pickSub').textContent=between?'绿框是刚才的投手（按 Enter 继续用他）。体力跨局保留，局间休息每人恢复 8；每人每场最多 '+PC_LIMIT+' 球。':'挑一位 Rough Riders 投手上丘。体力会跨局保留，局间休息会恢复一些。';
   const L=$('pickList');L.innerHTML='';
@@ -4010,7 +4428,7 @@ function pmRelease(){PM.fresh=false;
   const plate=Math.round(Math.hypot(f.vx,f.vy,f.vz)/1.4667);
   const p={type,path:f.path,Tsim:f.t,T:f.t*PSLOW,t:0,ph:rnd(0,6),h,mph,pw,ms,hang,acc:e,dirt:f.bounce,fx:f.x,fy:f.y,brkH,brkV,plate,dance,flut,knuck:K_};
   pmBatterDecide(p);
-  PM.p=p;PM.phase='fly';PM.relT=0;PM.pitches++;pmStealTry();PM.pick=Math.max(0,(PM.pick||0)-.5);{const press=D.runners.some(r=>r.base>=2)||(PM.b===3&&PM.s===2)?.4:0;PM.stam=Math.max(0,PM.stam-(1.1+pw*.5+press));} // 约 35–45 球开始累；关键球更耗体力
+  PM.p=p;PM.phase='fly';PM.relT=0;PM.pitches++;PM.pickTries=0;pmStealTry();PM.pick=Math.max(0,(PM.pick||0)-.5);{const press=D.runners.some(r=>r.base>=2)||(PM.b===3&&PM.s===2)?.4:0;PM.stam=Math.max(0,PM.stam-(1.1+pw*.5+press));} // 约 35–45 球开始累；关键球更耗体力
   PM.pcOf=PM.pcOf||{};PM.pcOf[PM.pitcher[1]]=(PM.pcOf[PM.pitcher[1]]||0)+1;
   PM.radar={mph,type,plate,brkH,brkV,hang,dance,flut,knuck:K_};sfx.whoosh();
   say(780,410,e<.03?'完美出手！':e<.08?'控球不错':e<.16?'有点偏':'失控了！',e<.03?'#ffd23f':e<.08?'#aef5c0':e<.16?'#fff':'#ff9b8f',20);
@@ -4139,13 +4557,17 @@ function pmStealResolve(p){
 // 牵制一垒：跑者离垒变小，下一球不太敢跑；偶尔牵制出局
 function pmPickoff(){
   if(!PM||PM.view!=='mound'||PM.phase!=='ready')return;const r1=D.runners.find(r=>r.base===1);if(!r1){pmCall('一垒没人','#fff');return;}
+  if(PAUSED||PM.pickDelay>0)return;
+  if(PM.pickTries>=2){pmCall(Z('请先投一球','Pitch before another pickoff'),'#ffd23f');return;}
+  PM.pickDelay=1.1;PM.pickTries=(PM.pickTries||0)+1;
+  PM.stam=Math.max(0,PM.stam-.75);
   PM.pick=Math.min(2,(PM.pick||0)+1);sfx.whoosh();
   if(Math.random()<.05+(PM.hand<0?.04:0)){D.runners=D.runners.filter(r=>r!==r1);D.outs++;score+=Math.round(250*dMult());pmCall('牵制出局！','#ffd23f');sfx.pop();if(D.outs>=3)pmSideRetired();}
   else pmCall('牵制一垒 · 跑者回垒','#fff');
 }
 function pmStrike(kind){
   PM.s++;
-  if(PM.s>=3){PM.K++;combo++;const pts=Math.round(250*dMult());score+=pts;PM.flash=.3;shake=.2;sfx.ump();sfx.cheer(true);
+  if(PM.s>=3){trackPlay(PM.pitcher,"k");PM.K++;PM.fist=.85;combo++;const pts=Math.round(250*dMult());score+=pts;PM.flash=.3;shake=.2;sfx.ump();sfx.cheer(true);
     pmCall(kind==='swing'?'挥空三振！':'站着三振！','#ffd23f');say(PV.Xc+PV.F*(0-PV.cx)/PV.cz,180,'K  +'+pts,'#ffd23f',40);
     D.outs++;D.tot=(D.tot||0)+1;pmNewBatter(true);
     if(D.outs>=3)pmSideRetired();}
@@ -4153,9 +4575,10 @@ function pmStrike(kind){
   hud();
 }
 function pmSideRetired(){
-  if(GAME){PM.phase='halt';banner('三出局，换局','#d2ff8f');setTimeout(()=>{if(GAME&&!GAME.over&&state==='play'&&mode==='pitch')halfOver();},1300);return;}
+  if(drill){PM.phase='halt';return;}
+  if(GAME){PM.phase='halt';banner('三出局，换局','#d2ff8f');scheduleHalf(1300);return;}
   D.inning++;level=D.inning;D.outs=0;D.runners=[];
-  if(D.inning>INN_P){PM.phase='over';setTimeout(gameOver,1100);return;}
+  if(D.inning>INN_P){PM.phase='over';endPracticeAfter(1100);return;}
   setTimeout(()=>{if(state==='play'&&mode==='pitch'&&PM.phase!=='over')pmInningStart();},900);
 }
 function pmWalk(){
@@ -4171,6 +4594,8 @@ function pmTrace(p){const pts=[];for(let i=0;i<=24;i++){const q=pvPos(p,i/24);pt
 
 /* ---- 更新 ---- */
 function pmUpdate(dt){
+  if(PM?.fist>0)PM.fist=Math.max(0,PM.fist-dt);
+  if(PM&&PM.pickDelay>0)PM.pickDelay-=dt;
   if(PM.phase==='pick'||PM.phase==='halt'){if(PM.call){PM.call.life-=dt;if(PM.call.life<=0)PM.call=null;}if(D.banner){D.banner.life-=dt;if(D.banner.life<=0)D.banner=null;}return;}
   if(PM.view==='field'){
     dUpdate(dt);
@@ -4214,11 +4639,30 @@ function buildBgP(){
   // 挡球网后墙
   const wb=pp(0,0,-30).Y,wt=pp(0,3,-30).Y;g.fillStyle='#1b2a4a';g.fillRect(0,wt,W,wb-wt+2);g.fillStyle='#8ef02b';g.fillRect(0,wt,W,2);
   g.strokeStyle='#ffffff22';g.lineWidth=1;for(let x=0;x<W;x+=6){g.beginPath();g.moveTo(x,0);g.lineTo(x,wt);g.stroke();}for(let y=0;y<wt;y+=6){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
+  g.save();g.textAlign='center';g.textBaseline='middle';g.font='italic 900 '+(wb-wt)*.34+'px Arial';
+  for(const f of [.355,.81]){
+    g.fillStyle='#ffffffbe';g.fillText('ROUGH RIDERS',W*f,(wb+wt)/2,W*.22);
+    g.fillStyle='#acfc36';g.fillRect(W*(f-.095),wt+(wb-wt)*.76,W*.19,2);
+  }
+  g.restore();
   // 地面
   g.fillStyle='#2f7a38';g.fillRect(0,wb,W,H-wb);
   g.fillStyle='#3f9147';poly([[-90,90],[90,90],[0,-0.5]].map(([x,z])=>[x,z]));g.fill();
   g.fillStyle='#c08552';const ring=(cx,cz,R)=>{const a=[];for(let i=0;i<=40;i++){const t=i/40*Math.PI*2;a.push([cx+Math.cos(t)*R,cz+Math.sin(t)*R]);}return a;};
-  poly(ring(0,0,13));g.fill();poly(ring(0,60.5,9));g.fill();
+  g.save();
+  for(let x=-80;x<80;x+=16){
+    poly([[x,-30],[x+8,-30],[x+8,76],[x,76]]);g.fillStyle='#b3f07419';g.fill();
+  }
+  const grain=seeded(27);
+  for(const [z,rad] of [[0,13],[60.5,9]]){
+    g.save();poly(ring(0,z,rad));g.clip();
+    const center=pp(0,0,z),grad=g.createLinearGradient(0,center.Y-38,0,center.Y+46);
+    grad.addColorStop(0,'#ae6843');grad.addColorStop(.47,'#d69861');grad.addColorStop(1,'#bc7648');
+    g.fillStyle=grad;g.fillRect(0,0,W,H);
+    for(let i=0;i<2300;i++){g.fillStyle=i%2?'#6d321b36':'#ffe2ad61';g.fillRect(grain()*W,center.Y+grain()*120-60,1+grain()*3,1);}
+    g.restore();
+  }
+  g.restore();
   g.strokeStyle='#ffffffdd';g.lineWidth=2;[[-1,1],[1,1]].forEach(([sg])=>{const a=pp(0,0,0),b=pp(sg*130,0,130); /* 边线从本垒往一垒、三垒方向（朝镜头这边）延伸 */g.beginPath();g.moveTo(a.X,a.Y);g.lineTo(b.X,b.Y);g.stroke();});
   g.strokeStyle='#ffffffaa';[[1.2,5.2],[-5.2,-1.2]].forEach(([a,b])=>{poly([[a,-3],[b,-3],[b,3],[a,3]]);g.stroke();});
   g.fillStyle='#f7f7f2';poly([[-.71,.71],[.71,.71],[.71,0],[0,-.71],[-.71,0]]);g.fill();
@@ -4244,15 +4688,23 @@ function drawUmpCatcher(){
   {const sh=Q(.72,3.1),el=Q(1.0,2.45),hd=Q(.85,1.75);tLimb([sh,el],.32*kc,K.jer);tLimb([el,hd],.22*kc,SKIN);tCircle(hd.X,hd.Y,.13*kc,SKIN);}
   tPoly(cp,GR,2.5);tShadeClip(cp,()=>{ctx.fillStyle='#363a41';const a=Q(.1,3.3),b=Q(.7,1.5);ctx.fillRect(a.X,a.Y,b.X-a.X,b.Y-a.Y);});
   {const s=Q(0,2.55),r=.2*kc;ctx.fillStyle='#8b9099';ctx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;ctx.lineTo(s.X+Math.cos(a)*rr,s.Y+Math.sin(a)*rr);}ctx.fill();}
-  // 头盔（白色 Wilson）+ 黑色面罩
-  const hh=Q(0,3.6),hr=.44*kc;tCircle(hh.X,hh.Y,hr,'#f4f4f0',2.5);
-  ctx.fillStyle=SKIN;ctx.beginPath();ctx.ellipse(hh.X,hh.Y+hr*.15,hr*.55,hr*.6,0,0,7);ctx.fill();
-  ctx.strokeStyle='#1a1a1a';ctx.lineWidth=Math.max(1.5,kc*.05);for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(hh.X+i*.11*kc,hh.Y-.2*kc);ctx.lineTo(hh.X+i*.11*kc,hh.Y+.4*kc);ctx.stroke();}
-  for(const yy of [-.05,.12,.28]){ctx.beginPath();ctx.moveTo(hh.X-.3*kc,hh.Y+yy*kc);ctx.lineTo(hh.X+.3*kc,hh.Y+yy*kc);ctx.stroke();}
-  if(kc>20)tText('W',hh.X,hh.Y-hr*.55,hr*.45,'#1b2a4a',null);
+  ctx.save();ctx.translate(cp[0].X,cp[0].Y);ctx.scale(cp[1].X-cp[0].X,cp[3].Y-cp[0].Y);
+  ink(ctx,'M.04 .05H.96L.83 .39L.5 .55L.17 .39Z','#676e79',.03);
+  ink(ctx,'M.1 .48L.5 .66L.9 .48M.12 .66L.5 .84L.88 .66M.5 .55V.96',null,.039);
+  ink(ctx,'M.18 .12H.79L.28 .17Z','#ffffff55',0);
+  ctx.restore();
+  const hh=Q(0,3.6),hr=.49*kc;
+  tFace(hh.X,hh.Y,hr,0,true);
+  ctx.save();ctx.translate(hh.X,hh.Y);ctx.scale(hr,hr);ctx.lineJoin='round';
+  ink(ctx,'M-1.05 .24Q-1.25 -1.17 0 -1.19Q1.21 -1.18 1.05 .24L.87 -.16H-.87Z','#fafafa',.07);
+  ink(ctx,'M.38 -1.08L.65 -.29L.98 -.22Q.89 -.83 .38 -1.08','#bfc5cd',0);
+  ink(ctx,'M-.8 -.49L-.45 -.39M-.6 -.78L-.27 -.59M.8 -.49L.45 -.39M.6 -.78L.27 -.59',null,.09);
+  ink(ctx,'M-.79 .59L-.45 1.06H.45L.79 .59L.41 .82H-.41Z','#e7edf3',.055);
+  ink(ctx,'M-1.09 -.16H1.09L.82 .59L.4 1H-.4L-.82 .59ZM-.88 .46Q0 .32 .88 .46M-.7 .73H.7M-.21 .43L-.14 .99M.21 .43L.14 .99',null,.069);
+  ctx.restore();
   // 手套目标（黑棕捕手手套）
   const gv=pp(PM.glove.x,PM.glove.y,-1.4),sh=Q(-.55,2.8),em={X:L(sh.X,gv.X,.35),Y:L(sh.Y,gv.Y,.35)};tLimb([sh,em],.3*kc,K.jer);tLimb([em,gv],.2*kc,SKIN);
-  tCircle(gv.X,gv.Y,.44*gv.k,'#2a1f1a',2.5);tCircle(gv.X,gv.Y,.25*gv.k,'#6a3a16',2);ctx.strokeStyle='#c8a46a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(gv.X,gv.Y,.36*gv.k,-2.6,-1.2);ctx.stroke();
+  tGlove(gv.X,gv.Y,.44*gv.k,true,true);
 }
 // 打者上场 / 下场：休息区在三垒侧本垒前方
 const OPP_DUG={x:19,z:7};
@@ -4273,23 +4725,12 @@ function oppHeadCv(lk){const id=JSON.stringify([lk.skin,lk.skin2,lk.hair,lk.styl
   c.fillStyle=lk.skin;c.strokeStyle=OLc;c.lineWidth=3;c.beginPath();c.moveTo(cx-r*.38,hy+r*.6);c.lineTo(cx+r*.38,hy+r*.6);c.lineTo(cx+r*.42,hy+r*1.2);c.lineTo(cx-r*.42,hy+r*1.2);c.closePath();c.fill();c.stroke();
   // 头
   c.fillStyle=lk.skin;c.lineWidth=3;c.strokeStyle=OLc;
-  for(const d of[-1,1]){c.beginPath();c.ellipse(cx+d*r*.98,hy+r*.12,r*.2,r*.26,0,0,7);c.fill();c.stroke();}
   if(!lk.girl)hairBack(c,lk,cx,hy,r,OLc);c.fillStyle=lk.skin;c.strokeStyle=OLc;c.lineWidth=3; // 两侧/后面的头发（在脸后面）
   if(lk.girl||lk.style===4){c.fillStyle=lk.hair;c.beginPath();c.moveTo(cx+r*.55,hy-r*.55);c.quadraticCurveTo(cx+r*1.9,hy-r*.2,cx+r*1.45,hy+r*1.25);c.quadraticCurveTo(cx+r*1.25,hy+r*.5,cx+r*.6,hy+r*.1);c.closePath();c.fill();c.stroke();
     c.beginPath();c.moveTo(cx-r*.55,hy-r*.55);c.quadraticCurveTo(cx-r*1.9,hy-r*.2,cx-r*1.45,hy+r*1.25);c.quadraticCurveTo(cx-r*1.25,hy+r*.5,cx-r*.6,hy+r*.1);c.closePath();c.fill();c.stroke();c.fillStyle=lk.skin;}
-  c.beginPath();c.ellipse(cx,hy,r*.95,r*1.02,0,0,7);c.fill();c.stroke();
-  c.fillStyle=lk.skin2;c.globalAlpha=.45;c.beginPath();c.ellipse(cx+r*.2,hy+r*.45,r*.7,r*.45,0,0,7);c.fill();c.globalAlpha=1;
-  // （帽檐下的头发在画完眼睛后再画）
-  // 眼睛、眉毛、笑
-  for(const ox of[-.34,.34]){const ex=cx+ox*r,ey=hy+r*.12;c.fillStyle='#fff';c.beginPath();c.ellipse(ex,ey,r*.17,r*.21,0,0,7);c.fill();
-    c.fillStyle='#5b3418';c.beginPath();c.ellipse(ex,ey+r*.03,r*.13,r*.16,0,0,7);c.fill();c.fillStyle='#120b08';c.beginPath();c.arc(ex,ey+r*.04,r*.07,0,7);c.fill();
-    c.fillStyle='#fff';c.beginPath();c.arc(ex-r*.05,ey-r*.05,r*.045,0,7);c.fill();
-    c.strokeStyle=OLc;c.lineWidth=lk.girl?1.8:2.6;c.beginPath();c.moveTo(ex-r*.2,ey-r*.33);lk.girl?c.quadraticCurveTo(ex,ey-r*.42,ex+r*.2,ey-r*.33):c.lineTo(ex+r*.2,ey-r*.3);c.stroke();
-    if(lk.girl){c.lineWidth=2;c.beginPath();c.moveTo(ex-r*.17,ey-r*.13);c.quadraticCurveTo(ex,ey-r*.26,ex+r*.17,ey-r*.13);c.stroke();c.beginPath();c.moveTo(ex+ox*r*.5,ey-r*.15);c.lineTo(ex+ox*r*.75,ey-r*.24);c.stroke();}}
-  if(lk.girl){c.fillStyle='#f08a8a55';for(const d of[-1,1]){c.beginPath();c.ellipse(cx+d*r*.55,hy+r*.42,r*.16,r*.1,0,0,7);c.fill();}}
-  hairFront(c,lk,cx,hy,r,OLc); // 帽檐下露出的刘海/碎发
+  ridersFace(c,cx,hy,r,lk,true);
+  if(lk.style!==0)hairFront(c,lk,cx,hy-r*.13,r,OLc);
   accCard(c,lk,cx,hy,r);
-  c.strokeStyle=OLc;c.lineWidth=2.4;c.beginPath();c.arc(cx,hy+r*.5,r*.24,.3,Math.PI-.3);c.stroke();
   if(OPP_HEAD.size>200)OPP_HEAD.clear();OPP_HEAD.set(id,cv);return cv;}
 function oppHead(lk,x,y,rr){const s2=rr/40;ctx.drawImage(oppHeadCv(lk),x-80*s2,y-50*s2,160*s2,130*s2);}
 function drawOppBatter(o){
@@ -4327,6 +4768,12 @@ function drawMoundPitcher(){
   // 躯干（背面：姓氏 + 大号码）
   const torso=[hl,hr,sr,sl];tPoly(torso,K.jer,Math.max(2,w(P.hip,.06)));
   tShadeClip(torso,()=>{ctx.fillStyle=shd(K.jer);ctx.beginPath();ctx.moveTo(L(hl.X,hr.X,.6),hl.Y);ctx.lineTo(hr.X,hr.Y);ctx.lineTo(sr.X,sr.Y);ctx.lineTo(L(sl.X,sr.X,.72),sr.Y);ctx.fill();});
+  tShadeClip(torso,()=>{
+    ctx.save();ctx.translate(sl.X,sl.Y);ctx.transform(sr.X-sl.X,sr.Y-sl.Y,hl.X-sl.X,hl.Y-sl.Y,0,0);
+    ink(ctx,'M0 .19L.21 .64L.03 .51ZM.06 .8L.55 .93L.12 .89L.31 1H.04ZM.68 .68L.98 .49L.84 .65L.61 .8Z','#0e1e374a',0);
+    ink(ctx,'M.09 .09L.32 .04L.12 .19ZM.32 .86L.69 .77L.52 .86Z','#ffffff55',0);
+    ctx.restore();
+  });
   // 领口滚边、腰带
   {const n=J([P.sh[0],P.sh[1]-.02,P.sh[2]]);ctx.strokeStyle=K.trim;ctx.lineWidth=Math.max(1.5,w(P.sh,.07));ctx.beginPath();ctx.arc(n.X,n.Y,w(P.sh,.22),.2,Math.PI-.2,true);ctx.stroke();}
   ctx.strokeStyle=K.trim;ctx.lineWidth=w(P.hip,.14);ctx.beginPath();ctx.moveTo(hl.X,hl.Y);ctx.lineTo(hr.X,hr.Y);ctx.stroke();
@@ -4341,6 +4788,15 @@ function drawMoundPitcher(){
   // 投球手臂 + 残影
   const blur=(u!==null&&u>.82)||(u===null&&PM.relT<.12);
   if(blur){for(let i=1;i<=4;i++){const Q=u!==null?pitcherPose(Math.max(.82,u-i*.025),0):pitcherPose(null,Math.max(0,PM.relT-i*.025));ctx.globalAlpha=.15*(5-i)/4;line3([J(Q.te),J(Q.th)],w(Q.th,.34),'#f2e2d0');}ctx.globalAlpha=1;}
+  if(PM.fist>0&&u===null){
+    const flex=Math.sin(Math.PI*PM.fist/.85);
+    const elbow={X:sl.X-h*kk*.51,Y:sl.Y+kk*(.52-.31*flex)};
+    const fist={X:elbow.X+h*kk*.2,Y:elbow.Y-kk*(.61+.46*flex)};
+    tLimb([sl,elbow],kk*.34,K.jer);
+    tLimb([elbow,fist],kk*.26,SKIN);
+    tCircle(fist.X,fist.Y,kk*.18,SKIN,1.4);
+    return;
+  }
   {const te=J(P.te),m={X:L(sl.X,te.X,.5),Y:L(sl.Y,te.Y,.5)};tLimb([sl,m],w(P.te,.36),K.jer);
    ctx.strokeStyle=K.trim;ctx.lineWidth=Math.max(1,w(P.te,.08));ctx.beginPath();ctx.arc(m.X,m.Y,w(P.te,.18),0,7);ctx.stroke();
    tLimb([m,te,J(P.th)],w(P.th,.27),SKIN);}
@@ -4452,11 +4908,15 @@ function showVS(){
 function gameStart(){
   PIT_BY_INN={};
   GAME={inning:1,half:'top',us:[],them:[],N:3,over:false,trans:null,order:0,box:{},role:gameRole,away:Math.random()<.5}; // away：我方是客队，上半局先打击
+  if(leaguePlaying){
+    GAME.league=true;GAME.away=(league.weeks[league.week]||league.final).away;
+  }
   {const lo=ROSTER.slice();for(let k=lo.length-1;k>0;k--){const j=(Math.random()*(k+1))|0;[lo[k],lo[j]]=[lo[j],lo[k]];}GAME.lo=lo;}
   score=0;combo=0;errors=0;catches=0;fx=[];texts=[];startHalf();showVS();
 }
 const gDef=g=>(g.half==='top')!==!!g.away; // 这个半局是不是我方防守
 function startHalf(){
+  BW=BW_key=BW_last=SO=null;WALK_OUT=false;
   const g=GAME;g.us[g.inning-1]=g.us[g.inning-1]||0;g.them[g.inning-1]=g.them[g.inning-1]||0;
   if(gDef(g)){if(g.role==='catcher')gameCatchHalf();else{mode='pitch';gamePitchHalf();}}
   else{mode='bat';bReset();D.inning=g.inning;C.timer=1.0;}
@@ -4502,11 +4962,12 @@ function halfOver(){
   const g=GAME;if(!g||g.over)return;const U=gSum('us'),T=gSum('them');
   const Hs=g.away?T:U,Vs=g.away?U:T; // 主队、客队得分
   if(g.half==='top'){if(g.inning>=g.N&&Hs>Vs){finishGame();return;}g.half='bot';}
-  else{if(g.inning>=g.N&&U!==T){finishGame();return;}if(g.inning>=9){finishGame();return;}g.inning++;g.half='top';}
+  else{if(g.inning>=g.N&&U!==T){finishGame();return;}if(g.inning>=9&&!(g.league&&league.week===6)&&!(tourCur&&TOUR&&TOUR.stage==='bracket')){finishGame();return;}g.inning++;g.half='top';}
   startHalf();
 }
 function gameRun(side,n){
   const g=GAME;if(!g||g.over)return;g[side][g.inning-1]=(g[side][g.inning-1]||0)+n;hud();
+  if(g.homerLeft>0&&--g.homerLeft>0)return;
   // 最后一局下半超前：再见胜利
   if(side===(g.away?'them':'us')&&g.half==='bot'&&g.inning>=g.N&&gSum(side)>gSum(side==='us'?'them':'us')&&side==='them'){g.over=true;banner('再见失分…','#ff9b8f');sfx.miss();
     setTimeout(()=>{if(GAME===g&&state==='play')finishGame(true);},1800);return;}
@@ -4516,7 +4977,8 @@ function gameRun(side,n){
 }
 function finishGame(){
   const g=GAME;g.over=true;const U=gSum('us'),T=gSum('them');
-  if(U>T)score+=1000;if(tourCur)tourRecord(U,T);gameOver();
+  if(U>T)score+=1000;if(tourCur)tourRecord(U,T);recordLeague(g,U,T);gameOver();
+  if(g.league)$('againBtn').textContent=Z('返回赛季','Season standings');
   if(tourJust){$('againBtn').textContent='查看锦标赛';$('overInfo').textContent+=' · '+(lang==='en'?'Tournament result recorded':'锦标赛战绩已记录');}
 }
 function drawLineScore(cx,cy){
@@ -4619,6 +5081,10 @@ function relangDOM(){
     o.out=lang==='en'?tr(o.src):o.src;ORIG.set(n,o);if(n.nodeValue!==o.out)n.nodeValue=o.out;}
   document.title='Baseball, Go Riders!';document.documentElement.lang=lang==='en'?'en':'zh-CN';
   const lb=$('langBtn'),lt=lang==='en'?'中文':'EN';if(lb.textContent!==lt){lb.textContent=lt;ORIG.set(lb.firstChild,{src:lt,out:lt});}lb.setAttribute('aria-label',lang==='en'?'切换到中文':'Switch to English');
+  const sl=lang==='en'?'Riders season':'骑士队赛季';
+  if($('mSeason').textContent!==sl)$('mSeason').textContent=sl;
+  const label=lang==='en'?'★ Clutch challenges':'★ 关键局面挑战';
+  if($('mTrials').textContent!==label)$('mTrials').textContent=label;
   relanging=false;
 }
 new MutationObserver(()=>relangDOM()).observe(document.body,{childList:true,subtree:true,characterData:true});
@@ -4634,13 +5100,117 @@ $('musBtn').addEventListener('click',()=>{audio();setMusic(!musOn);syncAVBtns();
 $('sndBtn').addEventListener('click',()=>{audio();setSound(!sndOn);syncAVBtns();relangDOM();});
 $('commBtn').addEventListener('click',()=>{setComm(!commOn);syncAVBtns();relangDOM();if(commOn&&'speechSynthesis' in window){try{const u=new SpeechSynthesisUtterance('Commentary on.');u.lang='en-US';if(enVoice)u.voice=enVoice;speechSynthesis.speak(u);}catch(e){}}});
 syncAVBtns();
-$('langBtn').addEventListener('click',()=>{lang=lang==='en'?'zh':'en';try{localStorage.setItem('bb-lang',lang)}catch(e){}TRC.clear();relangDOM();if(!$('tourPanel').hidden)renderTour();});
+$('langBtn').addEventListener('click',()=>{lang=lang==='en'?'zh':'en';try{localStorage.setItem('bb-lang',lang)}catch(e){}TRC.clear();relangDOM();if(!$('tourPanel').hidden)renderTour();if(!$('trials').hidden)showTrials();if(!$('seasonPanel').hidden)showLeague();});
 relangDOM();
 
 /* ---------- 输入 ---------- */
 let gameRole='pitcher';try{gameRole=localStorage.getItem('bb-role')||'pitcher';}catch(e){}
 const HINTS={pitch:'提示：按 1–3 选速球、滑球或变速球，鼠标把黄色准星放到想让球到达的位置（黄色虚线是这一球的预计轨迹；白色虚线是用同样出手方向投直球的轨迹，箭头就是滑球、变速球相对直球的变化）。点一下开始，再点一下定力量（越满球越快、变化越大、落点偏高，但越难控；力量不够球会变慢、提前下坠），指针回到白线时第三次点击定准度——点歪了球会偏，变化球还会“挂住”。滑球对同侧打者最狠，变速球对异侧打者最有效。开局和每局前可以选投手；#2 Hudson Jiang 会投蝴蝶球（按 4）：出手越准、力量别太满，球越不转、飘得越凶，打者几乎打不到，捕手也可能漏接；用力过猛或点歪就会转起来，变成慢吞吞的好打球。跑者在一垒时按 Q 牵制。按 V 切换守备布阵（防双杀/内野前进/防长打），按 C 换投手。',bat:'提示：看地上的影子判断球的位置，用鼠标把球棒的黄色甜区对准来球，球到本垒那一刻点左键挥棒。挥早了往左拉、挥晚了往右推；球棒压在球下方容易打成高飞，压在上方会打成滚地球；打到棒根或棒头会软弱无力。垒上有人时按 G 或点右下角按钮派跑者盗垒。投球前按 F 猜直球、B 猜变化球：猜中甜区变大，猜错变小。',fly:'提示：黄圈标的是你正在操控的守备员。持球时红色闪烁的垒包表示有跑者正冲过去——传到那里能封杀或触杀。失 5 分比赛结束。',catch:'提示：黄圈只是捕手要的位置，投手会投偏，要盯着球移动手套；跟着「嗒、嗒、嗒」第四拍点左键合手套。边角外的球，接住后立刻把手套往好球带方向轻轻一拉，才有机会偷到好球（拉太猛裁判会不信任你）。垒上有人时，接住球后镜头会拉远到内野：按 1/2/3（或点垒包）传垒牵制、刺杀盗垒，按 P 或空格回传投手。决定越快越容易抓到离垒太远的跑者，但小心三垒跑者趁你传二垒时冲本垒！'};
-function start(m){document.querySelector('.stats').style.visibility='';
+// One-shot scenarios use the same play, runner and scoring code as practice.
+let drill=null;
+const trials=[
+ ['bat','Walk-off hero','再见逆转','Down two · two outs · bases loaded. Score three in one at-bat.','落后两分，两出局满垒。一次打席拿下至少三分。'],
+ ['bat','Hudson #2','Hudson 的关键一棒','Full count · second and third. Drive in a run with a hit.','满球数，二、三垒有人。用安打送回至少一分。'],
+ ['fly','Double play','双杀搭档','One out · runner on first. Turn two on a ground ball.','一出局，一垒有人。滚地球完成双杀。'],
+ ['fly','Golden glove','金手套','Catch fly balls in a row. Stars at 4 / 7 / 10.','连续接杀高飞球，接到 4 / 7 / 10 球分别获一至三星。'],
+ ['fly','Cannon arm','本垒阻杀','A runner breaks from third. Throw home for the out.','三垒跑者冲本垒，传本垒完成阻杀。'],
+ ['pitch','Save the game','守住领先','One out · bases loaded. Get two outs without allowing a run.','一出局满垒，拿下两个出局，不能丢分。'],
+ ['pitch','Strikeout king','三振王','Strike out three straight batters.','连续三振三名打者。'],
+ ['catch','Stop the steal','捕手阻杀','Receive the pitch and throw out the runner at second.','接住投球，传二垒阻杀盗垒跑者。']
+];
+const trialName=i=>Z(trials[i][2],trials[i][1]),trialGoal=i=>Z(trials[i][4],trials[i][3]);
+function trialBest(i){
+  try{return +localStorage.getItem('rr-stars-'+i)||0;}catch{return 0;}
+}
+function showTrials(){
+  $('menu').hidden=$('over').hidden=true;$('trials').hidden=false;
+  $('trialTitle').textContent=Z('关键局面挑战','Clutch challenges');
+  $('trialBack').textContent=Z('返回菜单','Back to menu');
+  $('trialGrid').replaceChildren();
+  trials.forEach(([m],i)=>{
+    const b=document.createElement('button'),n=trialBest(i);
+    b.className='trialChoice';
+    b.innerHTML='<small>'+Z(['打击','守备','投球','捕手'][['bat','fly','pitch','catch'].indexOf(m)],m.toUpperCase())+'　'+'★'.repeat(n)+'☆'.repeat(3-n)+'</small><b>'+trialName(i)+'</b><span>'+trialGoal(i)+'</span>';
+    b.onclick=()=>beginTrial(i);$('trialGrid').append(b);
+  });
+}
+function beginTrial(i){
+  $('trials').hidden=true;tourJust=false;tourCur=null;QUICK=false;
+  const m=trials[i][0];start(m);
+  drill={i,flies:0,elapsed:0,first:null};
+  const bases=i===0||i===5?[1,2,3]:i===1?[2,3]:i===2?[1]:i===4?[3]:[];
+  if(m==='catch'){C.bases=[1,0,0];C.timer=1.6;}
+  else{
+    D.runners=bases.map((base,j)=>({base,target:base,prog:0,state:'hold',pl:m==='bat'?ROSTER[j+1]:null}));
+    D.outs=i===0||i===4?2:i===2||i===5?1:0;
+    if(m==='bat'){B.order=0;C.timer=1.6;if(i===1){C.b=3;C.s=2;}bSync();}
+    if(m==='fly')D.timer=1.1;
+  }
+  $('hint').textContent=trialGoal(i)+'  ·  '+HINTS[m];hud();
+}
+function drillBall(){
+  const i=drill.i;
+  if(i===2)return {type:'ground',a:-.25,v:91};
+  if(i===4)return {type:'ground',a:.52,v:75};
+  const j=drill.flies,T=3.9-.09*j;
+  return {type:'fly',a:[0,-.48,.51,-.13,.38,-.61,.18,-.39,.59,-.17][j],d:[215,211,230,204,197,194,240,182,213,189][j],T,h:T*T*4};
+}
+function trialEnd(stars,detail){
+  const t=drill;if(!t||t.result)return;
+  t.result={stars,detail};t.delay=.85;
+}
+function trialStep(dt){
+  const t=drill;if(!t||state!=='play')return;
+  if(t.result){
+    t.delay-=dt;if(t.delay>0)return;
+    const {stars,detail}=t.result;
+    if(stars>trialBest(t.i))try{localStorage.setItem('rr-stars-'+t.i,stars);}catch{}
+    state='over';$('moreTrials').textContent=Z('其他挑战','Other challenges');$('overTitle').textContent=trialName(t.i);
+    $('final').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
+    $('overInfo').textContent=detail+' · '+(stars?Z('挑战成功','Cleared'):Z('再试一次','Try again'));
+    $('againBtn').textContent=Z('重试','Retry');$('moreTrials').hidden=false;$('over').hidden=false;
+    if(stars)sfx.cheer(true);return;
+  }
+  t.elapsed+=dt;
+  if(mode==='bat'&&B.ab>1&&!B.toField&&!D.replay){
+    const ok=t.i===0?B.runs>=3:B.runs>0&&B.hits>0;
+    trialEnd(ok?(B.hrs?3:B.runs>=(t.i===0?3:2)?2:1):0,Z('得分 ','Runs ')+B.runs+' · '+Z('安打 ','Hits ')+B.hits);
+  }
+  if(mode==='fly'&&D.phase==='end'&&!D.replay){
+    if(t.i===3&&t.caught&&t.flies<9){
+      t.flies++;t.caught=false;dReset();D.timer=.7;hud();return;
+    }
+    const n=t.flies+(t.caught?1:0);
+    if(t.i===3)trialEnd(n===10?3:n>=7?2:n>=4?1:0,Z('接杀 ','Caught ')+n+' / 10');
+    else{
+      const dp=t.i===2,ok=dp?D.playOuts>=2:t.atHome;
+      const best=dp?2:4;
+      const tip=dp?Z('先传二垒，再传一垒','Try second, then first'):Z('尽快传本垒','Throw home quickly');
+      trialEnd(ok?1+(t.first===best?1:0)+(D.liveT<(dp?4.4:4)?1:0):0,
+        Z('首传 ','First throw ')+(t.first===4?Z('本垒','Home'):t.first||'—')+' · '+(ok?D.liveT.toFixed(2)+' s':tip));
+    }
+  }
+  if(mode==='pitch'&&!D.replay){
+    const done=D.inning>1||D.outs>=3;
+    const failed=t.i===5?D.runs>0:PM.batIdx>PM.K+1||D.outs>PM.K;
+    if(done||failed)trialEnd(!failed&&(t.i===5||PM.K===3)?(PM.pitches<=9?3:PM.pitches<=14?2:1):0,
+      PM.K+' K · '+PM.pitches+Z(' 球',' pitches')+' · '+D.runs+Z(' 失分',' allowed'));
+  }
+  if(mode==='catch'&&C.phase==='result'&&!C.fvQ&&!C.fv&&t.started)
+    trialEnd(C.kills?(t.transfer==='perfect'?3:t.transfer==='block'?1:2):0,C.kills?Z('二垒阻杀','Out at second'):Z('接稳后马上点二垒','Receive, then tap second'));
+}
+function trialHUD(){
+  if(!drill||state!=='play'||D?.replay)return;
+  const t=drill;
+  ctx.save();ctx.font='bold 14px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='#081831ed';ctx.beginPath();ctx.roundRect(297,7,306,29,14);ctx.fill();
+  ctx.fillStyle='#cbff7c';ctx.fillText(trialName(t.i)+(t.i===3?'   '+t.flies+' / 10':t.i===6?'   '+PM.K+' / 3':t.i===0?'   '+B.runs+' / 3':''),450,22,288);ctx.restore();
+}
+$('mTrials').onclick=showTrials;
+$('trialBack').onclick=()=>{$('trials').hidden=true;toMenu();};
+$('moreTrials').onclick=()=>{toMenu();showTrials();};
+
+function start(m){playSession++;practicePlay=null;$('redoPlay').hidden=true;BW=BW_key=BW_last=SO=null;WALK_OUT=false;drill=null;$('moreTrials').hidden=true;document.querySelector('.stats').style.visibility='';
   document.querySelector('.stats').style.visibility='';
   $('againBtn').textContent='再来一局';if(m)entry=m;$('menu').hidden=true;$('over').hidden=true;audio();
   if(entry==='game'){GAME={};loadBest();gameStart();state='play';return;}
@@ -4648,7 +5218,7 @@ function start(m){document.querySelector('.stats').style.visibility='';
   $('diveBtn').textContent=mode==='fly'?'飞扑':mode==='bat'?'挥棒':mode==='pitch'?'投球':'接！';$('diveBtn').setAttribute('aria-label',$('diveBtn').textContent);$('hint').textContent=HINTS[mode];hud();
 }
 const fieldNow=()=>mode==='fly'||(mode==='pitch'&&PM&&PM.view==='field'&&D&&!D.ai);
-function action(){if(state!=='play')return;if(fieldNow())dDive();else if(mode==='bat')bSwing();else if(mode==='pitch')pmClick();else cClose();}
+function action(){if(drill?.result||PAUSED)return;if(state!=='play')return;if(fieldNow())dDive();else if(mode==='bat')bSwing();else if(mode==='pitch')pmClick();else cClose();}
 
 /* 主菜单：鼠标停在玩法按钮上时显示浮动说明（文字取自按钮里隐藏的 span / small，已随语言切换） */
 {const menu=$('menu'),tip=document.createElement('div');tip.id='modeTip';tip.hidden=true;menu.appendChild(tip);
@@ -4665,7 +5235,7 @@ $('mFly').addEventListener('click',()=>start('fly'));$('mPitch').addEventListene
  try{const v=localStorage.getItem('bb-opp');if(v!==null&&sel.querySelector('option[value="'+v+'"]'))sel.value=v;}catch(e){}
  const info=()=>{const v=sel.value;if(v==='r'){$('oppInfo').textContent=tr('每场随机抽一支 10U 球队。');return;}const t=TEAMS10U[+v];$('oppInfo').textContent=t[0]+' · '+t[1]+', CA'+(t[3]&&t[3]!=='—'?' · '+tr('战绩')+' '+t[3]:'')+(t[2]?' · Power Rating '+t[2]:'');};
  sel.addEventListener('change',info);info();}$('mBat').addEventListener('click',()=>start('bat'));$('mCatch').addEventListener('click',()=>start('catch'));
-$('againBtn').addEventListener('click',()=>{if(tourJust){tourJust=false;showTour();return;}start();});
+$('againBtn').addEventListener('click',()=>{if(leaguePlaying){showLeague();return;}if(drill){beginTrial(drill.i);return;}if(tourJust){tourJust=false;showTour();return;}start();});
 /* ==================== 锦标赛模式（参考 USSSA 赛制） ====================
    22 支 10U 球队（Rough Riders + 21 支对手）→ 每队打 2 场 pool play →
    按 USSSA 种子规则排名（胜率、胜场、负场、两队同分看相互战绩、场均失分少、场均分差（单场上限 ±8）、Power Rating）→
@@ -4684,6 +5254,109 @@ const TN_KIND=['Classic','Bash','Showdown','Shootout','Slam','Super NIT','Invita
 function tourName(){const th=pick(TN_THEME);return {name:'USSSA '+pick(TN_CITY)+' '+th+' '+pick(TN_KIND)+' 10U',short:th.toUpperCase()};}
 const tourIds=()=>[-1,...(TOUR&&TOUR.teams||TEAMS10U.slice(0,SNOW_N).map((_,i)=>i))];
 const tourTitle=()=>TOUR&&TOUR.name||'USSSA Snowball Classic 10U';
+// The season owns its fixture list and totals; practice and tournaments never write them.
+const seasonKey='rr-season-v1';
+let league=null,leaguePlaying=false,leagueSaved=true;
+try{
+  const data=JSON.parse(localStorage.getItem(seasonKey));
+  if(data&&data.weeks?.length===6&&data.players&&Number.isInteger(data.week))league=data;
+}catch{}
+function saveLeague(){
+  try{localStorage.setItem(seasonKey,JSON.stringify(league));leagueSaved=true;}catch{leagueSaved=false;}
+}
+function newLeague(){
+  const [a,b,c]=shuf(TEAMS10U.map((_,i)=>i)).slice(0,3);
+  const fixtures=[[a,b,c],[b,c,a],[c,a,b]];
+  league={teams:[-1,a,b,c],week:0,weeks:Array.from({length:6},(_,i)=>{
+    const [opp,x,y]=fixtures[i%3];return {opp,x,y,away:i%2===1};
+  }),players:{},final:null,done:false,champ:null};
+  saveLeague();
+}
+function tableRows(){
+  const rows=league.teams.map(id=>({id,w:0,l:0,t:0,d:0}));
+  function add(id,a,b){const t=rows.find(r=>r.id===id);t.d+=a-b;t[a>b?'w':a<b?'l':'t']++;}
+  for(const f of league.weeks.slice(0,league.week)){
+    add(-1,f.us,f.them);add(f.opp,f.them,f.us);add(f.x,f.sx,f.sy);add(f.y,f.sy,f.sx);
+  }
+  return rows.sort((a,b)=>(2*b.w+b.t)-(2*a.w+a.t)||b.d-a.d||tPR(b.id)-tPR(a.id));
+}
+function leagueLevel(n){return Math.min(5,Math.floor((league?.players[n]?.xp||0)/5));}
+function growth(){
+  if(!GAME?.league||mode!=='bat')return 1;
+  return 1+.01*leagueLevel(curBatter()[2]);
+}
+function trackPlay(pl,key){
+  if(GAME?.league&&pl){const v=boxOf(pl);v[key]=(v[key]||0)+1;}
+}
+function recordLeague(g,us,them){
+  if(!g.league||g.recorded||!leaguePlaying)return;
+  g.recorded=true;
+  for(const v of Object.values(g.box)){
+    const p=league.players[v.p[2]]??={xp:0};
+    for(const k of ['pa','h','hr','bb','hbp','rbi','r','sb','k','po'])p[k]=(p[k]||0)+(v[k]||0);
+    p.xp+=v.pa+v.h+2*v.hr+v.rbi+(v.po||0)+(v.k||0)+(v.sb||0);
+  }
+  if(league.week<6){
+    const f=league.weeks[league.week++],other={a:f.x,b:f.y};simGame(other,false);
+    Object.assign(f,{us,them,sx:other.sa,sy:other.sb});
+    if(league.week===6){
+      const [a,b]=tableRows().map(r=>r.id);
+      if(a===-1||b===-1)league.final={opp:a===-1?b:a,away:b===-1};
+      else{
+        const m={a,b};simGame(m,true);
+        league.final={a,b,us:m.sa,them:m.sb};league.done=true;league.champ=m.sa>m.sb?a:b;
+      }
+    }
+  }else{
+    Object.assign(league.final,{us,them});league.done=true;league.champ=us>them?-1:league.final.opp;
+  }
+  saveLeague();
+}
+function showLeague(){
+  toMenu();if(!league)newLeague();
+  $('menu').hidden=true;$('seasonPanel').hidden=false;
+  const l=league,rows=tableRows(),final=l.week===6;
+  const title=Z('骑士队赛季','Riders season');
+  $('seasonTitle').textContent=title+'  ·  '+(l.done?Z('冠军 ','Champions · ')+tName(l.champ):final?Z('冠军赛','Championship'):Z('常规赛 ','Game ')+(l.week+1)+' / 6');
+  $('seasonBack').textContent=Z('返回菜单','Menu');
+  $('seasonPitch').textContent=Z('投手出战','Play as pitcher');
+  $('seasonCatch').textContent=Z('捕手出战','Play as catcher');
+  $('seasonPitch').hidden=$('seasonCatch').hidden=l.done;
+  $('seasonNew').hidden=!l.done;$('seasonNew').textContent=Z('开启新赛季','New season');
+  const table=(head,body)=>'<table><thead><tr>'+head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+body.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+  let html='<p>'+Z('胜 2 分，平 1 分。同分比较净胜分、实力值。前两名打冠军赛。','Win 2 · Tie 1 · Tiebreakers: run differential, then power rating. Top two play for the title.')+'</p>';
+  if(!leagueSaved)html+='<p>'+Z('无法保存，请保持页面打开。','Storage unavailable. Keep this page open.')+'</p>';
+  html+=table([Z('排名','Standings'),'W','L','T','+/−','PTS'],rows.map((r,i)=>[(i+1)+'. '+tName(r.id),r.w,r.l,r.t,r.d,2*r.w+r.t]));
+  html+='<div class="schedule">'+l.weeks.map((f,i)=>'<div class="'+(l.week===i?'now':'')+'">'+(i+1)+(f.away?' @ ':' vs ')+tName(f.opp)+' <b>'+(i<l.week?f.us+'–'+f.them:'')+'</b></div>').join('')+'</div>';
+  if(l.final)html+='<p>🏆 '+(l.final.opp!=null?'RR '+(l.final.away?' @ ':' vs ')+tName(l.final.opp):tName(l.final.a)+' vs '+tName(l.final.b))+(l.done?'  '+l.final.us+'–'+l.final.them:'')+'</p>';
+  const people=ROSTER.map(pl=>({pl,v:l.players[pl[2]]})).filter(x=>x.v).sort((a,b)=>b.v.xp-a.v.xp);
+  if(people.length){
+    if(l.done){
+      for(const [name,points] of [['MVP',p=>p.h+2*p.hr+p.rbi+p.sb+p.k+p.po],['Home run',p=>p.hr],['Golden glove',p=>p.po],['Strikeouts',p=>p.k]]){
+        const max=Math.max(...people.map(x=>points(x.v)));
+        if(max)html+='<p>★ '+name+' · '+people.filter(x=>points(x.v)===max).map(x=>pName(x.pl)).join(' / ')+'</p>';
+      }
+    }
+    html+='<p>'+Z('赛季成长 · 每 5 XP 甜区增加 1%，上限 5%。K 为投手三振，PO 为守备出局。','Season only · +1% barrel per 5 XP, up to 5%. K = strikeouts pitched. PO = putouts.')+'</p>';
+    html+=table(['RR','PA','H','HR','R','RBI','SB','AVG','OBP','K','PO','XP'],people.map(({pl,v})=>{
+      const ab=v.pa-v.bb-v.hbp;
+      return [pName(pl),v.pa,v.h,v.hr,v.r,v.rbi,v.sb,ab?(v.h/ab).toFixed(3):'–',v.pa?((v.h+v.bb+v.hbp)/v.pa).toFixed(3):'–',v.k,v.po,v.xp];
+    }));
+  }
+  $('seasonData').innerHTML=html;
+}
+function playLeague(role){
+  const f=league.weeks[league.week]||league.final;
+  if(league.done||!f)return;
+  leaguePlaying=true;QUICK=false;tourJust=false;tourCur=null;gameRole=role;
+  setOpponent(f.opp,true);$('seasonPanel').hidden=true;start('game');
+}
+$('mSeason').onclick=showLeague;
+$('seasonPitch').onclick=()=>playLeague('pitcher');
+$('seasonCatch').onclick=()=>playLeague('catcher');
+$('seasonBack').onclick=toMenu;
+$('seasonNew').onclick=()=>{if(confirm(Z('将替换已完成的赛季，继续吗？','Replace the completed season?'))){newLeague();showLeague();}};
+
 function tourNew(role){
   const field=shuf(TEAMS10U.map((_,i)=>i)).slice(0,21),ids=[-1,...field],R=[],nm=tourName();
   for(let r=0;r<2;r++){for(let tries=0;tries<200;tries++){const s=shuf(ids),pairs=[];for(let k=0;k<s.length;k+=2)pairs.push([s[k],s[k+1]]);
@@ -4775,7 +5448,7 @@ function boxReal(m,g){ // Rough Riders 的比赛：用实际比赛数据
   {const pre=hm.slice(0,n-1).reduce((s,x)=>s+(x||0),0),tt=vs.reduce((s,x)=>s+(x||0),0);if(pre>tt&&!hm[n-1])hm[n-1]=null;} // 主队最后一局上半结束已领先：下半局不用打
   const opp=m.a===-1?m.b:m.a,O=synthBat(opp,them.reduce((s,x)=>s+(x||0),0),n,m.line),usH=rr.reduce((s,x)=>s+x.h,0);
   // 我们是主队（下半局打）：表上 m.a 那一行在上
-  const mine={l:us,H:usH,E:Math.round(rnd(0,2)),b:rr},theirs={l:them,H:O.H,E:Math.round(rnd(0,2)),b:O.rows};
+  const mine={l:us,H:usH,E:g.miscues?.us||0,b:rr},theirs={l:them,H:O.H,E:g.miscues?.them||0,b:O.rows};
   const A=m.a===-1?mine:theirs,Bx=m.a===-1?theirs:mine;
   m.box={inn:n,la:A.l,lb:Bx.l,Ha:A.H,Hb:Bx.H,Ea:A.E,Eb:Bx.E,ba:A.b,bb:Bx.b,real:true,usHome:!g.away};
 }
@@ -4880,10 +5553,12 @@ function teamPhoto(br,rank){
       if(lk.style===3)for(let k=-2;k<=2;k++){c.beginPath();c.arc(x+k*11*s,headY-14*s,6*s,0,7);c.fill();}
       if(lk.style===5){c.beginPath();c.moveTo(x-26*s,headY-14*s);for(let k=0;k<=6;k++){const xx=x-26*s+k*52*s/6;c.lineTo(xx-4*s,headY-3*s);c.lineTo(xx,headY-(k%2?7:10)*s);}c.lineTo(x+26*s,headY-14*s);c.closePath();c.fill();}}
     // 眼睛（大眼睛）、眉毛、鼻子、嘴
-    for(const d of [-1,1]){const ex=x+d*12*s,ey=headY+4*s;c.beginPath();c.ellipse(ex,ey,7.5*s,9.5*s,0,0,7);fs_('#fff',2.5*s);
-      c.fillStyle=['#3a2414','#2a4a7a','#2e5a2e','#1a1a1a'][(p[2]+(d>0?0:0))%4];c.beginPath();c.ellipse(ex+1*s,ey+1.5*s,5*s,7*s,0,0,7);c.fill();c.fillStyle='#000';c.beginPath();c.arc(ex+1*s,ey+2*s,2.6*s,0,7);c.fill();
-      c.fillStyle='#fff';c.beginPath();c.arc(ex-1.5*s,ey-2.5*s,2.2*s,0,7);c.fill();
-      c.strokeStyle=lk.hair==='#d9b26a'||lk.hair==='#b78a4a'?'#8a6a30':OLc;c.lineWidth=3.5*s;c.beginPath();c.moveTo(ex-7*s,ey-14*s);c.quadraticCurveTo(ex,ey-17*s-d*0,ex+7*s,ey-14*s);c.stroke();}
+    if(!lk.acc?.sh){
+      for(const d of [-1,1]){const ex=x+d*12*s,ey=headY+4*s;c.beginPath();c.ellipse(ex,ey,7.5*s,9.5*s,0,0,7);fs_('#fff',2.5*s);
+        c.fillStyle=['#3a2414','#2a4a7a','#2e5a2e','#1a1a1a'][(p[2]+(d>0?0:0))%4];c.beginPath();c.ellipse(ex+1*s,ey+1.5*s,5*s,7*s,0,0,7);c.fill();c.fillStyle='#000';c.beginPath();c.arc(ex+1*s,ey+2*s,2.6*s,0,7);c.fill();
+        c.fillStyle='#fff';c.beginPath();c.arc(ex-1.5*s,ey-2.5*s,2.2*s,0,7);c.fill();
+        c.strokeStyle=lk.hair==='#d9b26a'||lk.hair==='#b78a4a'?'#8a6a30':OLc;c.lineWidth=3.5*s;c.beginPath();c.moveTo(ex-7*s,ey-14*s);c.quadraticCurveTo(ex,ey-17*s-d*0,ex+7*s,ey-14*s);c.stroke();}
+    }
     c.strokeStyle=lk.skin2;c.lineWidth=2.5*s;c.beginPath();c.moveTo(x+1*s,headY+12*s);c.lineTo(x+3*s,headY+16*s);c.stroke();
     c.beginPath();c.moveTo(x-11*s,headY+20*s);c.quadraticCurveTo(x,headY+(champ?34:28)*s,x+11*s,headY+20*s);c.closePath();c.fillStyle='#7a2020';c.fill();c.lineWidth=2.5*s;c.strokeStyle=OLc;c.stroke();
     if(champ){c.fillStyle='#fff';c.fillRect(x-8*s,headY+20.5*s,16*s,4*s);}
@@ -4921,7 +5596,7 @@ function tourPlay(){ // 开打 RR 的下一场
   QUICK=false;const m=rrMatch();if(!m)return;const opp=m.a===-1?m.b:m.a;setOpponent(opp,true);m.line=OPP_NAMES.slice(0,9).map((n,k)=>[OPP_NUM[k],n]);gameRole=TOUR.role;tourCur=m;$('tourPanel').hidden=true;start('game');
 }
 function tourRecord(U,T){ // 比赛打完：写入比分，模拟本轮其余比赛
-  const m=tourCur;tourCur=null;if(!m)return;if(TOUR.stage==='bracket'&&U===T)U++; // 淘汰赛必须分出胜负（加时还平就判主队胜）
+  const m=tourCur;tourCur=null;if(!m)return; // 淘汰赛必须分出胜负（加时还平就判主队胜）
   if(m.a===-1){m.sa=U;m.sb=T;}else{m.sa=T;m.sb=U;}try{boxReal(m,GAME);}catch(e){}tourStep();tourJust=true;
 }
 function tourAutoRest(){while(TOUR.stage!=='done'&&!rrMatch())tourStep();tourSave();}
@@ -4988,7 +5663,7 @@ $('tourRole').addEventListener('click',()=>{if(!TOUR)return;TOUR.role=TOUR.role=
 $('tourNewBtn').addEventListener('click',()=>{const b=$('tourNewBtn');if(b.dataset.arm){b.dataset.arm='';tourNew(TOUR?TOUR.role:gameRole);renderTour();b.textContent=lang==='en'?'Restart tournament':'重新开始锦标赛';}else{b.dataset.arm='1';b.textContent=lang==='en'?'Tap again to restart':'再点一次确认重开';setTimeout(()=>{b.dataset.arm='';b.textContent=lang==='en'?'Restart tournament':'重新开始锦标赛';},3000);}});
 $('tourMenu').addEventListener('click',toMenu);$('rCat').addEventListener('click',()=>pickRole('catcher'));
 function homeReset(){const b=$('homeBtn');b.dataset.arm='';b.classList.remove('warn');b.textContent='🏠 主菜单';relangDOM();}
-function toMenu(){QUICK=false;document.querySelector('.stats').style.visibility='hidden';homeReset();tourCur=null;tourJust=false;$('tourPanel').hidden=true;state='menu';GAME=null;CLUTCH=0;$('pickP').hidden=true;$('pickRole').hidden=true;try{speechSynthesis.cancel()}catch(e){}CAP=null;$('over').hidden=true;$('menu').hidden=false;$('homeBtn').hidden=true;
+function toMenu(){leaguePlaying=false;$('seasonPanel').hidden=true;playSession++;practicePlay=null;$('redoPlay').hidden=true;drill=null;$('moreTrials').hidden=true;$('trials').hidden=true;QUICK=false;document.querySelector('.stats').style.visibility='hidden';homeReset();tourCur=null;tourJust=false;$('tourPanel').hidden=true;state='menu';GAME=null;CLUTCH=0;$('pickP').hidden=true;$('pickRole').hidden=true;try{speechSynthesis.cancel()}catch(e){}CAP=null;$('over').hidden=true;$('menu').hidden=false;$('homeBtn').hidden=true;
   if(typeof hud==='function')hud();}
 $('menuBtn').addEventListener('click',toMenu);
 // 随时回主菜单（游戏中显示在标题栏；按 Esc 也可以）
@@ -5021,6 +5696,7 @@ setInterval(()=>{const hb=$('homeBtn'),show=state==='play'||state==='over';if(hb
 document.addEventListener('keydown',e=>{if(e.code==='Escape'&&(state==='play'||state==='over')&&$('pickP').hidden){e.preventDefault();$('homeBtn').click();}});
 addEventListener('keydown',e=>{
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)&&state==='play')e.preventDefault();
+  if(e.code==='KeyR'&&!e.repeat&&!$('redoPlay').hidden){repeatPlay();return;}
   keys[e.code]=true;
   if(e.code==='Space'&&state==='play'&&!e.repeat)action();
   if(e.code==='KeyG'&&state==='play'&&mode==='bat'&&!e.repeat)bSteal();
