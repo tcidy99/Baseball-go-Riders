@@ -1,5 +1,7 @@
 # Baseball, Go Riders!
 
+Game is live at https://tcidy99.github.io/Baseball-go-Riders/
+
 A 10U baseball web game for the Rough Riders, in a single HTML file. For internal sharing only.
 
 ## How to play
