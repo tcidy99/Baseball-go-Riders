@@ -2071,11 +2071,11 @@ function newPitch(){C.rec=C.bat>=.5?.45:0;C.bat=-1;
   let tx=dirt?ax*.6+rnd(-.4,.4):ax+ex0,ty=dirt?rnd(-1,-.35):Math.max(.4,ay+ey0);
   // 打击模式：10U 投手偶尔会失控投到打者身上（约 2%）
   if(bat&&!dirt&&!(C.b===3&&C.s===0)&&Math.random()<.02){tx=-batSg()*rnd(1.45,2.7);ty=rnd(1,3.9);p_wild=true;}
-  const q=PT[type],mph=Math.round((rnd(q.mph[0],q.mph[1])+Math.min(4,(C.inning-1)*.6))*(mode==='bat'&&GAME?(.87+(OPP_STR-.9)*.5)*(1+.06*rf((OPP_ACE.rat||{}).vel)):1));
+  const q=PT[type],mph=Math.round((rnd(q.mph[0],q.mph[1])+Math.min(4,(C.inning-1)*.6))*(mode==='bat'&&(GAME||drill)?(.87+(OPP_STR-.9)*.5)*(1+.06*rf((OPP_ACE.rat||{}).vel)):mode==='catch'&&(GAME||drill)?.87:1)); // 比赛 / 挑战里是 10U 投手的球速
   // Sample the level once per pitch. Rendering and swing timing share T.
   // Limit the extra-inning speedup so hard mode stays playable.
   const baseTime=Math.max(.5,1.1-(C.inning-1)*.06);
-  const T=(bat?Math.max(.44,DF().flight*baseTime/1.1):baseTime)*(94/mph);
+  const T=(bat||mode==='catch'?Math.max(.44,DF().flight*baseTime/1.1):baseTime)*(94/mph); // 打击和接球画面：来球时间按难度（新手慢、专家接近真实）
   const p={type,shown,cross:shown!==type,ax,ay,tx,ty,T,t:0,ph:rnd(0,6),dirt,hit:0,mph,h:pitHand(),wildIn:p_wild};p_wild=false;
   const f=cPos(p,1);p.fx=f.x;p.fy=f.y;
   p.inZ=f.x>ZL-.1&&f.x<ZR+.1&&f.y>ZB-.1&&f.y<ZT+.1;
