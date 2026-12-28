@@ -1010,7 +1010,9 @@ function hitBall(spec,quiet){
     const me=D.runners[D.runners.length-1];D.ifr=true;D.runners.forEach(r=>{if(r!==me)r.forced=false;});setTimeout(()=>{if(D.runners.includes(me)&&D.ball&&D.ball.st==='air'){outRunner(me,'内野高飞必死');D.runners.forEach(r=>r.forced=false);banner('内野高飞球规则','#d2ff8f','打者自动出局');}},350);}
   selectCtrl();assignCover();
 }
-function go(r){if(r.base>=4)return;r.target=r.base+1;r.prog=Math.max(0,r.lead||0);r.lead=0;r.state='run';}
+function go(r){if(r.base>=4)return;
+  if(D&&D.rpPend&&D.rpPend.r===r&&!D.rpPend.out&&D.rpPend.base===r.base)D.rpPend=null; /* 安全上垒后又接着跑：这个垒的慢镜头不放了 */
+  r.target=r.base+1;r.prog=Math.max(0,r.lead||0);r.lead=0;r.state='run';}
 // 离垒的跑者回到垒上（之后再按 after 状态：hold 或等接杀的 wait）
 function backToBag(r,after){if((r.lead||0)>1.5&&r.base<4){r.target=r.base+1;r.prog=r.lead;r.state='back';r.after=after;}else r.state=after;r.lead=0;}
 
@@ -1162,6 +1164,7 @@ const coachKey=r=>r.from===0||r.batter?'B':String(r.from!==undefined?r.from:r.ba
 function coachCmd(r,cmd){
   if(!r||!D.runners.includes(r))return;
   const say2=(t,c)=>runMsg(r,t,c||'#bfeaff');
+  r.revT=undefined; // 教练说了算：取消电脑原定的“看到高飞就折返”
   if(cmd==='go'){
     if(r.state==='back'){if(r.mustTouch){say2('要先回垒踩一下','#ff9b8f');return;}r.coach=true;r.state='run';r.after=null;r.revStop=undefined;r.target=r.base+1;r.goTo=r.target;say2('教练：冲！');return;}
     if(r.state==='run'){const nx=Math.min(4,Math.max(r.goTo||0,r.target)+1);if(nx===(r.goTo||0)){return;}r.coach=true;r.goTo=nx;say2('教练：再冲一个垒！');return;}
@@ -1169,10 +1172,13 @@ function coachCmd(r,cmd){
     if(baseTaken(nb,r)){say2('前面有人，冲不了','#ff9b8f');return;}
     r.coach=true;go(r);r.goTo=r.target;r.cd=0;say2('教练：冲！');return;}
   if(cmd==='back'){
+    // 途中按 F：目标垒马上退一个。原来要跑更远的，先改成到下一个垒停；已经只跑下一个垒的，立刻掉头
+    if(r.state==='run'&&(r.goTo||0)>r.target){r.coach=true;r.goTo--;say2('教练：到'+BNAME[r.goTo]+'停！');return;}
     if(r.batter||r.from===0&&r.base===0){say2('打者不能往回跑','#ff9b8f');return;}
     if(r.state==='run'&&r.prog>0){
       if(r.forced&&D.runners.some(o=>o!==r&&(o.target===r.base||o.base===r.base)&&o.state!=='back')){say2('被迫进垒，不能回头','#ff9b8f');return;}
       r.coach=true;r.state='back';r.after='hold';r.goTo=r.base;r.revStop=undefined;r.forced=false;say2('教练：回！');return;}
+    if(r.state==='run'){r.coach=true;r.state='hold';r.target=r.goTo=r.base;r.prog=0;return;} // 刚起步还没离垒：直接站住
     if(r.state==='wait'){r.coach=true;backToBag(r,'hold');r.goTo=r.base;say2('教练：回！');return;}
     if(r.state==='hold'){r.coach=true;r.goTo=r.base;return;} // 已经在垒上：待着别动
   }}
@@ -1800,7 +1806,9 @@ const XFER=.35,XFER_RD=.45; // 接到球后从手套里掏出来、摆好传球�
 const TAG_T=.22; // 接到球后把手套放到跑者身上要的时间
 const isTag=(r,tg)=>!!r&&!(r.forced||r.batter||tg===1); // 不是封杀：要触杀
 function closePlay(base,out,tr,tc,r,fk,tag){
-  if(D.replay)return;D.rpRunner=r;
+  if(D.replay)return;
+  if(!out&&r&&r.state==='run'&&r.base===base)return; // 脚先到、球后到，但人已经往下一个垒跑了：不回放
+  D.rpRunner=r;
   const rUs=mode==='bat';
   // 先记下来，等这一球打完再放；双杀、三杀时后面的出局会把前面的换掉，只放最后一杀
   D.margin=tr-tc-(tag?TAG_T:0);
@@ -5897,8 +5905,8 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
-  ['2026-12-28',['左上角跑垒小图标显示每个跑者要去的垒：绿色箭头进垒，橙色箭头回垒，按 G / F 马上跟着变','球传回投手时如果还有人在跑，投手会继续传杀，不再无动于衷','加固画面重绘，减少背景消失的情况','全垒打变少：刚过墙的球改为打墙安打，安打数不变','守备员接球后要换手、抡臂才能传出去','全体冲 / 全体回的快捷键改为 G / F，右手可以一直拿鼠标','跑者起跑要加速，转向要先刹住','夹杀：跑者卡在两个垒之间时，守备员要追上他触杀，两头传球，跑者来回跑','跑垒教练模式：电脑照常自动跑，你可以随时喊某个跑者冲或回，也可以全体冲 / 全体回；顶部按钮可切回自动','点游戏标题查看版本说明'],
-    ['The base icon in the top left now shows where each runner is headed: green arrows to advance, orange to return. It updates as you press G / F.','If a runner takes off while the ball is on its way back to the pitcher, the defense now goes after him.','Made screen redrawing sturdier to guard against the background disappearing.','Fewer home runs: balls that barely cleared the fence now hit off the wall, so they still count as hits.','Fielders need a moment to get the ball out of the glove and wind up before a throw.','All go / all back are now on G and F, so your right hand can stay on the mouse.','Runners speed up from a standstill and have to brake before turning around.','Rundowns: a runner caught between bases now has to be chased down and tagged, with throws back and forth.','Base-running coach mode: runners still run on their own, but you can send any runner or call him back at any time, or move everyone at once. The header button switches back to auto.','Tap the game title to read these release notes.']],
+  ['2026-12-28',['跑垒途中按 F 会马上把目标垒退一个（到下一个垒停，或立刻掉头），按 G 加一个','跑者安全上垒后接着跑向下一个垒时，不再回放这个垒的慢镜头','左上角跑垒小图标显示每个跑者要去的垒：绿色箭头进垒，橙色箭头回垒，按 G / F 马上跟着变','球传回投手时如果还有人在跑，投手会继续传杀，不再无动于衷','加固画面重绘，减少背景消失的情况','全垒打变少：刚过墙的球改为打墙安打，安打数不变','守备员接球后要换手、抡臂才能传出去','全体冲 / 全体回的快捷键改为 G / F，右手可以一直拿鼠标','跑者起跑要加速，转向要先刹住','夹杀：跑者卡在两个垒之间时，守备员要追上他触杀，两头传球，跑者来回跑','跑垒教练模式：电脑照常自动跑，你可以随时喊某个跑者冲或回，也可以全体冲 / 全体回；顶部按钮可切回自动','点游戏标题查看版本说明'],
+    ['F now pulls a runner\'s destination back one base right away (stop at the next bag, or turn around); G adds one.','No more slow-mo replay for a base the runner reached safely and ran past.','The base icon in the top left now shows where each runner is headed: green arrows to advance, orange to return. It updates as you press G / F.','If a runner takes off while the ball is on its way back to the pitcher, the defense now goes after him.','Made screen redrawing sturdier to guard against the background disappearing.','Fewer home runs: balls that barely cleared the fence now hit off the wall, so they still count as hits.','Fielders need a moment to get the ball out of the glove and wind up before a throw.','All go / all back are now on G and F, so your right hand can stay on the mouse.','Runners speed up from a standstill and have to brake before turning around.','Rundowns: a runner caught between bases now has to be chased down and tagged, with throws back and forth.','Base-running coach mode: runners still run on their own, but you can send any runner or call him back at any time, or move everyone at once. The header button switches back to auto.','Tap the game title to read these release notes.']],
   ['2026-12-27',['8 个关键时刻挑战，可重试刷星；Riders 赛季：6 场常规赛加冠军赛，赛季经验小幅提升打击甜区','守备练习可重打刚才那一球','慢镜头里跑者的跑步动作修正，接手改为背对镜头','接捕模式显示对方实际球种，左上角垒包图上实时显示跑者'],
     ['Eight clutch challenges with retries for more stars, plus a Riders season: six games and a championship, with season XP slightly widening the batting sweet spot.','Replay the last hit in fielding practice.','Fixed the running motion in slow-motion replays; the catcher now faces away from the camera.','Catching shows the actual pitch type, and the base diagram shows runners moving live.']],
   ['2026-12-21',['接球和挑战打击的来球速度随难度变化','修复飞扑接球后在子弹时间里传球卡很久的问题'],
