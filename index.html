@@ -1745,7 +1745,138 @@ const PARK_SKINS={
     wall:'#402945',trim:'#ffb354',seats:'#392841',sky:'#9c799f',haze:'#ffcf94',chalk:'#fff7df',brand:'SUNSET PARK'}
 };
 const parkKey=new URLSearchParams(location.search).get('park');
-const PARK=Object.hasOwn(PARK_SKINS,parkKey)?PARK_SKINS[parkKey]:PARK_SKINS.classic;
+let PARK=PARK_SKINS.classic;
+// Season, surface, housing and parking are independent. Scene randomness stays
+// out of the pitch/fielding RNG and is consumed only at the start of a game.
+const seasons={
+ spring:['#6b9c49','#598441','#34633e','#629745','#a4c956','#70b7ea','#fff8db'],
+ summer:['#808f42','#707e3c','#254f44','#477244','#8fac46','#64b6ed','#ffeac3'],
+ fall:['#99934e','#827942','#763f2e','#bb6232','#edac41','#86b6d7','#ffdfb5'],
+ winter:['#929165','#747b55','#394e41','#586e50','#829161','#92b1c9','#e2e8e4']
+};
+function choosePark(match){
+  const tournament=match&&tourCur&&TOUR;
+  const final=tournament&&TOUR.stage==='bracket'&&Object.values(TOUR.br).some(b=>b.rounds.at(-1).includes(tourCur));
+  if(final)return PARK_SKINS.classic;
+  if(Object.hasOwn(PARK_SKINS,parkKey))return PARK_SKINS[parkKey];
+  const seed=(Math.random()*4294967296)>>>0,r=seeded(seed),pick=a=>a[Math.floor(r()*a.length)];
+  const theme=tournament?TOUR.short:'';
+  const season=Object.hasOwn(seasons,parkKey)?parkKey:
+    /WINTER|SNOW|HOLIDAY|HOT STOVE/.test(theme)?'winter':/FALL|TURKEY/.test(theme)?'fall':
+    /SPRING/.test(theme)?'spring':/FIRECRACKER|MEMORIAL/.test(theme)?'summer':pick(Object.keys(seasons));
+  const [grass,rough,dark,mid,light,sky,haze]=seasons[season];
+  const synthetic=parkKey==='turf'||(!Object.hasOwn(seasons,parkKey)&&r()<.23);
+  const [clay,shade]=synthetic?['#b85b45','#994637']:pick([['#c87c50','#ab5d3e'],['#b3a08b','#908074'],['#ce9969','#ad784d']]);
+  const p={community:true,seed,season,synthetic,grass:synthetic?'#258467':grass,rough:synthetic?'#226e57':rough,
+    dark,mid,light,sky,haze,clay,shade,track:shade,wall:pick(['#36584c','#38525b','#485f42']),
+    trim:'#f9cd61',chalk:'#fff9e8',homes:r()<.78,lot:r()<.74,scenery:[],patches:[]};
+  buildNeighborhood(p,r);
+  return p;
+}
+function buildNeighborhood(p,r){
+  // Reuse a small atlas of painted silhouettes across the moving cameras.
+  function sprite(kind){
+    const c=document.createElement('canvas');c.width=160;c.height=160;
+    const g=c.getContext('2d');
+    function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h);}
+    function oval(x,y,w,h,col){g.fillStyle=col;g.beginPath();g.ellipse(x,y,w,h,0,0,7);g.fill();}
+    function poly(points,col){g.fillStyle=col;g.beginPath();for(const [x,y] of points)g.lineTo(x,y);g.closePath();g.fill();}
+    if(kind==='tree'){
+      const [a,b,d]=p.season==='fall'&&r()<.4?['#3d5234','#798240','#b1a745']:[p.dark,p.mid,p.light];
+      poly([[73,160],[78,81],[40,45],[84,75],[116,32],[86,96],[88,160]],'#654737');
+      for(let i=0;i<14;i++){
+        const t=i*2.4,x=80+Math.sin(t)*(26+r()*23),y=65+Math.cos(t)*29,w=17+r()*14;
+        oval(x,y,w,w,a);oval(x-3,y-6,w*.94,w*.79,b);
+        for(let j=0;j<10;j++)oval(x+(r()-.58)*w*1.4,y-r()*w,3+r()*7,3+r()*6,j<4?d:b);
+      }
+    }else if(kind==='house'){
+      const roof=['#6d5246','#884e40','#53616a'][Math.floor(r()*3)];
+      box(8,105,143,55,'#d6bfa1');box(111,70,11,30,'#9d705b');
+      poly([[0,111],[28,77],[125,77],[159,111]],roof);box(6,110,149,5,'#57423b');
+      poly([[9,160],[9,109],[47,82],[85,109],[85,160]],'#f6e1bc');
+      poly([[0,111],[47,73],[94,111],[84,111],[47,85],[10,111]],roof);
+      for(const x of [20,52,122]){box(x,121,22,24,'#fff3dc');box(x+2,123,18,19,'#577182');box(x+10,123,2,19,'#e7d6b8');}
+      box(94,122,18,38,'#6c4e43');box(0,152,55,8,p.dark);
+    }else{
+      const color=['#e7ece8','#a64334','#497899','#626672','#ebe1cb'][Math.floor(r()*5)];
+      for(const x of [36,124])oval(x,144,15,15,'#24333a');
+      poly([[4,143],[5,118],[32,110],[50,85],[107,85],[130,111],[154,118],[156,143]],color);
+      poly([[39,110],[54,90],[102,90],[121,110]],'#314857');box(77,89,5,24,color);
+      box(6,119,145,4,'#ffffff88');box(7,136,147,8,'#37404a');box(6,120,12,9,'#fff1be');box(143,118,10,10,'#a33125');
+    }
+    return c;
+  }
+  const atlas={tree:[],house:[],car:[]};
+  for(const k in atlas)for(let i=0;i<6;i++)atlas[k].push(sprite(k));
+  const add=(k,t,off,w)=>{
+    const d=wallD(t)+off;
+    p.scenery.push({x:Math.sin(t)*d,y:Math.cos(t)*d,w,img:atlas[k][Math.floor(r()*6)],off});
+  };
+  const lotCenter=r()*.94-.47;
+  p.lotCenter=lotCenter;
+  for(let i=0;i<85;i++)add('tree',(r()-.5)*2.55,95+r()*50,40+r()*55);
+  if(p.homes)for(let i=-8;i<=8;i++)if(r()<.78)add('house',i*.135,68+r()*10,46+r()*12);
+  for(let i=0;i<50;i++){
+    const t=(r()-.5)*2.5;
+    if(!p.lot||Math.abs(t-lotCenter)>.26)add('tree',t,22+r()*40,27+r()*43);
+  }
+  if(p.lot)for(let i=-4;i<=4;i++)if(r()<.9)add('car',lotCenter+i*.054,26,17);
+  p.scenery.sort((a,b)=>b.off-a.off);
+  // Irregular worn areas, stored in field space rather than screen space.
+  function patch(x,y,w,h,color){
+    const points=[];
+    for(let j=0;j<11;j++){const t=j*Math.PI*2/11,u=.5+r()*.65;points.push([x+w*u*Math.cos(t),y+h*u*Math.sin(t)]);}
+    p.patches.push({points,color});
+  }
+  if(!p.synthetic){
+    for(let i=0;i<105;i++){
+      const t=(r()-.5)*1.55,d=16+r()*(wallD(t)-35);
+      const x=Math.sin(t)*d,y=Math.cos(t)*d;
+      if(Math.hypot(x,y-MOUND[1])<106)continue;
+      patch(x,y,3+r()*13,2+r()*6,i%3?'#f7cc7623':'#49391b1a');
+    }
+    for(let i=0;i<30;i++){
+      const x=r()*82-41,y=HALF+r()*82-41;
+      if(Math.abs(x)+Math.abs(y-HALF)<44&&Math.hypot(x,y-MOUND[1])>13)
+        patch(x,y,2+r()*5,1+r()*3,'#f8d36b28');
+    }
+    for(const [x,y] of [...BASE.slice(0,4),MOUND]){
+      for(let i=0;i<23;i++)patch(x+(r()-.5)*10,y+(r()-.5)*8,r()*2+.3,r()*.8+.1,i%2?'#713b2338':'#ffe0a039');
+    }
+  }
+  p.atlas=atlas;
+}
+function neighborhood(g,project){
+  g.save();
+  if(PARK.lot){
+    const at=(t,off)=>{const d=wallD(t)+off;return project(Math.sin(t)*d,Math.cos(t)*d,0);};
+    const t=PARK.lotCenter;
+    g.beginPath();
+    for(const [a,b] of [[-.26,10],[.26,10],[.26,60],[-.26,60]]){const q=at(t+a,b);g.lineTo(q.X,q.Y);}
+    g.closePath();g.fillStyle='#777e7c';g.fill();
+    g.strokeStyle='#ffefcb99';g.lineWidth=1;
+    for(let i=-4.5;i<=4.5;i++){const a=at(t+i*.054,15),b=at(t+i*.054,38);g.beginPath();g.moveTo(a.X,a.Y);g.lineTo(b.X,b.Y);g.stroke();}
+  }
+  for(const o of PARK.scenery){
+    const q=project(o.x,o.y,0),u=project(o.x,o.y,o.w),w=q.k*o.w;
+    if(q.X+w<0||q.X-w>W||q.Y<0||q.Y-w>H)continue;
+    const h=Math.max(w*.65,q.Y-u.Y);
+    g.fillStyle='#1a302b38';g.beginPath();g.ellipse(q.X+w*.07,q.Y,w*.36,w*.07,0,0,7);g.fill();
+    g.drawImage(o.img,q.X-w/2,q.Y-h,w,h);
+  }
+  g.restore();
+}
+function localSky(g,h){
+  const sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,PARK.sky);sky.addColorStop(1,PARK.haze);
+  g.fillStyle=sky;g.fillRect(0,0,W,h);
+  const r=seeded(PARK.seed+1);
+  for(let i=0;i<6;i++){
+    const x=r()*W,y=(.13+r()*.45)*h;
+    g.fillStyle='#ffffff99';g.beginPath();
+    for(let j=0;j<6;j++){const a=x+j*21,b=y-r()*10;g.moveTo(a+34,b);g.ellipse(a,b,32,7+r()*10,0,0,7);}
+    g.fill();
+  }
+}
 const PLATE=17/12, BAG_SIDE=15/12, BOX_IN=PLATE/2+.5;
 const rectXY=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
 const fieldEdge=wallPts(0),fairShape=[[0,0],...fieldEdge];
@@ -1808,13 +1939,13 @@ function drawPark(g,project,view){
   }
   fill(fairShape,PARK.grass);
   g.save();path(fairShape);g.clip();
-  for(const strip of stripes)fill(strip,'#ceffad16');
+  for(const strip of stripes)fill(strip,PARK.synthetic?'#a6faaa2b':PARK.community?'#e1e7860b':'#ceffad16');
   fill(track,PARK.track);fill(infieldArc,PARK.clay);
   g.restore();
   for(const strip of aprons)fill(strip,PARK.clay);
   fill(turf,PARK.grass);
   g.save();path(turf);g.clip();
-  for(const strip of stripes.slice(0,5))fill(strip,'#ceffad16');
+  for(const strip of stripes.slice(0,5))fill(strip,PARK.synthetic?'#a6faaa2b':PARK.community?'#e1e7860b':'#ceffad16');
   g.restore();
   for(const circle of cutouts){
     const p=project(...circle[0],0);
@@ -1822,7 +1953,15 @@ function drawPark(g,project,view){
     paint.addColorStop(0,PARK.clay);paint.addColorStop(1,PARK.shade);
     fill(circle,paint);
   }
-  if(reverse||close){
+  if(PARK.community){
+    for(const patch of PARK.patches)fill(patch.points,patch.color);
+    if(PARK.synthetic){
+      g.save();path(fairShape);g.clip();
+      for(let y=15;y<330;y+=15)line([-220,y],[220,y],'#132f321f',.8);
+      g.restore();
+    }
+  }
+  if(!PARK.synthetic&&(reverse||close)){
     const rand=seeded(27);
     for(const circle of cutouts.slice(0,2)){
       g.save();path(circle);g.clip();
@@ -1852,6 +1991,7 @@ function drawPark(g,project,view){
     const edge=fieldEdge.map(([x,y])=>project(x,y,0)),top=fieldEdge.map(([x,y])=>project(x,y,10));
     g.beginPath();for(const p of edge.concat([...top].reverse()))g.lineTo(p.X,p.Y);
     g.closePath();g.fillStyle=PARK.wall;g.fill();
+    if(PARK.community){g.strokeStyle='#142a2c88';g.lineWidth=1.5;for(let i=0;i<edge.length;i+=2){g.beginPath();g.moveTo(edge[i].X,edge[i].Y);g.lineTo(top[i].X,top[i].Y);g.stroke();}}
     g.beginPath();for(const p of top)g.lineTo(p.X,p.Y);
     g.strokeStyle=PARK.trim;g.lineWidth=2;g.stroke();
     for(const [x,y] of [fieldEdge[0],fieldEdge[fieldEdge.length-1]]){
@@ -1873,17 +2013,22 @@ function buildBgF(){ // 看台观众：固定在世界坐标里，每帧投影
   for(let i=0;i<1100;i++){const t=rnd(-Math.PI*.46,Math.PI*.46),e=rnd(6,95),d=wallD(t)+e;CROWD.push([Math.sin(t)*d,Math.cos(t)*d,10+e*.95,cols[(Math.random()*cols.length)|0]]);}
 }
 function drawFieldBG(){
-  if(!CROWD)buildBgF();
+  if(!PARK.community&&!CROWD)buildBgF();
   const g=ctx;
   // 天空
   const hz=fs3(CAM.tx,CAM.ty+6000,0).Y;
   if(hz>0){let gr=g.createLinearGradient(0,Math.min(hz,0)-60,0,Math.max(hz,40));gr.addColorStop(0,PARK.sky);gr.addColorStop(1,PARK.haze);g.fillStyle=gr;g.fillRect(0,0,W,H);}else{g.fillStyle=PARK.rough;g.fillRect(0,0,W,H);}
   g.fillStyle=PARK.rough;g.fillRect(0,Math.max(0,hz),W,H);
 
+  if(PARK.community){
+    if(hz>0)localSky(g,hz);
+    neighborhood(g,fs3);
+  }else{
   // 看台（从墙顶一层层往上）
   const N=48,lo=[],hi=[];for(let i=0;i<=N;i++){const t=-Math.PI*.46+i/N*Math.PI*.92,d=wallD(t);lo.push(fs3(Math.sin(t)*d,Math.cos(t)*d,10));hi.push(fs3(Math.sin(t)*(d+100),Math.cos(t)*(d+100),105));}
   g.fillStyle=PARK.seats;g.beginPath();lo.forEach((p,i)=>i?g.lineTo(p.X,p.Y):g.moveTo(p.X,p.Y));[...hi].reverse().forEach(p=>g.lineTo(p.X,p.Y));g.closePath();g.fill();
   for(const c of CROWD){const p=fs3(c[0],c[1],c[2]);if(p.Y<-4||p.Y>H||p.X<-4||p.X>W+4)continue;const r=Math.max(1.2,p.k*1.1);g.fillStyle=c[3];g.fillRect(p.X,p.Y,r,r);}
+  }
   drawPark(g,fs3,'field');
 
 }
@@ -2782,11 +2927,16 @@ function buildBgC(){
   bgC=bgC||document.createElement('canvas');bgC.width=W*scale*dpr;bgC.height=H*scale*dpr;
   const g=bgC.getContext('2d');g.scale(scale*dpr,scale*dpr);
   let gr=g.createLinearGradient(0,0,0,150);gr.addColorStop(0,PARK.sky);gr.addColorStop(1,PARK.haze);g.fillStyle=gr;g.fillRect(0,0,W,150);
+  if(PARK.community){
+    localSky(g,HOR+5);
+    neighborhood(g,(x,y,z)=>prj(x,z,PD+y));
+  }else{
   // 远处看台
   g.fillStyle=PARK.seats;g.beginPath();g.moveTo(0,215);g.lineTo(0,120);g.quadraticCurveTo(450,92,W,120);g.lineTo(W,215);g.fill();
   const cols=['#f4f1e8','#e2412f','#1f5fbf','#ffd23f','#2a2a2a','#f08a5d','#ffffff','#3aa36a'];
   for(let y=118;y<214;y+=6)for(let x=2+(y%12?3:0);x<W;x+=rnd(5,9)){const top=120-28*Math.sin(Math.PI*x/W);if(y<top+4)continue;if(Math.random()<.8){g.fillStyle=cols[(Math.random()*cols.length)|0];g.fillRect(x,y,2.4,2.4);}}
   g.fillStyle=PARK.wall;g.fillRect(0,213,W,25);
+  }
   drawPark(g,(x,y,z)=>prj(x,z,PD+y),'plate');
 
 }
@@ -4984,19 +5134,36 @@ function buildBgP(){
   bgP=bgP||document.createElement('canvas');bgP.width=W*scale*dpr;bgP.height=H*scale*dpr;
   const g=bgP.getContext('2d');g.scale(scale*dpr,scale*dpr);
 
+  if(PARK.community){
+    const h=pp(0,0,-30).Y;
+    localSky(g,h);
+    const r=seeded(PARK.seed+2);
+    for(let i=-1;i<10;i++){
+      const size=118+r()*70;
+      g.drawImage(PARK.atlas.tree[(i+1)%6],i*110,h-size,size,size);
+    }
+    if(PARK.homes)g.drawImage(PARK.atlas.house[1],590,h-235,235,235);
+    if(PARK.lot)for(let i=0;i<5;i++)g.drawImage(PARK.atlas.car[i],i*192,h-162,162,162);
+  }else{
   // 本垒后方看台
   g.fillStyle=PARK.seats;g.fillRect(0,0,W,H);
   const cols=['#f4f1e8','#e2412f','#1f5fbf','#ffd23f','#2a2a2a','#ffffff','#8ef02b'];
   {const wt0=pp(0,3,-30).Y;for(let i=0;i<1400;i++){g.fillStyle=cols[(Math.random()*cols.length)|0];const x=rnd(0,W),y=rnd(0,wt0-4);g.fillRect(x,y,3,3);}}
+  }
   // 挡球网后墙
-  const wb=pp(0,0,-30).Y,wt=pp(0,3,-30).Y;g.fillStyle=PARK.wall;g.fillRect(0,wt,W,wb-wt+2);g.fillStyle=PARK.trim;g.fillRect(0,wt,W,2);
+  const wb=pp(0,0,-30).Y,wt=pp(0,PARK.community?1:3,-30).Y;g.fillStyle=PARK.wall;g.fillRect(0,wt,W,wb-wt+2);g.fillStyle=PARK.trim;g.fillRect(0,wt,W,2);
   g.strokeStyle='#ffffff22';g.lineWidth=1;for(let x=0;x<W;x+=6){g.beginPath();g.moveTo(x,0);g.lineTo(x,wt);g.stroke();}for(let y=0;y<wt;y+=6){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
+  if(PARK.community){
+    g.fillStyle='#283a35';for(const x of [80,340,740])g.fillRect(x,0,5,wb);
+    g.fillStyle='#ffffff22';for(let y=wt+6;y<wb;y+=16)g.fillRect(0,y,W,1);
+  }else{
   g.save();g.textAlign='center';g.textBaseline='middle';g.font='italic 900 '+(wb-wt)*.34+'px Arial';
   for(const f of [.355,.81]){
     g.fillStyle='#ffffffbe';g.fillText(PARK.brand,W*f,(wb+wt)/2,W*.22);
     g.fillStyle=PARK.trim;g.fillRect(W*(f-.095),wt+(wb-wt)*.76,W*.19,2);
   }
   g.restore();
+  }
   // 地面
   g.fillStyle=PARK.rough;g.fillRect(0,wb,W,H-wb);
   drawPark(g,(x,y,z)=>pp(-x,z,y),'mound');
@@ -5548,6 +5715,7 @@ $('moreTrials').onclick=()=>{toMenu();showTrials();};
 function start(m){playSession++;practicePlay=null;$('redoPlay').hidden=true;BW=BW_key=BW_last=SO=null;WALK_OUT=false;drill=null;$('moreTrials').hidden=true;document.querySelector('.stats').style.visibility='';
   document.querySelector('.stats').style.visibility='';
   $('againBtn').textContent='再来一局';if(m)entry=m;$('menu').hidden=true;$('over').hidden=true;audio();
+  PARK=choosePark(entry==='game');buildBgC();buildBgP();
   if(entry==='game'){GAME={};loadBest();gameStart();state='play';return;}
   GAME=null;mode=entry;loadBest();reset();state='play';CLUTCH=0;if(mode==='pitch')pmPick(false);else $('pickP').hidden=true;
   $('diveBtn').textContent=mode==='fly'?'飞扑':mode==='bat'?'挥棒':mode==='pitch'?'投球':'接！';$('diveBtn').setAttribute('aria-label',$('diveBtn').textContent);$('hint').textContent=HINTS[mode];hud();
@@ -6019,6 +6187,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-28',['社区球场随机组合四季草色、红土、灰土、人工草皮、树木、住宅与停车场。锦标赛各组决赛回到专业球场。'],['Community parks mix seasonal grass, dirt, turf and neighborhood scenery. Each tournament bracket final returns to the stadium.']],
   ['2026-12-28',['统一各视角的场地比例、垒包、投手板与界线，新增跑垒通道、教练区和界杆','在游戏网址末尾加 ?park=sunset 试用落日球场，去掉参数恢复经典球场'],
     ['Shared field geometry across cameras, with a running lane, coach boxes and foul poles.','Add ?park=sunset to the game URL for Sunset Park. Remove the parameter for the classic field.']],
   ['2026-12-28',['打出安打后跑者不再一直招手：上垒举手庆祝一次就放下','垒上的跑者会随机做小动作：拍手干扰投手、双手举高、指休息区、拍头盔','跑垒途中按 F 会马上把目标垒退一个（到下一个垒停，或立刻掉头），按 G 加一个','跑者安全上垒后接着跑向下一个垒时，不再回放这个垒的慢镜头','左上角跑垒小图标显示每个跑者要去的垒：绿色箭头进垒，橙色箭头回垒，按 G / F 马上跟着变','球传回投手时如果还有人在跑，投手会继续传杀，不再无动于衷','加固画面重绘，减少背景消失的情况','全垒打变少：刚过墙的球改为打墙安打，安打数不变','守备员接球后要换手、抡臂才能传出去','全体冲 / 全体回的快捷键改为 G / F，右手可以一直拿鼠标','跑者起跑要加速，转向要先刹住','夹杀：跑者卡在两个垒之间时，守备员要追上他触杀，两头传球，跑者来回跑','跑垒教练模式：电脑照常自动跑，你可以随时喊某个跑者冲或回，也可以全体冲 / 全体回；顶部按钮可切回自动','点游戏标题查看版本说明'],
