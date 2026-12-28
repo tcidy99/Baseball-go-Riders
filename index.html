@@ -1789,7 +1789,24 @@ function choosePark(match){
     buildNeighborhood(p,seeded(seed^0x4a113));
   };
   p.restoreArt();
+  // Estimate the visible sky in a 240px strip around the release point.
+  // Pick the light once, so changing cameras cannot change the time of day.
+  if(openSky(p)){
+    p.evening=true;
+    const night=!!(seed&1);
+    p.sky=night?'#0e193b':'#303360';
+    p.haze=night?'#364c75':'#9d6076';
+  }
   return p;
+}
+function openSky(p){
+  const skyline=Array(21).fill(HOR);
+  for(const o of p.scenery){
+    const k=F/(PD+o.y),x=o.x*k,span=o.w*k;
+    for(let i=0;i<skyline.length;i++)if(Math.abs(x-(i-10)*12)<span*.38)
+      skyline[i]=Math.min(skyline[i],HOR+CAMH*k-span*.88);
+  }
+  return skyline.filter(y=>y>HOR*.61).length>=12||skyline.slice(9,12).every(y=>y>HOR*.7);
 }
 function buildNeighborhood(p,r){
   // Reuse a small atlas of painted silhouettes across the moving cameras.
@@ -1891,7 +1908,7 @@ function localSky(g,h){
   const r=seeded(PARK.seed+1);
   for(let i=0;i<6;i++){
     const x=r()*W,y=(.13+r()*.45)*h;
-    g.fillStyle='#ffffff99';g.beginPath();
+    g.fillStyle=PARK.evening?'#29244855':'#ffffff99';g.beginPath();
     for(let j=0;j<6;j++){const a=x+j*21,b=y-r()*10;g.moveTo(a+34,b);g.ellipse(a,b,32,7+r()*10,0,0,7);}
     g.fill();
   }
@@ -3833,7 +3850,9 @@ function pitchShadow(q){const sh=prj(q.x,0,q.d),bp=prj(q.x,q.y,q.d),a=Math.min(.
   ctx.fillStyle='rgba(30,12,4,'+a+')';ctx.beginPath();ctx.ellipse(sh.X,sh.Y,Math.max(3,.2*sh.k),Math.max(1.5,.07*sh.k),0,0,7);ctx.fill();}
 function cBall(x,y,d,a,type,tt){
   const p=prj(x,y,d),r=Math.max(2.2,.125*p.k);ctx.globalAlpha=a;
-  ctx.fillStyle='#fbfbf6';ctx.beginPath();ctx.arc(p.X,p.Y,r,0,7);ctx.fill();
+  ctx.fillStyle='#fbfbf6';ctx.beginPath();ctx.arc(p.X,p.Y,r,0,7);
+  if(mode==='bat'){ctx.strokeStyle='#14213acc';ctx.lineWidth=r<5?2.4:1.8;ctx.stroke();}
+  ctx.fill();
   if(r>3.2&&type){const q=PT[type],ph=q.rate?tt*q.rate*55:Math.sin(tt*3)*.4;
     ctx.save();ctx.translate(p.X,p.Y);ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.clip();ctx.rotate(q.ax+(q.rate?0:Math.sin(tt*5)*.3));
     ctx.strokeStyle='#d03a2a';ctx.lineWidth=Math.max(1,r/6);
@@ -5128,9 +5147,10 @@ function pmPickoff(){
   else pmCall('牵制一垒 · 跑者回垒','#fff');
 }
 function pmStrike(kind){
+  PM.ump={t:0,out:PM.s===2,labelX:PM.bh<0?730:305};
   PM.s++;
   if(PM.s>=3){trackPlay(PM.pitcher,"k");PM.K++;PM.fist=.85;combo++;const pts=Math.round(250*dMult());score+=pts;PM.flash=.3;shake=.2;sfx.ump();sfx.cheer(true);
-    pmCall(kind==='swing'?'挥空三振！':'站着三振！','#ffd23f');say(PV.Xc+PV.F*(0-PV.cx)/PV.cz,180,'K  +'+pts,'#ffd23f',40);
+    pmCall(kind==='swing'?'挥空三振！':'站着三振！','#ffd23f');say(PM.ump.labelX,205,'K  +'+pts,'#ffd23f',40);
     D.outs++;D.tot=(D.tot||0)+1;pmNewBatter(true);
     if(D.outs>=3)pmSideRetired();}
   else{const pts=kind==='swing'?25:15;score+=pts;pmCall(kind==='swing'?'挥棒落空！':'好球！','#d2ff8f');}
@@ -5156,6 +5176,7 @@ function pmTrace(p){const pts=[];for(let i=0;i<=24;i++){const q=pvPos(p,i/24);pt
 
 /* ---- 更新 ---- */
 function pmUpdate(dt){
+  if(PM?.ump&&(PM.ump.t+=dt)>1.05)PM.ump=null;
   if(PM?.fist>0)PM.fist=Math.max(0,PM.fist-dt);
   if(PM&&PM.pickDelay>0)PM.pickDelay-=dt;
   if(PM.phase==='pick'||PM.phase==='halt'){if(PM.call){PM.call.life-=dt;if(PM.call.life<=0)PM.call=null;}if(D.banner){D.banner.life-=dt;if(D.banner.life<=0)D.banner=null;}return;}
@@ -5228,12 +5249,60 @@ function buildBgP(g){
 
 }
 function pmLine(pts,w,c){line3(pts,w,c);}
+// The umpire faces the pitcher. His right hand is on screen left.
+function drawPlateUmp(){
+  const call=PM.ump,t=call?.t||0,kOut=call?.out;
+  const ramp=(a,b)=>ease(Math.max(0,Math.min(1,(t-a)/(b-a))));
+  const lift=ramp(.03,.21)*(1-ramp(kOut ? .72 : .54,kOut ? 1.04 : .83));
+  const punch=kOut?ramp(.2,.34)*(1-ramp(.53,.75)):0;
+  const anchor=pp(-.46,0,-5),unit=anchor.k/44;
+  ctx.save();ctx.translate(anchor.X,anchor.Y);ctx.scale(unit,unit);
+  ctx.lineJoin='round';ctx.lineCap='round';
+  const navy='#293b55',skin='#cb8963',pants='#596173',black='#151f32';
+  const pt=(X,Y)=>({X,Y});
+  const limb=(a,b,w,c)=>tLimb([a,b],w,c,true);
+  const dx=-10*punch,dy=-23*lift,hip=-105+dy*.64;
+  ctx.fillStyle='#14213844';ctx.beginPath();ctx.ellipse(0,0,69,7,0,0,7);ctx.fill();
+  for(const s of [-1,1]){
+    const knee=pt(s*(44-8*lift),-56-5*lift),heel=pt(s*49,-9);
+    limb(pt(s*15+dx,hip),knee,25,pants);limb(knee,heel,21,pants);
+    line3([pt(knee.X+5,knee.Y+6),pt(heel.X+5,-13)],4,'#394456');
+    ctx.save();ctx.translate(heel.X,heel.Y);ctx.scale(s,1);
+    ink(ctx,'M-10 -5H9L13 0Q28 2 26 9H-11Z',black,2);
+    ink(ctx,'M-9 6H24M7 -1L13 2',null,1.6,'#939aa5');ctx.restore();
+  }
+  ctx.translate(dx,hip);
+  ink(ctx,'M-24 -11L24 -11L26 10L0 15L-27 10Z',pants,2);
+  ctx.translate(0,dy*.36);
+  ink(ctx,'M-13 -78L-33 -70L-39 -50L-26 -43L-24 1H24L27 -43L39 -50L33 -70L13 -78Z',navy,2.6);
+  ink(ctx,'M-23 -39L-12 -9L22 -16L24 0H-24Z',black,0);
+  ink(ctx,'M-17 -75L0 -57L17 -75M0 -57V-9M8 -50H22V-38H8Z',null,1.7,'#97aec1');
+  ink(ctx,'M-25 -5H25V3H-25Z',black,2);
+  ink(ctx,'M-6 -5H6V3H-6Z',null,2,'#c7c8b7');
+  for(const s of [-1,1]){
+    const right=s<0,u=right?lift:0;
+    const shoulder=pt(s*29,-62),elbow=pt(s*(40+17*u+8*punch),-37-26*u-6*punch);
+    const hand=pt(s*(39+19*u+(right?34:0)*punch),-10-84*u+29*punch);
+    limb(shoulder,elbow,17,navy);
+    limb(pt(L(shoulder.X,elbow.X,.78),L(shoulder.Y,elbow.Y,.78)),elbow,16,'#b5c2ce');
+    limb(elbow,hand,12,skin);
+    ctx.save();ctx.translate(hand.X,hand.Y);ctx.rotate(right?-.32-1.15*punch:.2);
+    ink(ctx,'M-8 -5Q-7 -10 6 -8L9 -2L7 6Q1 10 -7 5Z','#e4a77e',2);
+    ink(ctx,'M-4 -7V-3M0 -8V-4M4 -7V-4M7 0L0 -1L-2 2',null,1.25,'#754331');
+    ctx.restore();
+  }
+  ctx.translate(0,-90);
+  ink(ctx,'M-18 -9Q-18 -26 0 -26Q18 -26 18 -9L16 10L9 21H-9L-17 10Z',black,2);
+  ink(ctx,'M-14 -9H14L12 9L7 15H-7L-13 8Z',skin,1.5);
+  ink(ctx,'M-19 -10Q-14 -15 17 -12L21 -8H-19Z','#384964',2);
+  ink(ctx,'M-12 -4L-4 -2M4 -2L12 -4',null,2.5);
+  ink(ctx,'M-8 0H-6M6 0H8',null,2,'#fff');
+  ink(ctx,'M-19 -7H19L16 10L9 21H-9L-17 10ZM-17 4H17M-15 10H15M-6 4V19M6 4V19',null,3);
+  ink(ctx,'M-17 3H16M-14 9H14M-6 4V17M6 4V17',null,.8,'#a1afbc');
+  ctx.restore();
+}
 function drawUmpCatcher(){
-  // 主审：藏青上衣、黑面罩
-  const P_=(x,y,z)=>pp(x,y,z===undefined?-5:z),k=P_(0,0).k;
-  const ub=[P_(-1.05,4.75),P_(.05,4.75),P_(.3,4.4),P_(.28,3),P_(-1.28,3),P_(-1.3,4.4)];tPoly(ub,'#24324f',2.5);tShadeClip(ub,()=>{ctx.fillStyle='#1a2540';const a=P_(-.4,4.8),b=P_(.4,2.9);ctx.fillRect(a.X,a.Y,b.X-a.X,b.Y-a.Y);});
-  const uh=P_(-.5,5.1);tCircle(uh.X,uh.Y,.32*k,SKIN);ctx.fillStyle='#111';ctx.beginPath();ctx.arc(uh.X,uh.Y-.08*k,.34*k,Math.PI,0);ctx.fill();
-  ctx.strokeStyle='#222';ctx.lineWidth=2;for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(uh.X-.25*k,uh.Y+i*.1*k);ctx.lineTo(uh.X+.25*k,uh.Y+i*.1*k);ctx.stroke();}
+  drawPlateUmp();
   // 我方捕手（蹲捕，正面朝投手）：白色头盔、石墨灰护胸护腿、荧光绿袖子、黑棕捕手手套
   const K=pal(true),z=-2.6,Q=(x,y)=>pp(x,y,z),kc=Q(0,0).k,GR='#4a4f57';
   // 大腿（灰裤）+ 护腿
@@ -5445,7 +5514,7 @@ function pmDraw(){
   drawMoundPitcher();
   drawArsenal();pmHUD();
   if(PM.view==='mound'&&PM.phase!=='over')drawMeter();
-  if(PM.call){ctx.globalAlpha=Math.min(1,PM.call.life*2);ctx.textAlign='center';ctx.font='40px "ZCOOL KuaiLe",system-ui';ctx.lineWidth=7;ctx.strokeStyle='#0b1530';ctx.strokeText(PM.call.t,560,120);ctx.fillStyle=PM.call.c;ctx.fillText(PM.call.t,560,120);ctx.globalAlpha=1;}
+  if(PM.call){ctx.globalAlpha=Math.min(1,PM.call.life*2);ctx.textAlign='center';ctx.font='40px "ZCOOL KuaiLe",system-ui';ctx.lineWidth=7;ctx.strokeStyle='#0b1530';ctx.strokeText(PM.call.t,PM.ump?.labelX??560,PM.ump?144:120,PM.ump?194:480);ctx.fillStyle=PM.call.c;ctx.fillText(PM.call.t,PM.ump?.labelX??560,PM.ump?144:120,PM.ump?194:480);ctx.globalAlpha=1;}
   if(PM.flash>0){ctx.fillStyle='rgba(255,233,168,'+PM.flash+')';ctx.fillRect(0,0,W,H);}
 }
 
@@ -6252,6 +6321,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-28',['天空开阔的社区球场改用暮色或夜空，打击时来球加深色轮廓','投球模式主审举拳判好球，三振时再挥拳出局'],['Open-sky parks use dusk or night lighting. Pitches have a dark outline when batting.','The plate umpire signals strikes with a raised fist and punches out strikeouts.']],
   ['2026-12-28',['社区球场随机组合四季草色、红土、灰土、人工草皮、树木、住宅与停车场。锦标赛各组决赛回到专业球场。'],['Community parks mix seasonal grass, dirt, turf and neighborhood scenery. Each tournament bracket final returns to the stadium.']],
   ['2026-12-28',['统一各视角的场地比例、垒包、投手板与界线，新增跑垒通道、教练区和界杆','在游戏网址末尾加 ?park=sunset 试用落日球场，去掉参数恢复经典球场'],
     ['Shared field geometry across cameras, with a running lane, coach boxes and foul poles.','Add ?park=sunset to the game URL for Sunset Park. Remove the parameter for the classic field.']],
