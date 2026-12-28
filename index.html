@@ -1736,13 +1736,25 @@ function rpBody(c,K,x,y,sx,sy,num,helmet,turn=0){
   tLimb([{X:sx,Y:sy-4},{X,Y:Y+9}],12,look.skin);
   rpProfile(c,X,Y,K,look,helmet,turn>.5?-1:1,helmet?.13:.48*turn);
 }
+// One stride per 2π. The planted shoe travels back at the hip's forward speed.
+const RP_SPEED=230,RP_RATE=13,RP_REACH=24;
+function replayFoot(u){
+  const end=.38,off=RP_REACH-RP_SPEED*end*2*Math.PI/RP_RATE;
+  if(u<=end)return [RP_REACH-RP_SPEED*u*2*Math.PI/RP_RATE,0];
+  const t=(u-end)/(1-end),s=Math.sin(Math.PI*t);
+  return [L(off,RP_REACH,t*t*(3-2*t))-13*Math.sin(2*Math.PI*t)*(1-t),s*s*(23+10*Math.cos(Math.PI*t))];
+}
 function rpRunner(c,hx,G,K,num,ph,planted){
-  const stride=planted?1:Math.sin(ph),hy=G-58-4*(1-stride*stride),sx=hx+14,sy=hy-51;
+  const cycle=planted?0:(ph-Math.PI/2)/(2*Math.PI),stride=Math.cos(2*Math.PI*cycle),
+    hy=G-55+3*Math.sin(4*Math.PI*cycle),sx=hx+14,sy=hy-51;
   const skin=K===PAL.us?batterLook('us#'+num).skin:SKIN;
   c.fillStyle='#301c2544';c.beginPath();c.ellipse(hx,G+3,45,5,0,0,7);c.fill();
   for(const d of [-1,1]){
-    const v=d*stride,x=hx+62*Math.sin(.75*v),y=G-(d===1&&planted?0:Math.max(0,-d*Math.cos(ph))*21+Math.max(0,-v)*12);
-    rpLeg(K,hx,hy,(x+hx)/2+12,(y+hy)/2-8,x,y);
+    const u=cycle+(d===1?0:.5),[dx,lift]=replayFoot(u-Math.floor(u)),dy=G-lift-5-hy;
+    // Bend the knee forward, solving two equal length segments to the ankle.
+    const bend=Math.sqrt(Math.max(0,30*30/(dx*dx+dy*dy)-.25));
+    rpLeg(K,hx,hy,hx+dx/2+dy*bend,hy+dy/2-dx*bend,hx+dx,G-lift);
+
   }
   rpArm(K,sx,sy,sx+26*stride,sy+23,sx+25+25*stride,sy+13-16*stride,skin);
   rpBody(c,K,hx,hy,sx,sy,num,true);
@@ -1796,10 +1808,10 @@ function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
   const PY=96,PH=330,PW=405,GY=PY+PH*.63+52;
   // 左：触垒
   rpPanel(38,PY,PW,PH,Z('① 脚碰到垒','① Foot hits the bag'));
-  {const bagX=38+PW*.66,vR=230,reachX=62*Math.sin(.75),arrived=g>=R.tr,hx=bagX+26-reachX-(arrived?0:(R.tr-g)*vR);
+  {const bagX=38+PW*.66,vR=RP_SPEED,reachX=RP_REACH,arrived=g>=R.tr,hx=bagX+26-reachX-(arrived?0:(R.tr-g)*vR);
    ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(bagX+30,GY+6,46,7,0,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.roundRect(bagX-6,GY-6,72,13,3);ctx.fill();
    if(R.tag&&g>R.tr-.3)rpSlide(ctx,bagX+18-Math.max(0,R.tr-g)*vR,GY,KR,R.num); // 触杀：滑进垒
-   else rpRunner(ctx,hx,GY,KR,R.num,(g-R.tr)*13+Math.PI/2,arrived);
+   else rpRunner(ctx,hx,GY,KR,R.num,(g-R.tr)*RP_RATE+Math.PI/2,arrived);
    if(arrived){const k=Math.min(1,(g-R.tr)*6);ctx.strokeStyle='rgba(255,210,63,'+(1-k)+')';ctx.lineWidth=4;ctx.beginPath();ctx.arc(bagX+30,GY-2,16+30*k,0,7);ctx.stroke();
      if(!R.stepped){R.stepped=true;sfx.thud&&sfx.thud();}}}
   ctx.restore();ctx.save();
@@ -1836,6 +1848,7 @@ function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
 // Track the actual hit, not its projected landing point. A deep fielder
 // still facing an approaching ball should not turn with the infield.
 function fieldBack(f){
+  if(f&&f.k==='C')return true;
   if(!f||f.k==='P'||fvWide()||!D||D.phase!=='live')return false;
   const b=D.ball;
   if(!b||(b.st!=='air'&&b.st!=='ground'))return false;
@@ -1986,9 +1999,9 @@ function dDraw(){
   ctx.fillStyle='#0b1530e6';ctx.beginPath();ctx.roundRect(10,10,170,74,10);ctx.fill();
   ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='14px system-ui';ctx.fillText('第 '+D.inning+' 局',22,32);
   ctx.fillText('出局',22,62);for(let i=0;i<2;i++){ctx.fillStyle=i<D.outs?'#e2412f':'#2a3d66';ctx.beginPath();ctx.arc((lang==='en'?74:64)+i*18,57,6,0,7);ctx.fill();}
-  const on=[0,0,0,0];D.runners.forEach(r=>{if(r.state!=='run')on[r.base]=1;});
-  const bx=140,by=46,bs=(x,y,o)=>{ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);ctx.fillStyle=o?'#ffd23f':'#2a3d66';ctx.fillRect(-6,-6,12,12);ctx.restore();};
-  bs(bx,by-15,on[2]);bs(bx+15,by,on[1]);bs(bx-15,by,on[3]);
+  drawBases(140,46,15,fieldMarkers());
+
+
   if(D.banner){const B=D.banner;ctx.globalAlpha=Math.min(1,B.life*2);ctx.textAlign='center';ctx.font='36px "ZCOOL KuaiLe",system-ui';ctx.lineWidth=6;ctx.strokeStyle='#0b1530';ctx.strokeText(B.t,450,190);ctx.fillStyle=B.c;ctx.fillText(B.t,450,190);
     if(B.sub){ctx.font='16px system-ui';ctx.lineWidth=4;ctx.strokeText(B.sub,450,216);ctx.fillStyle='#fff';ctx.fillText(B.sub,450,216);}ctx.globalAlpha=1;}
   if(D.ov>.02){const a=D.ov;const g=ctx.createRadialGradient(450,300,200,450,300,560);g.addColorStop(0,'rgba(8,24,48,0)');g.addColorStop(1,'rgba(8,24,48,'+(.55*a)+')');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
@@ -2402,7 +2415,8 @@ function fvDraw(){
     ctx.fillStyle='#ffffff22';ctx.fillRect(W/2-170,48,340,8);ctx.fillStyle=u>.35?'#d2ff8f':'#ff9b8f';ctx.fillRect(W/2-170,48,340*u,8);
     if(F.t<F.tr){ctx.fillStyle='#ffffffaa';ctx.font='12px system-ui';ctx.fillText('换手中…',W/2+150,38);}
   }
-  // 记分
+  ctx.fillStyle='#0b1530e6';ctx.beginPath();ctx.roundRect(10,10,74,66,10);ctx.fill();
+  drawBases(47,46,16,F.run.filter(r=>r.st!=='scored'&&r.st!=='out').map(r=>r.pos>0?fvRunXY(r):r.b));
   ctx.fillStyle='#0b1530e6';ctx.beginPath();ctx.roundRect(12,H-64,150,52,10);ctx.fill();ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='bold 15px system-ui';
   ctx.fillText(C.o+' 出局 · 第 '+C.inning+' 局',24,H-42);ctx.font='13px system-ui';ctx.fillStyle='#d2ff8f';ctx.fillText('球数 '+C.b+'-'+C.s,24,H-22);
   if(C.call){ctx.globalAlpha=Math.min(1,C.call.life*2);ctx.textAlign='center';ctx.font='36px "ZCOOL KuaiLe",system-ui';ctx.lineWidth=7;ctx.strokeStyle='#0b1530';ctx.strokeText(C.call.t,450,H-78);ctx.fillStyle=C.call.c;ctx.fillText(C.call.t,450,H-78);ctx.globalAlpha=1;}
@@ -3101,14 +3115,39 @@ function drawBatterBody(lk,num,wk){
   if(RUN)batArm(J.shN,TH3,[0,-.6,-1],-.6,Pj,P3,K,true,SKIN,WS); // 跑垒时近侧手臂在身体外侧摆动
   ctx.globalAlpha=1;
 }
+// A marker is either a stationary bag number or an [x,y] field position.
+function fieldMarkers(){
+  return D.runners.map(r=>{
+    if(r.state==='run'||r.state==='back'||(r.steal&&r.lead>0))return runnerXY(r);
+    if(mode==='pitch'&&PM?.phase==='fly'&&PM.steal?.r===r)
+      return runnerXY({...r,state:'run',target:2,prog:90*Math.min(1,PM.p.t/PM.p.T)});
+    return r.base;
+  });
+}
+function drawBases(x,y,size,markers){
+  ctx.save();ctx.translate(x,y);
+  ctx.strokeStyle='#627ba5';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(0,size);ctx.lineTo(size,0);ctx.lineTo(0,-size);ctx.lineTo(-size,0);ctx.closePath();ctx.stroke();
+  for(let b=1;b<=3;b++){
+    ctx.save();ctx.translate(BASE[b][0]*size/63.64,size-BASE[b][1]*size/63.64);
+    ctx.rotate(Math.PI/4);ctx.fillStyle=markers.includes(b)?'#ffd23f':'#324972';ctx.fillRect(-6,-6,12,12);ctx.restore();
+  }
+  for(const p of markers)if(Array.isArray(p)){
+    ctx.beginPath();ctx.arc(p[0]*size/63.64,size-p[1]*size/63.64,4,0,2*Math.PI);
+    ctx.strokeStyle='#06132d';ctx.lineWidth=2.5;ctx.stroke();ctx.fillStyle='#aaff32';ctx.fill();
+  }
+  ctx.restore();
+}
 function drawCount(){
   ctx.fillStyle='#0b1530e6';ctx.beginPath();ctx.roundRect(10,10,190,86,10);ctx.fill();
   ctx.font='14px system-ui';ctx.textAlign='left';ctx.fillStyle='#fff';
   const row=(lab,n,max,col,y)=>{ctx.fillStyle='#fff';ctx.fillText(lab,20,y+5);for(let i=0;i<max;i++){ctx.fillStyle=i<n?col:'#2a3d66';ctx.beginPath();ctx.arc((lang==='en'?78:64)+i*18,y,6,0,7);ctx.fill();}};
   row('坏球',C.b,3,'#5ed37a',30);row('好球',C.s,2,'#ffd23f',52);row('出局',C.o,2,'#e2412f',74);
   // 垒包
-  const bx=160,by=50,base=(x,y,on)=>{ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);ctx.fillStyle=on?'#ffd23f':'#2a3d66';ctx.fillRect(-6,-6,12,12);ctx.restore();};
-  base(bx,by-16,C.bases[1]);base(bx+16,by,C.bases[0]);base(bx-16,by,C.bases[2]);
+
+  const bx=160,by=48,R=C.run;
+  drawBases(bx,by,16,C.bases.map((on,i)=>!on?0:
+    R&&R.from===i+1&&R.t>0&&R.phase!=='done'?fvRunXY({b:R.from,pos:Math.min(90,R.lead0+R.v*R.t)}):i+1));
   ctx.fillStyle='#d2ff8f';ctx.textAlign='center';ctx.font='13px system-ui';ctx.fillText('第 '+C.inning+' 局',bx,by+30);if(C.runs){ctx.fillStyle='#ff9b8f';ctx.font='12px system-ui';ctx.fillText('失 '+C.runs+' 分',bx,by-28);}
 }
 function drawRunner(x,d,run,lean,slide,num){
@@ -3311,10 +3350,12 @@ function cDraw(){
   if(C.p&&(C.phase==='windup'||C.phase==='fly')){
     const a=prj(C.p.ax,C.p.ay,ZD);ctx.strokeStyle='#ffd23f';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.beginPath();ctx.arc(a.X,a.Y,16,0,7);ctx.stroke();ctx.setLineDash([]);
     ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(a.X,a.Y,3,0,7);ctx.fill();
-    const q=PT[C.p.shown];ctx.fillStyle='#0b1530e6';ctx.beginPath();ctx.roundRect(W-210,10,200,62,10);ctx.fill();
-    ctx.textAlign='left';ctx.fillStyle='#ffffffaa';ctx.font='13px system-ui';ctx.fillText('暗号',W-196,32);
-    ctx.fillStyle='#d2ff8f';ctx.font='24px "ZCOOL KuaiLe",system-ui';ctx.fillText(q.n,W-196,60);
-    ctx.fillStyle='#ffffffcc';ctx.font='13px system-ui';ctx.textAlign='right';ctx.fillText(q.a,W-22,32);
+    const q=PT[C.p.type];ctx.fillStyle='#0b1530e6';ctx.beginPath();ctx.roundRect(W-210,10,200,78,10);ctx.fill();
+    ctx.textAlign='left';ctx.fillStyle='#ffffffcc';ctx.font='13px system-ui';
+    ctx.fillText(tr('暗号')+' · '+tr(PT[C.p.shown].n),W-196,30,176);
+    ctx.fillStyle=C.p.cross?'#ffb66b':'#d2ff8f';ctx.font='bold 19px system-ui';
+    ctx.fillText((lang==='en'?'Pitch · ':'球种 · ')+tr(q.n),W-196,56,176);
+    ctx.font='13px system-ui';ctx.fillText(q.a,W-196,78,176);
   }
   drawBatter();
   if(C.p&&C.phase==='fly'){
@@ -3697,8 +3738,8 @@ function bHUD(){
   const row=(lab,n,max,col,y)=>{ctx.fillStyle='#fff';ctx.fillText(lab,20,y+5);for(let i=0;i<max;i++){ctx.fillStyle=i<n?col:'#2a3d66';ctx.beginPath();ctx.arc((lang==='en'?78:64)+i*17,y,5.5,0,7);ctx.fill();}};
   row('坏球',C.b,3,'#5ed37a',52);row('好球',C.s,2,'#ffd23f',72);row('出局',D.outs,2,'#e2412f',92);
   if(GAME){ctx.fillStyle='#0b1530e6';ctx.fillRect(14,14,192,24);ctx.fillStyle='#d2ff8f';ctx.textAlign='left';ctx.fillText('第 '+GAME.inning+' 局'+(GAME.half==='top'?'上':'下')+' · 我 '+gSum('us')+' : '+gSum('them')+' '+oppShort(),20,32,180);}
-  const bx=170,by=68,bs=(x,y,o)=>{ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);ctx.fillStyle=o?'#ffd23f':'#2a3d66';ctx.fillRect(-6,-6,12,12);ctx.restore();};
-  bs(bx,by-15,C.bases[1]);bs(bx+15,by,C.bases[0]);bs(bx-15,by,C.bases[2]);
+  drawBases(170,68,15,fieldMarkers());
+
 }
 function bDraw(){
   if(!B){if(bgC)ctx.drawImage(bgC,0,0,W,H);return;}
@@ -4838,8 +4879,8 @@ function pmHUD(){
   ctx.textAlign='left';ctx.font='14px system-ui';ctx.fillStyle='#d2ff8f';ctx.fillText((D.align?'['+ALIGNS[D.align].n+'] ':'')+(GAME?'第 '+GAME.inning+' 局'+(GAME.half==='top'?'上':'下')+' · 我 '+gSum('us')+' : '+gSum('them')+' '+oppShort():'第 '+Math.min(D.inning,INN_P)+' / '+INN_P+' 局 · 失 '+(D.runs||0)+' 分'),20,32,186);
   const row=(lab,n,max,col,y)=>{ctx.fillStyle='#fff';ctx.fillText(lab,20,y+5);for(let i=0;i<max;i++){ctx.fillStyle=i<n?col:'#2a3d66';ctx.beginPath();ctx.arc((lang==='en'?78:64)+i*17,y,5.5,0,7);ctx.fill();}};
   row('坏球',PM.b,3,'#5ed37a',52);row('好球',PM.s,2,'#ffd23f',72);row('出局',D.outs,2,'#e2412f',92);
-  const on=[0,0,0,0];D.runners.forEach(r=>on[r.base]=1);const bx=176,by=68,bs=(x,y,o)=>{ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);ctx.fillStyle=o?'#ffd23f':'#2a3d66';ctx.fillRect(-6,-6,12,12);ctx.restore();};
-  bs(bx,by-15,on[2]);bs(bx+15,by,on[1]);bs(bx-15,by,on[3]);
+  drawBases(176,68,15,fieldMarkers());
+
   // 投手牌
   const pl=PM.pitcher;ctx.fillStyle='#0b1530e6';ctx.beginPath();ctx.roundRect(10,H-80,300,70,10);ctx.fill();
   ctx.fillStyle='#8ef02b';ctx.font='bold 20px system-ui';ctx.fillText('#'+pl[2],22,H-52);ctx.fillStyle='#fff';ctx.font='16px "ZCOOL KuaiLe",system-ui';ctx.fillText(pName(pl)+' · '+handZh(pl[3],'投'),74,H-52);if(skT(pl)){ctx.font='11px system-ui';ctx.fillStyle='#ffd23f';ctx.fillText('★ '+skT(pl),158,H-38);}
