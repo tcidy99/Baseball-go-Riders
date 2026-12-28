@@ -2027,6 +2027,28 @@ function drawDiver(f,x,y,sel){
   tGlove(gx,gy,4,false);
   if(D&&D.holder===f.k){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(gx+.4,gy-2.6,1.9,0,7);ctx.fill();ctx.strokeStyle='#c33';ctx.lineWidth=.5;ctx.stroke();} // 接到了：球在手套里
   ctx.restore();}
+/* 垒上跑者的小动作：安打站稳后先双手举高庆祝一次，之后隔几秒随机来一个；跑动、滑步离垒、盗垒、球还在打的时候不做 */
+const ACTS=[['clap',1.7,4],['up',1.7,2],['point',1.3,1.5],['tap',1.3,1.5]]; // 名字、秒数、权重（拍手最多：干扰投手）
+function baseAct(r,quiet){
+  const A=r.act||(r.act={k:'',t0:0,next:time+rnd(1,4)});
+  if(r.state&&r.state!=='hold'||r.steal||r.shuffle||r.hr||!quiet){if(A.k){A.k='';A.next=time+rnd(1.5,4);}return null;}
+  if(r.greet){r.greet=false;A.k='up';A.t0=time;}
+  if(!A.k&&time>=A.next){let q=Math.random()*ACTS.reduce((s,a)=>s+(a[0]===A.last?0:a[2]),0);
+    for(const a of ACTS){if(a[0]===A.last)continue;q-=a[2];if(q<=0){A.k=a[0];break;}}
+    A.k=A.k||'clap';A.t0=time;}
+  if(!A.k)return null;
+  const u=time-A.t0,d=ACTS.find(a=>a[0]===A.k)[1];
+  if(u<0||u>=d){A.last=A.k;A.k='';A.next=time+rnd(2.5,6);return null;}
+  const e=Math.min(1,u/.18,(d-u)/.22);return{k:A.k,u,a:e*e*(3-2*e)};
+}
+/* 两只手的位置：横向以肩宽、纵向以“腰 0、肩 1、头顶 2”为单位；s＝-1 左手、1 右手。没动作的手返回 null */
+function actHand(act,s){
+  if(act.k==='up'){const w=Math.sin(act.u*7)*.22;return[s*.75+w,2.35+.08*Math.sin(act.u*14)];}
+  if(act.k==='clap'){const c=Math.abs(Math.sin(act.u*Math.PI*3));return[s*(.1+.75*c),.84+.06*c];}
+  if(act.k==='point')return s>0?[1.75,1.5+.05*Math.sin(act.u*9)]:null;
+  if(act.k==='tap')return s>0?[.45,1.95+.14*Math.abs(Math.sin(act.u*8))]:null;
+  return null;
+}
 function drawMan(x,y,z,team,f,sel){
   const us=(team===0)===(mode!=='bat'),K=pal(us);
   const s=fs3(x,y,0),sc=Math.max(L(.42,.62,(D&&D.ov)||0),Math.min(1.9,s.k/4.3)),R=8*sc;
@@ -2069,12 +2091,14 @@ function drawMan(x,y,z,team,f,sel){
   }else if(f&&f.hand>0){const a=f.hand;ctx.strokeStyle=K.jer;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(4.5,-15);ctx.lineTo(6+2*a,-17-9*a);ctx.stroke();ctx.fillStyle='#e8b48a';ctx.beginPath();ctx.arc(6.4+2*a,-18.5-9.5*a,2,0,7);ctx.fill();} // 举手击掌
   const back=!team&&fieldBack(f);
   tFace(0,-21,4.8,0,us,back);
+  const armAct=()=>{for(const d of [-1,1]){const q=actHand(f.act,d);if(!q)continue;const x=L(d*7,q[0]*5.5,f.act.a),y=L(-10.5,-7-q[1]*8.6,f.act.a);
+    ctx.lineCap='round';ctx.strokeStyle=OL;ctx.lineWidth=3.6;ctx.beginPath();ctx.moveTo(d*4.6,-15);ctx.lineTo(x,y);ctx.stroke();ctx.strokeStyle=K.jer;ctx.lineWidth=2.4;ctx.stroke();tCircle(x,y,1.7,'#f4f4f4',.5);}};
   if(hm){
     ctx.save();ctx.translate(0,-21);ctx.scale(.24,.24);
     tHelmet(0,-2,20,K,.45,-1);ctx.restore();
   }
   else tCap(0,-21,4.8,K,0,back);
-  if(!team)drawHands(f);
+  if(!team)drawHands(f);else if(f&&f.act)armAct();
   ctx.restore();
   if(team&&us&&f&&f.nm){ctx.fillStyle='#0b1530cc';ctx.font='10px system-ui';const tw2=ctx.measureText(f.nm).width+8;ctx.fillRect(s.X-tw2/2,s.Y-31*sc-12,tw2,13);ctx.fillStyle='#8ef02b';ctx.textAlign='center';ctx.fillText(f.nm,s.X,s.Y-31*sc-2);}
 }
@@ -2103,7 +2127,7 @@ function dDraw(){
   const b=D.ball;
   drawRundown();
   // 跑者
-  for(const r of D.runners){const p=runnerXY(r);if(r.skid>0){const q=fs(p[0],p[1]);ctx.fillStyle='rgba(222,184,135,'+Math.min(.8,r.skid*3.2)+')';for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(q.X+(i-1.5)*7,q.Y+2-(i%2)*4,3+(.25-r.skid)*18,0,7);ctx.fill();}}drawMan(p[0],p[1],0,1,{vx:r.state==='run'||r.state==='back'?1e3:0,vy:0,run:r.prog*3,num:r.pl?r.pl[2]:'',nm:r.pl?r.pl[1]:'',hand:r.salute?.6+.4*Math.sin(time*10):r.hand||0});}
+  for(const r of D.runners){const p=runnerXY(r);if(r.skid>0){const q=fs(p[0],p[1]);ctx.fillStyle='rgba(222,184,135,'+Math.min(.8,r.skid*3.2)+')';for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(q.X+(i-1.5)*7,q.Y+2-(i%2)*4,3+(.25-r.skid)*18,0,7);ctx.fill();}}drawMan(p[0],p[1],0,1,{vx:r.state==='run'||r.state==='back'?1e3:0,vy:0,run:r.prog*3,num:r.pl?r.pl[2]:'',nm:r.pl?r.pl[1]:'',hand:r.hr?r.hand||0:0,act:baseAct(r,D.phase!=='live'||D.dead)});}
   if(!D.rrParty)hrLineDraw();
   // 击球前：打者
   if(D.phase==='pre'||D.phase==='pitch'){const s=fs(-4,0);drawMan(-4,0,0,1,null);
@@ -3325,7 +3349,7 @@ function drawCount(){
     R&&R.from===i+1&&R.t>0&&R.phase!=='done'?fvRunXY({b:R.from,pos:Math.min(90,R.lead0+R.v*R.t)}):i+1));
   ctx.fillStyle='#d2ff8f';ctx.textAlign='center';ctx.font='13px system-ui';ctx.fillText('第 '+C.inning+' 局',bx,by+30);if(C.runs){ctx.fillStyle='#ff9b8f';ctx.font='12px system-ui';ctx.fillText('失 '+C.runs+' 分',bx,by-28);}
 }
-function drawRunner(x,d,run,lean,slide,num){
+function drawRunner(x,d,run,lean,slide,num,act){
   // 垒上跑者：正面朝本垒的离垒姿势（屈膝、身体前倾、两手垂在膝前）。打击画面里和投手一样按 PS 放大，远近比例才对得上
   const K=pal(mode==='bat'),S=mode==='bat'?PS:1;
   const p0=prj(x,0,d),k=F/d*S,ph=time*(run?16:3),st=run?Math.sin(ph):0,br=run?0:Math.sin(time*2.2)*.04;
@@ -3352,6 +3376,7 @@ function drawRunner(x,d,run,lean,slide,num){
    if(num!==undefined&&num!==''&&k>5){const m=Q(sx*.7+.22,L(hipY,sy,.62));tText(String(num),m.X,m.Y+.12*k,.42*k,K.num,K===PAL.us?null:'#fff');}}
   // 手臂：从肩膀垂到膝前（跑起来时前后摆）
   for(const sd of[-1,1]){const a=run?Math.sin(ph+(sd>0?Math.PI:0)):0,sh=Q(sd*.55+sx,sy-.05),el=Q(sd*.78+sx*.8+a*.3,sy-.85+Math.abs(a)*.2),hd=Q(sd*.6+lx*.5+a*.55,run?sy-1.2+a*.4:hipY-.35);
+    const q=!run&&act?actHand(act,sd*(sx>0?-1:1)):null;if(q){const w=act.a,tx=q[0]*.62*(sx>0?-1:1)+sx,ty=hipY+q[1]*1.5,h1=Q(L(sd*.6+lx*.5,tx,w),L(hipY-.35,ty,w)),e1=Q(L(sd*.78+sx*.8,(sd*.55+sx+tx)/2+sd*.22,w),L(sy-.85,(sy-.05+ty)/2-.12,w));el.X=e1.X;el.Y=e1.Y;hd.X=h1.X;hd.Y=h1.Y;}
     LB([{X:L(sh.X,el.X,.5),Y:L(sh.Y,el.Y,.5)},el,hd],.22*k,'#e8b48a');LB([sh,{X:L(sh.X,el.X,.55),Y:L(sh.Y,el.Y,.55)}],.3*k,K.jer);
     tCircle(hd.X,hd.Y,.13*k,'#f4f4f4',Math.max(1,.05*k));}
   // 头：脸朝投手方向（往画面中间偏一点），头盔带护耳
@@ -3366,11 +3391,13 @@ function drawRunner(x,d,run,lean,slide,num){
    ctx.fillStyle='#ffffff38';ctx.beginPath();ctx.ellipse(h.X-fx*r*.2,h.Y-r*.68,r*.4,r*.14,0,0,7);ctx.fill();}
   if(slide)ctx.restore();
 }
+const CATCH_ACT=[{},{},{}]; // 接捕视角的垒上跑者没有单独的对象，按垒记动作
 function drawRunners(){
   if(mode==='bat'&&D){ // 打击画面：按真实位置画出离垒的跑者（场地坐标 → 这个视角：纵深 +4.7）
     for(const r of D.runners){if(r.batter||r.base<1||r.base>3||r.state==='run')continue;const p=runnerXY(r),nx=BASE[Math.min(4,r.base+1)];
-      const lean=r.base===1?-.4:r.base===2?-.3:.4;drawRunner(p[0],p[1]+4.7,!!r.shuffle,lean,false,r.pl?r.pl[2]:'');}
+      const lean=r.base===1?-.4:r.base===2?-.3:.4;drawRunner(p[0],p[1]+4.7,!!r.shuffle,lean,false,r.pl?r.pl[2]:'',baseAct(r,C.phase!=='fly'&&C.phase!=='result'));}
     return;}
+  const cAct=i=>baseAct(CATCH_ACT[i],!C.run&&C.phase!=='fly'&&C.phase!=='result');
   const b=C.bases,LEAD1=[55,76.8],LEAD2=[-7.1,124.8],LEAD3=[-57.2,61.9],R=C.run;
   // 游击手补位二垒
   if(R&&R.from===2){ // 盗三垒
@@ -3381,15 +3408,15 @@ function drawRunners(){
     const u=Math.min(1,R.t/(R.R*.75)),x=L(SS0[0],-1.2,ease(u)),d=L(SS0[1],BAG[1]-1,ease(u));
     drawFielder(x,d,u<1);
   }
-  if(b[1])drawRunner(LEAD2[0],LEAD2[1],false,-.3);
+  if(b[1])drawRunner(LEAD2[0],LEAD2[1],false,-.3,false,undefined,cAct(1));
   if(R&&b[0]){
     let u=R.t<0?-R.t*.02:Math.min(1,R.t/R.R);
     if(R.phase==='done'&&R.res==='out')u=Math.min(u,.97);
     const x=L(LEAD1[0],BAG[0]+1.5,u),d=L(LEAD1[1],BAG[1]-1.5,u),slide=u>.88;
     drawRunner(x,d,R.t>0&&u<1,slide?-1.6:-.7,slide);
   }
-  else if(b[0])drawRunner(LEAD1[0],LEAD1[1],false,-.4);
-  if(b[2])drawRunner(LEAD3[0],LEAD3[1],false,.4);
+  else if(b[0])drawRunner(LEAD1[0],LEAD1[1],false,-.4,false,undefined,cAct(0));
+  if(b[2])drawRunner(LEAD3[0],LEAD3[1],false,.4,false,undefined,cAct(2));
 }
 function drawFielder(x,d,run){
   const K=pal(mode!=='bat');
@@ -3826,7 +3853,7 @@ function bResult(){
     else{B.hits++;combo++;pts=[0,100,200,350][n]||100;lab=['','一垒安打！','二垒安打！','三垒安打！'][n]||'安打！';}}
   {const bx=boxOf(curBatter());if(r==='hr'||B.meScored){bx.h++;bx.hr++;}else if(me&&D.playOuts===0&&r!=='out'&&r!=='foul')bx.h++;}
   if(lab&&r!=='foul')lab=curBatter()[1]+' '+lab;
-  if(me&&B.res!=='out'&&B.res!=='foul'&&D.playOuts===0)me.salute=true;
+  if(me&&B.res!=='out'&&B.res!=='foul'&&D.playOuts===0)me.greet=true;
   if(pts){pts=Math.round(pts*bMult());score+=pts;lab+='  +'+pts;}
   if(lab)banner(lab,col,B.stats?'初速 '+mphOf(B.stats.ev)+' mph · 仰角 '+B.stats.la+'°'+(B.stats.dist&&r!=='hr'?' · 落点 '+ftOf(B.stats.dist)+' 英尺':''):'');
   D.runners.forEach(x=>x.me=false);
@@ -5905,8 +5932,8 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
-  ['2026-12-28',['跑垒途中按 F 会马上把目标垒退一个（到下一个垒停，或立刻掉头），按 G 加一个','跑者安全上垒后接着跑向下一个垒时，不再回放这个垒的慢镜头','左上角跑垒小图标显示每个跑者要去的垒：绿色箭头进垒，橙色箭头回垒，按 G / F 马上跟着变','球传回投手时如果还有人在跑，投手会继续传杀，不再无动于衷','加固画面重绘，减少背景消失的情况','全垒打变少：刚过墙的球改为打墙安打，安打数不变','守备员接球后要换手、抡臂才能传出去','全体冲 / 全体回的快捷键改为 G / F，右手可以一直拿鼠标','跑者起跑要加速，转向要先刹住','夹杀：跑者卡在两个垒之间时，守备员要追上他触杀，两头传球，跑者来回跑','跑垒教练模式：电脑照常自动跑，你可以随时喊某个跑者冲或回，也可以全体冲 / 全体回；顶部按钮可切回自动','点游戏标题查看版本说明'],
-    ['F now pulls a runner\'s destination back one base right away (stop at the next bag, or turn around); G adds one.','No more slow-mo replay for a base the runner reached safely and ran past.','The base icon in the top left now shows where each runner is headed: green arrows to advance, orange to return. It updates as you press G / F.','If a runner takes off while the ball is on its way back to the pitcher, the defense now goes after him.','Made screen redrawing sturdier to guard against the background disappearing.','Fewer home runs: balls that barely cleared the fence now hit off the wall, so they still count as hits.','Fielders need a moment to get the ball out of the glove and wind up before a throw.','All go / all back are now on G and F, so your right hand can stay on the mouse.','Runners speed up from a standstill and have to brake before turning around.','Rundowns: a runner caught between bases now has to be chased down and tagged, with throws back and forth.','Base-running coach mode: runners still run on their own, but you can send any runner or call him back at any time, or move everyone at once. The header button switches back to auto.','Tap the game title to read these release notes.']],
+  ['2026-12-28',['打出安打后跑者不再一直招手：上垒举手庆祝一次就放下','垒上的跑者会随机做小动作：拍手干扰投手、双手举高、指休息区、拍头盔','跑垒途中按 F 会马上把目标垒退一个（到下一个垒停，或立刻掉头），按 G 加一个','跑者安全上垒后接着跑向下一个垒时，不再回放这个垒的慢镜头','左上角跑垒小图标显示每个跑者要去的垒：绿色箭头进垒，橙色箭头回垒，按 G / F 马上跟着变','球传回投手时如果还有人在跑，投手会继续传杀，不再无动于衷','加固画面重绘，减少背景消失的情况','全垒打变少：刚过墙的球改为打墙安打，安打数不变','守备员接球后要换手、抡臂才能传出去','全体冲 / 全体回的快捷键改为 G / F，右手可以一直拿鼠标','跑者起跑要加速，转向要先刹住','夹杀：跑者卡在两个垒之间时，守备员要追上他触杀，两头传球，跑者来回跑','跑垒教练模式：电脑照常自动跑，你可以随时喊某个跑者冲或回，也可以全体冲 / 全体回；顶部按钮可切回自动','点游戏标题查看版本说明'],
+    ['After a hit the runner celebrates once instead of waving for the rest of the inning.','Runners on base now clap at the pitcher, raise both arms, point to the dugout or tap their helmet at random.','F now pulls a runner\'s destination back one base right away (stop at the next bag, or turn around); G adds one.','No more slow-mo replay for a base the runner reached safely and ran past.','The base icon in the top left now shows where each runner is headed: green arrows to advance, orange to return. It updates as you press G / F.','If a runner takes off while the ball is on its way back to the pitcher, the defense now goes after him.','Made screen redrawing sturdier to guard against the background disappearing.','Fewer home runs: balls that barely cleared the fence now hit off the wall, so they still count as hits.','Fielders need a moment to get the ball out of the glove and wind up before a throw.','All go / all back are now on G and F, so your right hand can stay on the mouse.','Runners speed up from a standstill and have to brake before turning around.','Rundowns: a runner caught between bases now has to be chased down and tagged, with throws back and forth.','Base-running coach mode: runners still run on their own, but you can send any runner or call him back at any time, or move everyone at once. The header button switches back to auto.','Tap the game title to read these release notes.']],
   ['2026-12-27',['8 个关键时刻挑战，可重试刷星；Riders 赛季：6 场常规赛加冠军赛，赛季经验小幅提升打击甜区','守备练习可重打刚才那一球','慢镜头里跑者的跑步动作修正，接手改为背对镜头','接捕模式显示对方实际球种，左上角垒包图上实时显示跑者'],
     ['Eight clutch challenges with retries for more stars, plus a Riders season: six games and a championship, with season XP slightly widening the batting sweet spot.','Replay the last hit in fielding practice.','Fixed the running motion in slow-motion replays; the catcher now faces away from the camera.','Catching shows the actual pitch type, and the base diagram shows runners moving live.']],
   ['2026-12-21',['接球和挑战打击的来球速度随难度变化','修复飞扑接球后在子弹时间里传球卡很久的问题'],
