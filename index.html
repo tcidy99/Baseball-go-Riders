@@ -682,10 +682,11 @@ function setMusic(on){musOn=on;try{localStorage.setItem('bb-mus',on?'on':'off')}
 /* ---------- 背景（静态，预渲染） ---------- */
 function rnd(a,b){return a+Math.random()*(b-a)}
 function resize(){
-  const r=field.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,2);
+  const r=field.getBoundingClientRect();if(r.width<10)return; /* 画面暂时不可见时别把背景建成 0 大小 */dpr=Math.min(window.devicePixelRatio||1,2);
   scale=r.width/W;cv.width=r.width*dpr;cv.height=r.height*dpr;buildBgF();buildBgC();buildBgP();
 }
 const ro=new ResizeObserver(resize);ro.observe(field);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)resize();}); // 切回页面时重画后台背景
 
 /* ---------- 游戏状态 ---------- */
 let QUICK=false,state='menu',score=0,combo=0,errors=0,catches=0,level=1,wind=0,spawnT=0,time=0,shake=0;
@@ -776,7 +777,7 @@ function update(dt){
 
 /* ---------- 绘制 ---------- */
 function draw(){
-  const w=cv.width,h=cv.height;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
+  const w=cv.width,h=cv.height;if(ctx.reset)ctx.reset(); /* 万一上一帧中途出错留下裁剪区域，这一帧也能完整重画 */ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
   const sx=shake>0?rnd(-1,1)*shake*16:0,sy=shake>0?rnd(-1,1)*shake*16:0;
   ctx.setTransform(dpr,0,0,dpr,sx*scale*dpr,sy*scale*dpr);
   ctx.setTransform(scale*dpr,0,0,scale*dpr,sx*scale*dpr,sy*scale*dpr);
@@ -955,7 +956,7 @@ function hitBall(spec,quiet){
   D.firstThrow=null;D.margin=null;D.celebrate=null;
   D.arr={};D.catchAt={};D.replayDone=false;D.replay=null;D.rpPend=null; // 慢动作回放：每一球重新记
   D.runners.forEach(r=>{r.coach=false;r.goTo=undefined;});D.csel=null; // 教练指令每一球重新来
-  D.rd=null;D.hrLine=null;D.hrJoin=0;D.rrParty=null; // 上一支全垒打来击掌的队友回休息区
+  D.backToP=false;D.rd=null;D.hrLine=null;D.hrJoin=0;D.rrParty=null; // 上一支全垒打来击掌的队友回休息区
   const inn=D.inning,r=Math.random();
   const type=spec?spec.type:r<.44?'ground':r<.77?'fly':r<.92?'line':'pop';
   let a=spec?spec.a:type==='ground'?rnd(-.74,.74):rnd(-.9,.9);
@@ -1302,7 +1303,10 @@ function arriveThrow(){
     if(b.relayTo!==undefined)D.relayPend={tg:b.relayTo,t:.2}; // 中继接到马上转传
     D.ctrl=D.holder;assignCover();enterBullet();return;}
   D.holder=b.recv;D.ball={st:'held',x:b.x1,y:b.y1,z:4};
-  if(b.tg==='P'){D.dead=true;const s=fs(f.x,f.y);say(s.X,s.Y-28,'球回投手','#fff',18);return;}
+  if(b.tg==='P'){const s=fs(f.x,f.y);say(s.X,s.Y-28,'球回投手','#fff',18);
+    if(drill||!D.runners.some(r=>r.state!=='hold')){D.dead=true;return;}
+    // 还有跑者在垒间：投手拿着活球继续盯着，马上处理
+    D.backToP=true;sfx.pop();D.ctrl=D.holder;assignCover();enterBullet();if(D.ai){D.aiT=.3;D.quickNext=true;}return;}
   sfx.pop();
   D.catchAt=D.catchAt||{};D.catchAt[b.tg]={t:D.liveT,k:b.recv};
   {const lim=r=>.5+(isTag(r,b.tg)?TAG_T:0),close=D.runners.find(r=>r.state==='run'&&r.target===b.tg&&(90-r.prog)/rs(r)<lim(r)); // 跑者再差一点就到垒：慢动作看
@@ -1419,6 +1423,7 @@ function dUpdate(dtRaw){
     if(D.relayPend){D.relayPend.t-=dt;if(D.relayPend.t<=0){const t=D.relayPend.tg;D.relayPend=null;throwTo(t,true);}}
     else if(D.ai&&D.rd&&!D.dead){D.aiT=0;rdThrow();}
     else if(D.ai&&!D.dead){const hf=D.fl[D.holder];if(hf&&(hf.dive>0||hf.rec>0)){D.aiT=Math.max(D.aiT||0,(mode==='bat'&&GAME?.6:.4)-.25);}else{D.aiT=(D.aiT||0)+dt;if(D.aiT>(mode==='bat'&&GAME?.6:.4)&&!(hf&&hf.xfer>0)){D.aiT=0;aiThrow();}}} // 10U 小朋友拿到球要想一下才传
+    if(D.backToP&&D.holder==='P'&&!D.runners.some(r=>r.state!=='hold'))D.dead=true; // 跑者都停稳了：这一球结束
     // 持球跑：踩垒封杀，或碰到离垒跑者触杀
     for(const k of [1,2,3,4]){const bp=BASE[k];if(Math.hypot(h.x-bp[0],h.y-bp[1])<5)touchBaseSoft(k);}
     if(D.holder!==D._h){D._h=D.holder;D.holdSince=D.liveT;} // 刚接到球：要一点时间才能把手套碰到跑者
@@ -1642,6 +1647,7 @@ function aiThrow(){
   // 跑者冲本垒但传不到：还是往本垒方向传（太远就先给打结的人），绝不把球丢回投手
   if(lead&&lead.target===4&&D.cover[4]!==D.holder){if(far(4)&&canR){T_('R');return;}T_(4);return;}
   if(lead&&lead.target<4){const nb=lead.target;if(D.cover[nb]!==D.holder){if(far(nb)&&canR){T_('R');return;}T_(nb);return;}}
+  if(D.holder==='P'&&D.backToP)return; // 投手拿着球、没有可传的目标：别再和捕手倒来倒去
   if(far('P')&&canR){T_('R');return;}
   T_('P');
 }
@@ -1940,7 +1946,7 @@ function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
    else rpRunner(ctx,hx,GY,KR,R.num,(g-R.tr)*RP_RATE+Math.PI/2,arrived);
    if(arrived){const k=Math.min(1,(g-R.tr)*6);ctx.strokeStyle='rgba(255,210,63,'+(1-k)+')';ctx.lineWidth=4;ctx.beginPath();ctx.arc(bagX+30,GY-2,16+30*k,0,7);ctx.stroke();
      if(!R.stepped){R.stepped=true;sfx.thud&&sfx.thud();}}}
-  ctx.restore();ctx.save();
+  ctx.restore();
   // 右：接球
   rpPanel(457,PY,PW,PH,R.tag?Z('② 接球后手套碰到跑者','② Catch, then the tag'):Z('② 手套接到球','② Ball hits the glove'));
   {const bagX=457+PW*(R.tag?.34:.18),k=Math.max(0,Math.min(1,(g-(R.tc-.7))/.7)),caught=g>=R.tc;
@@ -1956,7 +1962,7 @@ function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(bx,by,7.5,0,7);ctx.fill();}
    else{const q=Math.min(1,(g-R.tc)*6);ctx.strokeStyle='rgba(255,255,255,'+(1-q)+')';ctx.lineWidth=4;ctx.beginPath();ctx.arc(gx,gy,20+30*q,0,7);ctx.stroke();
      if(!R.popped){R.popped=true;sfx.mitt?sfx.mitt(true):sfx.pop();}}}
-  ctx.restore();ctx.save();
+  ctx.restore();
   // 时间轴：两个事件谁先谁后
   const X0=150,X1=750,TY=470,tx=t=>X0+(X1-X0)*(t-t0)/(t1-t0);
   ctx.strokeStyle='#ffffff55';ctx.lineWidth=4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(X0,TY);ctx.lineTo(X1,TY);ctx.stroke();
@@ -2621,7 +2627,7 @@ function cUpdate(dt){
 function gpoly(g,pts,fill){g.fillStyle=fill;g.beginPath();pts.forEach(([x,d],i)=>{const p=prj(x,0,Math.max(d,1.2));i?g.lineTo(p.X,p.Y):g.moveTo(p.X,p.Y)});g.closePath();g.fill();}
 function gcirc(cx,cd,R,n){const a=[];for(let i=0;i<=(n||48);i++){const t=i/(n||48)*Math.PI*2;a.push([cx+Math.cos(t)*R,cd+Math.sin(t)*R]);}return a;}
 function buildBgC(){
-  bgC=document.createElement('canvas');bgC.width=W*scale*dpr;bgC.height=H*scale*dpr;
+  bgC=bgC||document.createElement('canvas');bgC.width=W*scale*dpr;bgC.height=H*scale*dpr;
   const g=bgC.getContext('2d');g.scale(scale*dpr,scale*dpr);
   let gr=g.createLinearGradient(0,0,0,150);gr.addColorStop(0,'#7cc4ef');gr.addColorStop(1,'#d3ecf8');g.fillStyle=gr;g.fillRect(0,0,W,150);
   // 远处看台
@@ -3820,7 +3826,7 @@ function bUpdate(dt){
     if(D.phase==='end'&&!B.done&&!D.replay){B.done=true;bResult();}
     if(D.phase==='pre'){
       if(!GAME&&D.inning>INNINGS){gameOver();return;}
-      B.view='bat';B.done=false;C.phase='wait';C.bat=-1;C.timer=1.1;C.p=null;C.trace=null;C.radar=null;B.stats=null;
+      buildBgC(); /* 有些设备会悄悄清掉后台画布：切回打击画面时重画背景 */B.view='bat';B.done=false;C.phase='wait';C.bat=-1;C.timer=1.1;C.p=null;C.trace=null;C.radar=null;B.stats=null;
     }
     return;
   }
@@ -4818,7 +4824,7 @@ function pmKey(code){if(code==='KeyQ'){pmPickoff();return true;}if(code==='KeyV'
 
 /* ---- 画面 ---- */
 function buildBgP(){
-  bgP=document.createElement('canvas');bgP.width=W*scale*dpr;bgP.height=H*scale*dpr;
+  bgP=bgP||document.createElement('canvas');bgP.width=W*scale*dpr;bgP.height=H*scale*dpr;
   const g=bgP.getContext('2d');g.scale(scale*dpr,scale*dpr);
   const poly=(pts,y0)=>{g.beginPath();pts.forEach(([x,z],i)=>{const s=pp(x,y0||0,z);i?g.lineTo(s.X,s.Y):g.moveTo(s.X,s.Y);});g.closePath();};
   // 本垒后方看台
@@ -5874,8 +5880,8 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
-  ['2026-12-28',['全垒打变少：刚过墙的球改为打墙安打，安打数不变','守备员接球后要换手、抡臂才能传出去','全体冲 / 全体回的快捷键改为 G / F，右手可以一直拿鼠标','跑者起跑要加速，转向要先刹住','夹杀：跑者卡在两个垒之间时，守备员要追上他触杀，两头传球，跑者来回跑','跑垒教练模式：电脑照常自动跑，你可以随时喊某个跑者冲或回，也可以全体冲 / 全体回；顶部按钮可切回自动','点游戏标题查看版本说明'],
-    ['Fewer home runs: balls that barely cleared the fence now hit off the wall, so they still count as hits.','Fielders need a moment to get the ball out of the glove and wind up before a throw.','All go / all back are now on G and F, so your right hand can stay on the mouse.','Runners speed up from a standstill and have to brake before turning around.','Rundowns: a runner caught between bases now has to be chased down and tagged, with throws back and forth.','Base-running coach mode: runners still run on their own, but you can send any runner or call him back at any time, or move everyone at once. The header button switches back to auto.','Tap the game title to read these release notes.']],
+  ['2026-12-28',['球传回投手时如果还有人在跑，投手会继续传杀，不再无动于衷','加固画面重绘，减少背景消失的情况','全垒打变少：刚过墙的球改为打墙安打，安打数不变','守备员接球后要换手、抡臂才能传出去','全体冲 / 全体回的快捷键改为 G / F，右手可以一直拿鼠标','跑者起跑要加速，转向要先刹住','夹杀：跑者卡在两个垒之间时，守备员要追上他触杀，两头传球，跑者来回跑','跑垒教练模式：电脑照常自动跑，你可以随时喊某个跑者冲或回，也可以全体冲 / 全体回；顶部按钮可切回自动','点游戏标题查看版本说明'],
+    ['If a runner takes off while the ball is on its way back to the pitcher, the defense now goes after him.','Made screen redrawing sturdier to guard against the background disappearing.','Fewer home runs: balls that barely cleared the fence now hit off the wall, so they still count as hits.','Fielders need a moment to get the ball out of the glove and wind up before a throw.','All go / all back are now on G and F, so your right hand can stay on the mouse.','Runners speed up from a standstill and have to brake before turning around.','Rundowns: a runner caught between bases now has to be chased down and tagged, with throws back and forth.','Base-running coach mode: runners still run on their own, but you can send any runner or call him back at any time, or move everyone at once. The header button switches back to auto.','Tap the game title to read these release notes.']],
   ['2026-12-27',['8 个关键时刻挑战，可重试刷星；Riders 赛季：6 场常规赛加冠军赛，赛季经验小幅提升打击甜区','守备练习可重打刚才那一球','慢镜头里跑者的跑步动作修正，接手改为背对镜头','接捕模式显示对方实际球种，左上角垒包图上实时显示跑者'],
     ['Eight clutch challenges with retries for more stars, plus a Riders season: six games and a championship, with season XP slightly widening the batting sweet spot.','Replay the last hit in fielding practice.','Fixed the running motion in slow-motion replays; the catcher now faces away from the camera.','Catching shows the actual pitch type, and the base diagram shows runners moving live.']],
   ['2026-12-21',['接球和挑战打击的来球速度随难度变化','修复飞扑接球后在子弹时间里传球卡很久的问题'],
