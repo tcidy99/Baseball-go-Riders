@@ -79,6 +79,8 @@ body.fs .board>*:not(.top):not(.field){display:none}
 .mode.feat{grid-column:1/-1;border-color:#8ef02b88;background:linear-gradient(135deg,#14244a,#1a3a3a)}
 .mode.feat b{color:#8ef02b}
 /* 形象编辑 */
+#relTitle{cursor:pointer}#relTitle sup{font:600 13px system-ui;opacity:.6;margin-left:4px}
+#relOv{z-index:60;position:fixed;background:#060d1ef7}#relOv .card{max-width:620px;width:100%;max-height:100%;overflow:auto;text-align:left}#relOv h2{text-align:center;font-size:clamp(24px,3.6vw,34px)}#relOv h3{margin:12px 0 4px;font-size:16px;color:var(--neon)}#relOv ul{max-width:none;margin:4px 0;font-size:14px}#relOv .go{display:block;margin:12px auto 0}
 #lookEd{z-index:30}#pauseOv{z-index:25;background:#060d1ea6}#pauseOv[hidden]{display:none}
 #vsOv{position:absolute;inset:0;z-index:26;overflow:hidden;cursor:pointer;background:#060d1e;font-family:system-ui,"PingFang SC",sans-serif}
 #vsOv[hidden]{display:none}
@@ -216,7 +218,7 @@ button{font:inherit;cursor:pointer}
 <div class="wrap">
   <div class="board">
     <div class="top">
-      <h1>Baseball, <span>Go Riders</span>!</h1>
+      <h1 id="relTitle" role="button" tabindex="0" aria-haspopup="dialog" title="Release notes">Baseball, <span>Go Riders</span>!<sup aria-hidden="true">ⓘ</sup></h1>
       <button class="lang" id="homeBtn" hidden>🏠 主菜单</button><button class="lang" id="pauseBtn" hidden>⏸ 暂停</button><button class="lang" id="pchBtn" hidden>🔄 换投手</button><button class="lang" id="sndBtn" aria-pressed="true">🔊 音效</button><button class="lang" id="diffBtn">难度：普通</button><button class="lang" id="musBtn" aria-pressed="true">🎵 音乐</button><button class="lang" id="commBtn" aria-pressed="true">🎙 解说</button><button class="lang" id="runBtn" title="教练模式：电脑照常自动跑垒，你可以随时点跑者喊「冲」或「回」">🏃 跑垒：教练</button><button class="lang" id="langBtn" aria-label="Switch to English">EN</button><button class="lang" id="fsBtn">⛶ 全屏</button>
       <div class="stats" style="visibility:hidden">
         <div class="stat"><small>得分</small><b id="sc">0</b></div>
@@ -303,6 +305,7 @@ button{font:inherit;cursor:pointer}
           <div id="seasonData"></div>
         </div></div>
       <div class="overlay" id="trials" hidden><div class="card"><h2 id="trialTitle"></h2><div id="trialGrid"></div><button class="ghost" id="trialBack"></button></div></div>
+      <div class="overlay" id="relOv" hidden role="dialog" aria-modal="true" aria-labelledby="relHead"><div class="card"><h2 id="relHead"></h2><div id="relBody"></div><button class="go" id="relClose"></button></div></div>
       <div class="overlay" id="over" hidden>
         <div class="card">
           <h2 id="overTitle">三振出局</h2>
@@ -815,7 +818,7 @@ let PAUSED=false,VS_ON=false;const PAUSE_Q=[];
 })();
 
 {const _st=window.setTimeout.bind(window);window.setTimeout=(fn,ms,...a)=>typeof fn!=='function'?_st(fn,ms):_st(()=>{if(PAUSED)PAUSE_Q.push(()=>fn(...a));else fn(...a);},ms);}
-function setPause(on){if(on&&state!=='play')return;PAUSED=on;$('pauseOv').hidden=!on;$('pauseBtn').textContent=on?Z('▶ 继续','▶ Resume'):Z('⏸ 暂停','⏸ Pause');
+function setPause(on){if(on&&state!=='play')return;PAUSED=on;if(!on)$('relOv').hidden=true;$('pauseOv').hidden=!on;$('pauseBtn').textContent=on?Z('▶ 继续','▶ Resume'):Z('⏸ 暂停','⏸ Pause');
   try{if(ac)on?ac.suspend():ac.resume();}catch(e){}try{on?speechSynthesis.pause():speechSynthesis.resume();}catch(e){}
   if(!on){const q=PAUSE_Q.splice(0);for(const f of q)try{f();}catch(e){console.error(e);}}}
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.033,(now-last)/1000);last=now;if(!PAUSED){try{if(!VS_ON)update(dt);draw();}catch(e){if(!loop.err){loop.err=1;console.error(e);}}}} /* 先排下一帧：哪一帧出错也不会让整个游戏卡死 */
@@ -5778,10 +5781,30 @@ $('fsBtn').addEventListener('click',()=>fsOn()?exitFS():enterFS());
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&fsOn()&&fsReal)exitFS();fsReal=!!(document.fullscreenElement||document.webkitFullscreenElement);}));
 let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
+/* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
+const RELEASES=[
+  ['2026-12-28',['跑垒教练模式：电脑照常自动跑，你可以随时喊某个跑者冲或回，也可以全体冲 / 全体回；顶部按钮可切回自动','点游戏标题查看版本说明'],
+    ['Base-running coach mode: runners still run on their own, but you can send any runner or call him back at any time, or move everyone at once. The header button switches back to auto.','Tap the game title to read these release notes.']],
+  ['2026-12-27',['8 个关键时刻挑战，可重试刷星；Riders 赛季：6 场常规赛加冠军赛，赛季经验小幅提升打击甜区','守备练习可重打刚才那一球','慢镜头里跑者的跑步动作修正，接手改为背对镜头','接捕模式显示对方实际球种，左上角垒包图上实时显示跑者'],
+    ['Eight clutch challenges with retries for more stars, plus a Riders season: six games and a championship, with season XP slightly widening the batting sweet spot.','Replay the last hit in fielding practice.','Fixed the running motion in slow-motion replays; the catcher now faces away from the camera.','Catching shows the actual pitch type, and the base diagram shows runners moving live.']],
+  ['2026-12-21',['接球和挑战打击的来球速度随难度变化','修复飞扑接球后在子弹时间里传球卡很久的问题'],
+    ['Pitch speed when catching and in challenge at-bats now follows the difficulty.','Fixed a long stall when throwing in bullet time after a diving stop.']],
+  ['2026-12-20',['首次发布到 GitHub，默认英文，可切换中文'],['First release on GitHub. English by default, with a Chinese option.']]
+];
+let relResume=false;
+function openRel(){const o=$('relOv');if(!o.hidden)return;relResume=state==='play'&&!PAUSED;if(relResume)setPause(true);
+  $('relHead').textContent=Z('版本说明','Release notes');$('relClose').textContent=Z('关闭','Close');
+  $('relBody').innerHTML=RELEASES.map(([d,zh,en])=>'<h3>'+d+'</h3><ul>'+Z(zh,en).map(t=>'<li>'+t+'</li>').join('')+'</ul>').join('');
+  o.hidden=false;o.firstElementChild.scrollTop=0;$('relClose').focus({preventScroll:true});}
+function closeRel(){const o=$('relOv');if(o.hidden)return;o.hidden=true;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();if(relResume){relResume=false;setPause(false);}}
+$('relTitle').addEventListener('click',()=>{$('relTitle').blur();openRel();});
+$('relTitle').addEventListener('keydown',e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();e.stopPropagation();openRel();}});
+$('relClose').addEventListener('click',closeRel);$('relOv').addEventListener('click',e=>{if(e.target===$('relOv'))closeRel();});
+document.addEventListener('keydown',e=>{if($('relOv').hidden)return;if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeRel();}else if(e.code!=='Tab'){e.stopImmediatePropagation();if((e.code==='Enter'||e.code==='Space')&&e.target===$('relClose')){e.preventDefault();closeRel();}}},true);
 $('pchBtn').addEventListener('click',()=>{if(state==='play'&&mode==='pitch'&&PM&&PM.view==='mound'&&PM.phase==='ready'&&!PM.walk){audio();pmPick('mid');}});$('resumeBtn').addEventListener('click',()=>setPause(false));
 // 暂停时挡住其他按键（Tab 用来暂停 / 继续）；切到别的页面时自动暂停
 document.addEventListener('keydown',e=>{if(e.code==='Escape'&&fsOn()&&!(document.fullscreenElement||document.webkitFullscreenElement)){e.preventDefault();e.stopImmediatePropagation();exitFS();return;} /* 铺满窗口模式下 Esc 先退出全屏 */
-  if(e.code==='Tab'&&state==='play'){e.preventDefault();e.stopImmediatePropagation();setPause(!PAUSED);return;}
+  if(e.code==='Tab'&&state==='play'&&$('relOv').hidden){e.preventDefault();e.stopImmediatePropagation();setPause(!PAUSED);return;}
   if(PAUSED&&e.code!=='Escape'){e.preventDefault();e.stopImmediatePropagation();}
   else if(VS_ON&&e.code!=='Escape'){e.preventDefault();e.stopImmediatePropagation();$('vsOv').click();}},true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play'&&!PAUSED)setPause(true);});
