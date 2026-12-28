@@ -217,7 +217,7 @@ button{font:inherit;cursor:pointer}
   <div class="board">
     <div class="top">
       <h1>Baseball, <span>Go Riders</span>!</h1>
-      <button class="lang" id="homeBtn" hidden>🏠 主菜单</button><button class="lang" id="pauseBtn" hidden>⏸ 暂停</button><button class="lang" id="pchBtn" hidden>🔄 换投手</button><button class="lang" id="sndBtn" aria-pressed="true">🔊 音效</button><button class="lang" id="diffBtn">难度：普通</button><button class="lang" id="musBtn" aria-pressed="true">🎵 音乐</button><button class="lang" id="commBtn" aria-pressed="true">🎙 解说</button><button class="lang" id="langBtn" aria-label="Switch to English">EN</button><button class="lang" id="fsBtn">⛶ 全屏</button>
+      <button class="lang" id="homeBtn" hidden>🏠 主菜单</button><button class="lang" id="pauseBtn" hidden>⏸ 暂停</button><button class="lang" id="pchBtn" hidden>🔄 换投手</button><button class="lang" id="sndBtn" aria-pressed="true">🔊 音效</button><button class="lang" id="diffBtn">难度：普通</button><button class="lang" id="musBtn" aria-pressed="true">🎵 音乐</button><button class="lang" id="commBtn" aria-pressed="true">🎙 解说</button><button class="lang" id="runBtn" title="教练模式：电脑照常自动跑垒，你可以随时点跑者喊「冲」或「回」">🏃 跑垒：教练</button><button class="lang" id="langBtn" aria-label="Switch to English">EN</button><button class="lang" id="fsBtn">⛶ 全屏</button>
       <div class="stats" style="visibility:hidden">
         <div class="stat"><small>得分</small><b id="sc">0</b></div>
         <div class="stat"><small>连击</small><b id="cb">0</b></div>
@@ -951,6 +951,7 @@ function hitBall(spec,quiet){
   }
   D.firstThrow=null;D.margin=null;D.celebrate=null;
   D.arr={};D.catchAt={};D.replayDone=false;D.replay=null;D.rpPend=null; // 慢动作回放：每一球重新记
+  D.runners.forEach(r=>{r.coach=false;r.goTo=undefined;});D.csel=null; // 教练指令每一球重新来
   D.hrLine=null;D.hrJoin=0;D.rrParty=null; // 上一支全垒打来击掌的队友回休息区
   const inn=D.inning,r=Math.random();
   const type=spec?spec.type:r<.44?'ground':r<.77?'fly':r<.92?'line':'pop';
@@ -1061,7 +1062,7 @@ function baseTaken(nb,me){return D.runners.some(o=>o!==me&&((o.state!=='run'&&o.
 const FAST={3:1.5};
 function rs(r){return RS*(r&&r.pl&&FAST[r.pl[2]]||1)*(r&&r.hr?(r.target===4&&D&&D.hrLine?1.15:2):1)*(1+.25*rf(r&&(r.rat?r.rat.spd:r.pl?(ratOfRR(r.pl)||{}).spd:65)));} // 速度能力 ±8% // 全垒打绕垒 2 倍速
 function aggr(){return (D.outs===2?.92:D.outs===1?1.0:1.06)*(D.ai&&mode==='bat'?.92:1);} // 我们进攻时跑垒更积极
-function shouldGo(r,factor){const nb=r.base+1;if(nb>4||D.dead||baseTaken(nb,r))return false;return defT(nb)>(90-(r.state!=='run'?(r.lead||0):0))/rs(r)*(factor||aggr());}
+function shouldGo(r,factor){if(r.coach)return false;const nb=r.base+1;if(nb>4||D.dead||baseTaken(nb,r))return false;return defT(nb)>(90-(r.state!=='run'?(r.lead||0):0))/rs(r)*(factor||aggr());}
 // 有人出局后重新判断谁还是被迫进垒（例如打者在一垒被封杀，其他跑者就不再被迫，要触杀）
 function refreshForce(){let prev=D.runners.some(r=>r.from===0&&r.batter);for(const b of [1,2,3]){const r=D.runners.find(x=>x.from===b);if(!r){prev=false;continue;}if(r.state==='run'&&r.base===b)r.forced=prev;prev=prev&&r.forced!==false;}}
 function runMsg(r,t,c){const p=runnerXY(r),s=fs(p[0],p[1]);say(s.X,s.Y-30,t,c||'#ff9b8f',18);}
@@ -1139,6 +1140,56 @@ function partyDraw(p){
     drawMan(m.x,m.y,0,1,{...m,cap:!m.hero,vx:m.moving?100:0,vy:0,party:true});
   }
 }
+/* ---- 跑垒教练模式（我方进攻）：电脑照常自动跑，你可以随时介入：选一个跑者喊「冲」或「回」 ----
+   被你喊过的跑者，这一球剩下的时间就听你的（电脑不再替他决定冲不冲）；被迫进垒的、打者跑一垒不能往回跑 */
+let runCoach=true;try{runCoach=localStorage.getItem('rr-runc')!=='auto';}catch(e){}
+function syncRunBtn(){const b=$('runBtn');if(!b)return;const t=runCoach?'🏃 跑垒：教练':'🏃 跑垒：自动';if(b.dataset.v!==t){b.dataset.v=t;b.textContent=tr(t);}}
+const coachOn=()=>runCoach&&state==='play'&&mode==='bat'&&D&&D.ai&&B&&B.view==='field'&&D.phase==='live'&&!D.dead&&!D.replay&&!D.runners.some(r=>r.hr);
+const coachKey=r=>r.from===0||r.batter?'B':String(r.from!==undefined?r.from:r.base);
+function coachCmd(r,cmd){
+  if(!r||!D.runners.includes(r))return;
+  const say2=(t,c)=>runMsg(r,t,c||'#bfeaff');
+  if(cmd==='go'){
+    if(r.state==='back'){if(r.mustTouch){say2('要先回垒踩一下','#ff9b8f');return;}r.coach=true;r.state='run';r.after=null;r.revStop=undefined;r.target=r.base+1;r.goTo=r.target;say2('教练：冲！');return;}
+    if(r.state==='run'){const nx=Math.min(4,Math.max(r.goTo||0,r.target)+1);if(nx===(r.goTo||0)){return;}r.coach=true;r.goTo=nx;say2('教练：再冲一个垒！');return;}
+    const nb=r.base+1;if(nb>4)return;
+    if(baseTaken(nb,r)){say2('前面有人，冲不了','#ff9b8f');return;}
+    r.coach=true;go(r);r.goTo=r.target;r.cd=0;say2('教练：冲！');return;}
+  if(cmd==='back'){
+    if(r.batter||r.from===0&&r.base===0){say2('打者不能往回跑','#ff9b8f');return;}
+    if(r.state==='run'&&r.prog>0){
+      if(r.forced&&D.runners.some(o=>o!==r&&(o.target===r.base||o.base===r.base)&&o.state!=='back')){say2('被迫进垒，不能回头','#ff9b8f');return;}
+      r.coach=true;r.state='back';r.after='hold';r.goTo=r.base;r.revStop=undefined;r.forced=false;say2('教练：回！');return;}
+    if(r.state==='wait'){r.coach=true;backToBag(r,'hold');r.goTo=r.base;say2('教练：回！');return;}
+    if(r.state==='hold'){r.coach=true;r.goTo=r.base;return;} // 已经在垒上：待着别动
+  }}
+function coachAll(cmd){if(!coachOn())return;const rs_=D.runners.slice().sort((a,b)=>(b.base+(b.prog||0)/90)-(a.base+(a.prog||0)/90));if(cmd==='back')rs_.reverse();for(const r of rs_)coachCmd(r,cmd);} // 冲：前面的人先走；回：后面的人先回
+function coachSelKey(code){if(!coachOn())return false;
+  const k={Digit1:'1',Numpad1:'1',Digit2:'2',Numpad2:'2',Digit3:'3',Numpad3:'3',KeyB:'B',Digit0:'B',Numpad0:'B'}[code];
+  if(k){const r=D.runners.find(x=>coachKey(x)===k);if(r){D.csel=r;return true;}return false;}
+  if(code==='ArrowRight'||code==='KeyD'){if(D.csel&&D.runners.includes(D.csel))coachCmd(D.csel,'go');else coachAll('go');return true;}
+  if(code==='ArrowLeft'||code==='KeyA'){if(D.csel&&D.runners.includes(D.csel))coachCmd(D.csel,'back');else coachAll('back');return true;}
+  if(code==='Escape'){D.csel=null;return true;}
+  return false;}
+const COACH_ALL=[{x:14,y:H-50,w:130,h:36,cmd:'back',t:'◀ 全体回'},{x:W-144,y:H-50,w:130,h:36,cmd:'go',t:'全体冲 ▶'}]; // 放在左下、右下角，不挡本垒附近的打者
+function coachPointer(x,y){if(!coachOn())return false;
+  for(const b of D.cbtn||[])if(Math.hypot(x-b.x,y-b.y)<b.r+4){coachCmd(b.rr,b.cmd);return true;}
+  for(const b of COACH_ALL)if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h){coachAll(b.cmd);D.csel=null;return true;}
+  let best=null,bd=34;for(const r of D.runners){const p=runnerXY(r),q=fs(p[0],p[1]),d=Math.hypot(x-q.X,y-(q.Y-12));if(d<bd){bd=d;best=r;}}
+  D.csel=best;return true;}
+function drawCoach(){D.cbtn=[];if(!coachOn())return;
+  ctx.save();ctx.textAlign='center';
+  for(const r of D.runners){const p=runnerXY(r),q=fs(p[0],p[1]),sel=D.csel===r;
+    ctx.font='bold 11px system-ui';const lab=coachKey(r);
+    ctx.fillStyle=r.coach?'#ffd23f':'#0b1530dd';ctx.beginPath();ctx.arc(q.X-16,q.Y-30,8,0,7);ctx.fill();
+    ctx.fillStyle=r.coach?'#0b1530':'#fff';ctx.fillText(lab,q.X-16,q.Y-26);
+    if(sel){ctx.strokeStyle='#ffd23f';ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(q.X,q.Y,18,8,0,0,7);ctx.stroke();
+      for(const [cmd,dx,t] of [['back',-30,'◀ 回'],['go',30,'冲 ▶']]){const bx=q.X+dx,by=q.Y-58;
+        ctx.fillStyle=cmd==='go'?'#2fae5a':'#c0503f';ctx.beginPath();ctx.arc(bx,by,19,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+        ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.fillText(tr(t),bx,by+4);D.cbtn.push({x:bx,y:by,r:19,cmd,rr:r});}}}
+  for(const b of COACH_ALL){ctx.fillStyle=b.cmd==='go'?'#2fae5acc':'#c0503fcc';ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,10);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 14px system-ui';ctx.fillText(tr(b.t),b.x+b.w/2,b.y+23);}
+  ctx.fillStyle='#ffffffcc';ctx.font='12px system-ui';ctx.textAlign='left';ctx.fillText(tr('教练：点跑者或按 1/2/3/B 选人 · → 冲 · ← 回'),14,H-58);
+  ctx.restore();}
 function hrLineStart(){
   const busy=new Set(D.runners.map(r=>r.pl&&r.pl[2]).filter(Boolean));let ms;
   const hitter=D.runners.find(r=>r.me);
@@ -1428,7 +1479,7 @@ function updateRunners(dt){
       r.prog-=rs(r)*dt;
       if(r.revStop!==undefined&&b.st!=='air')r.revStop=undefined; // 球已经不在空中：不再停在半路等接杀，直接回垒
       if(r.revStop!==undefined&&!r.mustTouch&&r.prog<=r.revStop){r.state='wait';r.lead=r.prog;r.prog=0;r.wlead=r.revStop;r.target=r.base;r.after=null;r.revStop=undefined;continue;} // 深远高飞：退到半路就停下等结果
-      if(!r.mustTouch&&b.st==='thrown'&&b.t>=0&&b.tg===r.base&&(b.T-b.t)+.1<r.prog/rs(r)&&!baseTaken(r.target,r)&&(90-r.prog)/rs(r)<defT(r.target)){r.state='run';runMsg(r,'又往前冲！');continue;}
+      if(!r.coach&&!r.mustTouch&&b.st==='thrown'&&b.t>=0&&b.tg===r.base&&(b.T-b.t)+.1<r.prog/rs(r)&&!baseTaken(r.target,r)&&(90-r.prog)/rs(r)<defT(r.target)){r.state='run';runMsg(r,'又往前冲！');continue;}
       if(r.prog<=0){
         if(D.holder&&!D.dead){const h=D.fl[D.holder],bp=BASE[r.base];if(Math.hypot(h.x-bp[0],h.y-bp[1])<6){outRunner(r,'触杀出局');continue;}}
         const af=r.after;r.after=null;r.mustTouch=false;r.prog=0;r.target=r.base;r.cd=.6;r.lead=0;
@@ -1440,7 +1491,7 @@ function updateRunners(dt){
     if(r.state==='wait'){if(r.wlead!==undefined){const t=r.wlead,c=r.lead||0;r.lead=c+Math.sign(t-c)*Math.min(Math.abs(t-c),rs(r)*.7*dt);}continue;}
     if(r.state!=='run')continue;
     // 不是被迫进垒的跑者：发现球会先到，就掉头回垒
-    if(!r.forced&&!r.batter&&r.prog>0&&r.prog<55&&!D.dead&&!D.runners.some(o=>o!==r&&o.state==='run'&&o.target===r.base)){
+    if(!r.coach&&!r.forced&&!r.batter&&r.prog>0&&r.prog<55&&!D.dead&&!D.runners.some(o=>o!==r&&o.state==='run'&&o.target===r.base)){
       const tp=BASE[r.target],rem=(90-r.prog)/rs(r);let danger=false;
       if(b.st==='thrown'&&b.t>=0&&b.tg===r.target&&(b.T-b.t)+.15<rem)danger=true;
       if(b.st==='held'&&D.holder){const h=D.fl[D.holder];if(Math.hypot(h.x-tp[0],h.y-tp[1])<10)danger=true;}
@@ -1469,6 +1520,7 @@ function updateRunners(dt){
       if(r.hr){go(r);continue;} // 全垒打绕垒
       const pushed=D.runners.some(o=>o!==r&&o.state==='run'&&o.target===tb);
       if(pushed&&!D.dead){go(r);r.forced=true;pushChain(tb+1,r);}
+      else if(r.coach){if((r.goTo||0)>tb&&!D.dead){go(r);r.forced=false;}else{r.state='hold';r.target=tb;r.forced=false;r.cd=.4;}} // 教练接管：照教练说的跑
       else if(D.outs===2&&D.ball&&D.ball.st==='air'&&!D.dead){go(r);r.forced=false;} // 两出局：球还在空中就一路跑
       else if(shouldGo(r,aggr()*.86*(tb+1===3?1.15:1))){go(r);r.forced=false;runMsg(r,(wasBatter?'打者':'')+'冲'+BNAME[tb+1]+'！');} // 跑着绕过垒包：有惯性，比停下再起跑快
       else{r.state='hold';r.target=tb;r.forced=false;r.cd=.4;}
@@ -2016,6 +2068,7 @@ function dDraw(){
       ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(x+Math.cos(a)*27,y+Math.sin(a)*27);ctx.lineTo(x+Math.cos(a+.5)*19,y+Math.sin(a+.5)*19);ctx.lineTo(x+Math.cos(a-.5)*19,y+Math.sin(a-.5)*19);ctx.fill();
       ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(k===4?(lang==='en'?'H':'本'):String(k),x,y+4);}}
   if(D.hint){ctx.font='14px system-ui';const hw=Math.min(W-300,ctx.measureText(tr(D.hint)).width+28),hx=Math.max(285,W/2+60-hw/2);ctx.fillStyle='#0b1530dd';ctx.beginPath();ctx.roundRect(hx,12,hw,30,8);ctx.fill();ctx.fillStyle='#d2ff8f';ctx.textAlign='center';ctx.fillText(D.hint,hx+hw/2,32);}
+  drawCoach();
   if(D.replay)drawReplay();
 }
 
@@ -5074,7 +5127,7 @@ const TRD={
  '对手打者更强了':'Opponent hitters get stronger','慢、往手臂侧沉':'slow, arm-side fade','场内全垒打！！':'INSIDE-THE-PARK HR!!',
  '对阵对手，打':'vs. the opponent,','或点垒包传球':'or click a base to throw','鼠标移动手套':'Mouse moves the mitt','界外飞球接杀':'Foul fly caught',
  '三出局，换局':'Three outs, switch sides','投手新球种：':'New pitch: ','暴投没挡住！':'Wild pitch got by!','跑者趁机推进':'Runners advance','站着被三振！':'Struck out looking!',
- '全垒打！飞行':'HOME RUN!','再见胜利！！':'WALK-OFF WIN!!','再见失分…':'Walk-off loss...','击掌！':'High five!','分比赛结束。':'runs and it\'s over.','选一个位置':'Pick a position','左键合手套':'Left-click closes mitt',
+ '全垒打！飞行':'HOME RUN!','再见胜利！！':'WALK-OFF WIN!!','再见失分…':'Walk-off loss...','🏃 跑垒：教练':'🏃 Running: Coach','🏃 跑垒：自动':'🏃 Running: Auto','◀ 回':'◀ Back','冲 ▶':'Go ▶','◀ 全体回':'◀ All back','全体冲 ▶':'All go ▶','教练：点跑者或按 1/2/3/B 选人 · → 冲 · ← 回':'Coach: tap a runner or press 1/2/3/B · → go · ← back','教练：冲！':'Coach: go!','教练：回！':'Coach: back!','教练：再冲一个垒！':'Coach: take another base!','前面有人，冲不了':'Base ahead is taken','要先回垒踩一下':'Must tag up first','被迫进垒，不能回头':'Forced, can\'t go back','打者不能往回跑':'Batter can\'t go back','击掌！':'High five!','分比赛结束。':'runs and it\'s over.','选一个位置':'Pick a position','左键合手套':'Left-click closes mitt',
  '往一二垒间':'toward the right side','内野高飞！':'Infield pop-up!','可能是界外':'might go foul','选择传球：':'Choose a throw: ','飞扑接杀！':'Diving catch!',
  '回踩起跑！':'Tagging up!','全垒打！！':'HOME RUN!!','飞扑拦下！':'Diving stop!','起身中…':'Getting up...','已经在一垒上，没有可封杀的跑者':'Already on 1B, no force there','已经在二垒上，没有可封杀的跑者':'Already on 2B, no force there','已经在三垒上，没有可封杀的跑者':'Already on 3B, no force there','已经在本垒上，没有可封杀的跑者':'Already on home, no force there','又往前冲！':'Going again!','不旋转乱飘':'no spin, flutters',
  '出局！失误':'Out! Error','挡下暴投！':'Blocked it!','正中手套！':'Right in the pocket!','偷到好球！':'Stolen strike!','没合手套！':'Didn\'t close the mitt!',
@@ -5140,6 +5193,7 @@ $('diffBtn').addEventListener('click',()=>{diffK=diffK==='easy'?'normal':diffK==
 $('hint').title='点击展开 / 收起';$('hint').addEventListener('click',()=>$('hint').classList.toggle('open'));
 $('musBtn').addEventListener('click',()=>{audio();setMusic(!musOn);syncAVBtns();relangDOM();});
 $('sndBtn').addEventListener('click',()=>{audio();setSound(!sndOn);syncAVBtns();relangDOM();});
+$('runBtn').addEventListener('click',()=>{runCoach=!runCoach;try{localStorage.setItem('rr-runc',runCoach?'coach':'auto');}catch(e){}syncRunBtn();});syncRunBtn();
 $('commBtn').addEventListener('click',()=>{setComm(!commOn);syncAVBtns();relangDOM();if(commOn&&'speechSynthesis' in window){try{const u=new SpeechSynthesisUtterance('Commentary on.');u.lang='en-US';if(enVoice)u.voice=enVoice;speechSynthesis.speak(u);}catch(e){}}});
 syncAVBtns();
 $('langBtn').addEventListener('click',()=>{lang=lang==='en'?'zh':'en';try{localStorage.setItem('bb-lang',lang)}catch(e){}TRC.clear();relangDOM();if(!$('tourPanel').hidden)renderTour();if(!$('trials').hidden)showTrials();if(!$('seasonPanel').hidden)showLeague();});
@@ -5741,6 +5795,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyR'&&!e.repeat&&!$('redoPlay').hidden){repeatPlay();return;}
   keys[e.code]=true;
   if(e.code==='Space'&&state==='play'&&!e.repeat)action();
+  if(state==='play'&&mode==='bat'&&!e.repeat&&coachSelKey(e.code)){e.preventDefault();return;} // 跑垒教练
   if(e.code==='KeyG'&&state==='play'&&mode==='bat'&&!e.repeat)bSteal();
   if(state==='play'&&mode==='catch'&&C&&C.phase==='field'&&!e.repeat){const m={Digit1:1,Numpad1:1,Digit2:2,Numpad2:2,Digit3:3,Numpad3:3,KeyP:'P',Digit5:'P',Numpad5:'P',Enter:'P'};if(m[e.code]!==undefined){e.preventDefault();fvThrow(m[e.code]);}}
   if((e.code==='KeyF'||e.code==='KeyB')&&state==='play'&&mode==='bat'&&!e.repeat&&B.view==='bat'&&(C.phase==='wait'||C.phase==='windup')){const g=e.code==='KeyF'?'fast':'brk';B.guess=B.guess===g?null:g;B.guessKeep=null;setCall(B.guess?'猜'+(g==='fast'?'直球':'变化球'):'不猜了','#d2ff8f');}
@@ -5758,6 +5813,7 @@ function aimGlove(e){const p=toWorld(e);C.mouse={x:p.x,y:p.y};const u=unprj(p.x,
 cv.addEventListener('pointerdown',e=>{if(state!=='play')return;audio();down=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}
   if(GAME&&GAME.trans&&GAME.trans.t>.2){GAME.trans.t=.2;return;}  // 点击跳过局间过场
   if(D&&D.phase==='live'&&D.runners.some(r=>r.hr)&&(mode!=='bat'||B.view==='field')&&(mode!=='pitch'||PM.view==='field')){D.runners.filter(r=>r.hr).forEach(r=>scoreRun(r));return;} // 点击跳过全垒打绕垒
+  if(mode==='bat'&&B.view==='field'){const p=toWorld(e);if(coachPointer(p.x,p.y))return;}
   if(mode==='bat'){{const p=toWorld(e),b=STEAL_BTN;if(B.view==='bat'&&p.x>b.x&&p.x<b.x+b.w&&p.y>b.y&&p.y<b.y+b.h&&bStealable()){bSteal();return;}}if(e.pointerType==='mouse'){if(e.button===0)bSwing();}else bAim(e);return;}
   if(mode==='pitch'&&!fieldNow()){const p=toWorld(e),bi=pmBtnAt(p.x,p.y);if(bi>=0){pmSelect(bi);return;}if(e.pointerType==='mouse'){if(e.button===0)pmClick();}else pmAim(p.x,p.y);return;}
   if(mode==='catch'){if(C.phase==='field'){const p=toWorld(e);fvPointer(p.x,p.y);return;}if(e.pointerType==='mouse'){if(e.button===0)cClose();}else if(C.phase==='throw'){const p=toWorld(e);cThrow({x:p.x,y:p.y});}else aimGlove(e);return;}
