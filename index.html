@@ -693,7 +693,7 @@ function resize(){
 }
 const ro=new ResizeObserver(resize);ro.observe(field);
 function recoverDisplay(){
-  redraw=true;invalidatePark();OPP_HEAD.clear();
+  redraw=true;invalidatePark();
   if(PARK.community)PARK.restoreArt();
   resize();
 }
@@ -5277,10 +5277,18 @@ function drawOppBatters(){
   const s0=W_.leave?d*.3:0,u=e((W_.t-s0)/(d-s0-.15)),bx=PM.bh*2.75;
   if(W_.t>=s0&&!W_.only){ctx.globalAlpha=Math.min(1,(W_.t-s0)/.25);drawOppBatter({sg:PM.bh,num:OPP_NUM[(PM.batIdx-1)%9],ox:L(OPP_DUG.x-bx,0,u),oz:L(OPP_DUG.z,0,u),wph:u<1?W_.t*9:null,dir:Math.sign(bx-OPP_DUG.x)});ctx.globalAlpha=1;}
 }
-// 投球模式里对方打者的脸：和球星卡同一套画法（肤色、发型、发色、小配件），先画到小画布上缓存
-const OPP_HEAD=new Map();
-function oppHeadCv(lk){const id=JSON.stringify([lk.skin,lk.skin2,lk.hair,lk.style,lk.girl,lk.acc||{}]);let cv=OPP_HEAD.get(id);if(cv)return cv;
-  cv=document.createElement('canvas');cv.width=160;cv.height=130;const c=cv.getContext('2d',{willReadFrequently:true}),cx=80,hy=50,r=40,OLc='#14182a';c.lineJoin='round';c.lineCap='round';
+// Draw the face on the same canvas as the helmet. An evicted offscreen
+// portrait used to leave an empty helmet even after the field recovered.
+function oppHead(lk,x,y,rr){
+  ctx.save();
+  try{
+    ctx.translate(x,y);
+    ctx.scale(rr/40,rr/40);
+    drawOppPortrait(ctx,lk);
+  }finally{ctx.restore();}
+}
+function drawOppPortrait(c,lk){
+  const cx=0,hy=0,r=40,OLc='#14182a';c.lineJoin='round';c.lineCap='round';
   c.fillStyle=lk.skin;c.strokeStyle=OLc;c.lineWidth=3;c.beginPath();c.moveTo(cx-r*.38,hy+r*.6);c.lineTo(cx+r*.38,hy+r*.6);c.lineTo(cx+r*.42,hy+r*1.2);c.lineTo(cx-r*.42,hy+r*1.2);c.closePath();c.fill();c.stroke();
   // 头
   c.fillStyle=lk.skin;c.lineWidth=3;c.strokeStyle=OLc;
@@ -5290,8 +5298,7 @@ function oppHeadCv(lk){const id=JSON.stringify([lk.skin,lk.skin2,lk.hair,lk.styl
   ridersFace(c,cx,hy,r,lk,true);
   if(lk.style!==0)hairFront(c,lk,cx,hy-r*.13,r,OLc);
   accCard(c,lk,cx,hy,r);
-  if(OPP_HEAD.size>=32)OPP_HEAD.clear();OPP_HEAD.set(id,cv);return cv;}
-function oppHead(lk,x,y,rr){const s2=rr/40;ctx.drawImage(oppHeadCv(lk),x-80*s2,y-50*s2,160*s2,130*s2);}
+}
 function drawOppBatter(o){
   o=o||{};const bi=o.idx!=null?o.idx:((PM.batIdx-1)%9+9)%9,lk=batterLook(OPP_LOOK[bi]||OPP_TEAM+'#'+bi),HK=KID*(lk.h||1),WS=lk.w||1,SKN=lk.skin;
   const sg=o.sg||PM.bh,ox=o.ox||0,oz=o.oz||0,walking=o.wph!=null,K=pal(false),z=0,Q=(x,y)=>pp(sg*x+ox,y*HK+(walking?Math.abs(Math.sin(o.wph))*.12:0),z+oz),k=Q(0,0).k,t=walking?-1:PM.swingT,sw=t<0?0:Math.min(1,t/.16);
