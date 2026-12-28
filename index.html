@@ -1768,10 +1768,116 @@ const seasons={
  fall:['#99934e','#827942','#763f2e','#bb6232','#edac41','#86b6d7','#ffdfb5'],
  winter:['#929165','#747b55','#394e41','#586e50','#829161','#92b1c9','#e2e8e4']
 };
-function choosePark(match){
+// Hart Mustang Field: fixed landmarks, projected from the same world as the wall.
+function hartField(){
+  const p={community:true,hart:true,evening:true,seed:2717,grass:'#436d39',rough:'#335437',
+    clay:'#bc9868',shade:'#94714f',track:'#37542f',wall:'#183b40',trim:'#c7b887',
+    chalk:'#fff4da',sky:'#233c79',haze:'#c16d79',patches:[],restoreArt(){}};
+  const r=seeded(p.seed);
+  for(let i=0;i<175;i++){
+    const x=r()*158-79,y=r()*145;
+    if(Math.abs(x)>y||Math.hypot(x,y-60)>91)continue;
+    const w=1+r()*8,h=.25+r()*2;
+    p.patches.push({points:[[x-w,y],[x-w*.3,y-h],[x+w,y-.4*h],[x+w*.6,y+h],[x,y+h*.6]],color:i%3?'#55322017':'#ffe5a524'});
+  }
+  return p;
+}
+function hartSky(g,h){
+  const grad=g.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0,'#1d3975');grad.addColorStop(.48,'#534b78');grad.addColorStop(.84,'#9b536c');grad.addColorStop(1,'#e37c76');
+  g.fillStyle=grad;g.fillRect(0,0,W,h);
+  const glow=g.createRadialGradient(130,h*.88,3,130,h*.88,350);
+  glow.addColorStop(0,'#ff9e73ed');glow.addColorStop(.47,'#fa5e685a');glow.addColorStop(1,'#ff786000');
+  g.fillStyle=glow;g.fillRect(0,0,W,h);
+  const r=seeded(63);
+  for(let i=0;i<54;i++){
+    const x=r()*W,y=(.18+r()*.75)*h,w=40+r()*222;
+    g.fillStyle=i%3?'#322e5d21':'#ffadb232';g.beginPath();g.moveTo(x-w,y+9);
+    g.quadraticCurveTo(x,y-12*r(),x+w,y-7);g.quadraticCurveTo(x,y+6,x-w,y+9);g.fill();
+  }
+  for(let j=0;j<2;j++){
+    g.fillStyle=j?'#191f34':'#37304d';g.beginPath();g.moveTo(0,h);
+    for(let x=0;x<=W;x+=15)g.lineTo(x,h-8+j*6-5*Math.sin(x*.024)-x*.014-r()*4);
+    g.lineTo(W,h);g.fill();
+  }
+}
+function hartOutfield(g,project){
+  g.save();
+  const stroke=(a,b,width,color='#252638')=>{
+    g.beginPath();g.moveTo(a.X,a.Y);g.lineTo(b.X,b.Y);g.strokeStyle=color;g.lineWidth=width;g.stroke();
+  };
+  const towers=[[-307,510],[-247,519]];
+  for(const [x,y] of towers){
+    const q=(u,z)=>project(x+u,y,z);
+    for(const s of [-1,1]){
+      stroke(q(15*s,0),q(2*s,142),1.6);
+      for(let i=0;i<9;i++)stroke(q(s*(15-i*1.42),i*15),q(-s*(13.58-i*1.42),(i+1)*15),.8);
+      for(const z of [95,116,136]){
+        stroke(q(0,z+6),q(18*s,z),1.1);stroke(q(18*s,z),q(0,z),1);stroke(q(17*s,z),q(17*s,z-7),1.5);
+        const a=q(17*s,z-7);stroke(a,{X:a.X-460,Y:a.Y-114},.8,'#201f3359');
+      }
+    }
+  }
+  const rand=seeded(9);
+  for(let i=0;i<=80;i++){
+    const t=(i-40)*.029,d=wallD(t)+43+rand()*43,x=d*Math.sin(t),y=d*Math.cos(t);
+    const a=project(x,y,0),b=project(x,y,14+rand()*10);
+    if(a.X<-100||a.X>W+100||a.Y<0)continue;
+    const radius=a.k*13;
+    g.fillStyle='#192523';g.fillRect(a.X-a.k,b.Y,2*a.k,Math.max(1,a.Y-b.Y));
+    g.fillStyle=i%2?'#17272c':'#203232';g.beginPath();
+    for(let j=0;j<5;j++){
+      const ox=b.X+radius*Math.sin(i*7+j*3)*.66,oy=b.Y+radius*Math.cos(i*3+j*4)*.65;
+      g.moveTo(ox+radius,oy);g.ellipse(ox,oy,radius,radius*.86,0,0,7);
+    }
+    g.fill();
+  }
+  for(const t of [-.75,-.42,-.14,.31,.68]){
+    const d=wallD(t)+19,x=d*Math.sin(t),y=d*Math.cos(t);
+    const a=project(x,y,0),b=project(x,y,Math.abs(t)<.2?60:73);
+    if(b.X<-100||b.X>W+100||a.Y<0)continue;
+    const k=b.k;
+    stroke(a,b,Math.max(1.4,k),'#252332');
+    g.fillStyle='#171d2c';g.fillRect(b.X-12*k,b.Y-2*k,24*k,5*k);
+    const light=g.createRadialGradient(b.X,b.Y,0,b.X,b.Y,25*k);
+    light.addColorStop(0,'#fffeddbc');light.addColorStop(1,'#ffdfa800');
+    g.fillStyle=light;g.fillRect(b.X-25*k,b.Y-25*k,50*k,50*k);
+    g.fillStyle='#fffef1';
+    for(let j=-3;j<=3;j+=2){g.beginPath();g.arc(b.X+j*3*k,b.Y,k*2.3,0,7);g.fill();}
+  }
+  g.restore();
+}
+function hartBackstop(g,wb){
+  g.save();
+  // Clubhouse balcony, wire backstop and stitched teal pads.
+  g.fillStyle='#cf9876';g.fillRect(0,0,W,wb);
+  g.fillStyle='#272536';g.fillRect(0,0,W,10);
+  for(const x of [110,388,708]){
+    g.fillStyle='#283243';g.fillRect(x,6,100,66);
+    g.fillStyle='#8b9eb6';
+    for(let i=0;i<2;i++)for(let j=0;j<2;j++)g.fillRect(x+5+46*i,12+29*j,42,25);
+  }
+  g.fillStyle='#343039';for(let x=0;x<W;x+=13)g.fillRect(x,44,2,42);
+  g.fillRect(0,41,W,5);g.fillRect(0,78,W,9);
+  g.fillStyle='#b6aa8d';g.fillRect(0,87,W,wb-87);
+  for(let y=90;y<wb;y+=14){g.fillStyle='#74695466';g.fillRect(0,y,W,1);}
+  g.strokeStyle='#31313b55';g.lineWidth=.9;g.beginPath();
+  for(let x=-200;x<W+200;x+=12){g.moveTo(x,0);g.lineTo(x+wb,wb);g.moveTo(x,0);g.lineTo(x-wb,wb);}g.stroke();
+  g.fillStyle='#4e4a40';for(const x of [45,451,853])g.fillRect(x,0,6,wb);
+  const pad=g.createLinearGradient(0,wb-95,0,wb);
+  pad.addColorStop(0,'#237e80');pad.addColorStop(1,'#125756');
+  for(let x=0;x<W;x+=75){
+    g.fillStyle=pad;g.fillRect(x,wb-95,75,96);g.fillStyle='#0c4248';g.fillRect(x,wb-95,2,95);
+    g.fillStyle='#ffffff28';g.fillRect(x+2,wb-94,2,94);
+  }
+  g.fillStyle='#ffffffcb';g.font='italic 900 18px system-ui';g.textAlign='center';
+  g.fillText('HART MUSTANG FIELD',308,wb-40);g.restore();
+}
+function choosePark(match,home=false){
   const tournament=match&&tourCur&&TOUR;
   const final=tournament&&TOUR.stage==='bracket'&&Object.values(TOUR.br).some(b=>b.rounds.at(-1).includes(tourCur));
   if(final)return PARK_SKINS.classic;
+  if((!match&&parkKey==='hart')||(match&&home&&Math.random()<.5))return hartField();
   if(Object.hasOwn(PARK_SKINS,parkKey))return PARK_SKINS[parkKey];
   const seed=(Math.random()*4294967296)>>>0,r=seeded(seed),pick=a=>a[Math.floor(r()*a.length)];
   const theme=tournament?TOUR.short:'';
@@ -1979,10 +2085,25 @@ function drawPark(g,project,view){
   fill(track,PARK.track);fill(infieldArc,PARK.clay);
   g.restore();
   for(const strip of aprons)fill(strip,PARK.clay);
+  if(PARK.hart){
+    // Rounded foul-side apron stops behind home, leaving room for the backstop.
+    const apron=Array.from({length:25},(_,i)=>{
+      const a=Math.PI*(.75+i*.5/24);
+      return [Math.sin(a)*22,Math.cos(a)*22];
+    });
+    g.save();path(infieldArc);g.clip();
+    const dirt=[[-115,160],[115,160],[115,80],...apron,[-115,80]];
+    fill(dirt,PARK.clay);path(dirt);g.clip();
+    const a=project(0,65,0);
+    const glow=g.createRadialGradient(a.X,a.Y,0,a.X,a.Y,Math.max(1,90*a.k));
+    glow.addColorStop(0,'#ffebb730');glow.addColorStop(1,'#492e2b22');
+    g.fillStyle=glow;g.fillRect(0,0,W,H);g.restore();
+  }else{
   fill(turf,PARK.grass);
   g.save();path(turf);g.clip();
   for(const strip of stripes.slice(0,5))fill(strip,PARK.synthetic?'#a6faaa2b':PARK.community?'#e1e7860b':'#ceffad16');
   g.restore();
+  }
   for(const circle of cutouts){
     const p=project(...circle[0],0);
     const paint=g.createLinearGradient(0,p.Y-5,0,p.Y+Math.max(6,p.k*2));
@@ -2056,7 +2177,10 @@ function drawFieldBG(){
   if(hz>0){let gr=g.createLinearGradient(0,Math.min(hz,0)-60,0,Math.max(hz,40));gr.addColorStop(0,PARK.sky);gr.addColorStop(1,PARK.haze);g.fillStyle=gr;g.fillRect(0,0,W,H);}else{g.fillStyle=PARK.rough;g.fillRect(0,0,W,H);}
   g.fillStyle=PARK.rough;g.fillRect(0,Math.max(0,hz),W,H);
 
-  if(PARK.community){
+  if(PARK.hart){
+    if(hz>0)hartSky(g,hz);
+    hartOutfield(g,fs3);
+  }else if(PARK.community){
     if(hz>0)localSky(g,hz);
     neighborhood(g,fs3);
   }else{
@@ -3074,7 +3198,10 @@ function cUpdate(dt){
 
 function buildBgC(g){
   let gr=g.createLinearGradient(0,0,0,150);gr.addColorStop(0,PARK.sky);gr.addColorStop(1,PARK.haze);g.fillStyle=gr;g.fillRect(0,0,W,150);
-  if(PARK.community){
+  if(PARK.hart){
+    hartSky(g,HOR+5);
+    hartOutfield(g,(x,y,z)=>prj(x,z,PD+y));
+  }else if(PARK.community){
     localSky(g,HOR+5);
     neighborhood(g,(x,y,z)=>prj(x,z,PD+y));
   }else{
@@ -5283,8 +5410,11 @@ function pmKey(code){if(code==='KeyQ'){pmPickoff();return true;}if(code==='KeyV'
 /* ---- 画面 ---- */
 function buildBgP(g){
 
+  const wb=pp(0,0,-30).Y;
+  if(PARK.hart)hartBackstop(g,wb);
+  else{
   if(PARK.community){
-    const h=pp(0,0,-30).Y;
+    const h=wb;
     localSky(g,h);
     const r=seeded(PARK.seed+2);
     for(let i=-1;i<10;i++){
@@ -5300,7 +5430,7 @@ function buildBgP(g){
   {const wt0=pp(0,3,-30).Y;for(let i=0;i<1400;i++){g.fillStyle=cols[(Math.random()*cols.length)|0];const x=rnd(0,W),y=rnd(0,wt0-4);g.fillRect(x,y,3,3);}}
   }
   // 挡球网后墙
-  const wb=pp(0,0,-30).Y,wt=pp(0,PARK.community?1:3,-30).Y;g.fillStyle=PARK.wall;g.fillRect(0,wt,W,wb-wt+2);g.fillStyle=PARK.trim;g.fillRect(0,wt,W,2);
+  const wt=pp(0,PARK.community?1:3,-30).Y;g.fillStyle=PARK.wall;g.fillRect(0,wt,W,wb-wt+2);g.fillStyle=PARK.trim;g.fillRect(0,wt,W,2);
   g.strokeStyle='#ffffff22';g.lineWidth=1;for(let x=0;x<W;x+=6){g.beginPath();g.moveTo(x,0);g.lineTo(x,wt);g.stroke();}for(let y=0;y<wt;y+=6){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
   if(PARK.community){
     g.fillStyle='#283a35';for(const x of [80,340,740])g.fillRect(x,0,5,wb);
@@ -5312,6 +5442,7 @@ function buildBgP(g){
     g.fillStyle=PARK.trim;g.fillRect(W*(f-.095),wt+(wb-wt)*.76,W*.19,2);
   }
   g.restore();
+  }
   }
   // 地面
   g.fillStyle=PARK.rough;g.fillRect(0,wb,W,H-wb);
@@ -5604,7 +5735,7 @@ function showVS(){
   ov.style.setProperty('--c1',c1+'cc');ov.style.setProperty('--c2',cOpp+'cc');
   ov.innerHTML='<div class="half top"><div class="row">'+top+'</div></div>'+
     '<div class="half bot"><div class="row">'+bot+'</div></div>'+
-    '<div class="mid"><div class="tname l">ROUGH RIDERS</div><div class="vs">VS</div><div class="tname r">'+esc(String(OPP_TEAM).toUpperCase())+'</div></div><div class="skip">'+Z('点一下跳过','Tap to skip')+'</div>';
+    '<div class="mid"><div class="tname l">ROUGH RIDERS</div><div class="vs">VS</div><div class="tname r">'+esc(String(OPP_TEAM).toUpperCase())+'</div></div><div class="skip">'+(PARK.hart?'HART MUSTANG FIELD · ':'')+Z('点一下跳过','Tap to skip')+'</div>';
   {const cvs=ov.querySelectorAll('canvas');por.forEach(([cd,rr],i)=>{try{cardPortrait(cvs[i],cd,cardPal(rr?-1:OPP_IDX),rr);}catch(e){}});}
   ov.classList.remove('out');ov.hidden=false;VS_ON=true;try{sfx.cheer&&sfx.cheer(true);}catch(e){}
   const done=()=>{if(!VS_ON)return;VS_ON=false;ov.classList.add('out');setTimeout(()=>{ov.hidden=true;ov.classList.remove('out');},340);};
@@ -5616,6 +5747,7 @@ function gameStart(){
   if(leaguePlaying){
     GAME.league=true;GAME.away=(league.weeks[league.week]||league.final).away;
   }
+  PARK=choosePark(true,!GAME.away);invalidatePark();
   {const lo=ROSTER.slice();for(let k=lo.length-1;k>0;k--){const j=(Math.random()*(k+1))|0;[lo[k],lo[j]]=[lo[j],lo[k]];}GAME.lo=lo;}
   score=0;combo=0;errors=0;catches=0;fx=[];texts=[];startHalf();showVS();
 }
@@ -5919,7 +6051,7 @@ $('moreTrials').onclick=()=>{toMenu();showTrials();};
 function start(m){playSession++;practicePlay=null;$('redoPlay').hidden=true;BW=BW_key=BW_last=SO=null;WALK_OUT=false;drill=null;$('moreTrials').hidden=true;document.querySelector('.stats').style.visibility='';
   document.querySelector('.stats').style.visibility='';
   $('againBtn').textContent='再来一局';if(m)entry=m;$('menu').hidden=true;$('over').hidden=true;audio();
-  PARK=choosePark(entry==='game');invalidatePark();
+  if(entry!=='game'){PARK=choosePark(false);invalidatePark();}
   if(entry==='game'){GAME={};loadBest();gameStart();state='play';return;}
   GAME=null;mode=entry;loadBest();reset();state='play';CLUTCH=0;if(mode==='pitch')pmPick(false);else $('pickP').hidden=true;
   $('diveBtn').textContent=mode==='fly'?'飞扑':mode==='bat'?'挥棒':mode==='pitch'?'投球':'接！';$('diveBtn').setAttribute('aria-label',$('diveBtn').textContent);$('hint').textContent=HINTS[mode];hud();
@@ -6391,6 +6523,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-28',['RR 主场有一半机会在 Hart Mustang Field 比赛，锦标赛决赛仍在专业球场举行。'],['RR home games have a 50% chance of playing at Hart Mustang Field. Tournament finals stay at the stadium.']],
   ['2026-12-28',['近距离判罚回放：冲刺、滑垒与触杀连贯衔接，接近触垒时镜头推近并减速'],['Close plays: tracked sprints, continuous slides and sweeping tags, with a slow push-in at contact.']],
   ['2026-12-28',['天空开阔的社区球场改用暮色或夜空，打击时来球加深色轮廓','投球模式主审举拳判好球，三振时再挥拳出局'],['Open-sky parks use dusk or night lighting. Pitches have a dark outline when batting.','The plate umpire signals strikes with a raised fist and punches out strikeouts.']],
   ['2026-12-28',['社区球场随机组合四季草色、红土、灰土、人工草皮、树木、住宅与停车场。锦标赛各组决赛回到专业球场。'],['Community parks mix seasonal grass, dirt, turf and neighborhood scenery. Each tournament bracket final returns to the stadium.']],
