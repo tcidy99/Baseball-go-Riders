@@ -872,7 +872,7 @@ function camUpdate(dt){
   const k=Math.min(1,dt*2.4);CAM.zoom=L(CAM.zoom||1,zt,Math.min(1,dt*(zt<1?1.5:1.8)));camSet(L(CAM.tx,px,k),L(CAM.ty,py,k));
   void 0;
 }
-const BASE=[[0,0],[63.64,63.64],[0,127.28],[-63.64,63.64],[0,0]],MOUND=[0,60.5];
+const HALF=90/Math.SQRT2,BASE=[[0,0],[HALF,HALF],[0,2*HALF],[-HALF,HALF],[0,0]],MOUND=[0,60.5];
 const BNAME=['本垒','一垒','二垒','三垒','本垒'];
 // 10U 少棒尺寸：场内坐标单位 u = 2/3 英尺（垒间 90u = 60 英尺），所以跑速 23u/s≈15 ft/s、传球 125u/s≈57 mph 都是小朋友的水平
 const FT=2/3,ftOf=u=>Math.round(u*FT),KMPH=.55,mphOf=m=>Math.round(m*KMPH); // 显示用：英尺、10U 的球速（mph）
@@ -1501,7 +1501,7 @@ function landFly(b){
   // 落地：变成弹跳的滚地球，跑者全部推进
   const kv=b.type==='line'?.66:.55,vx=(b.lx-b.sx)/b.T*kv,vy=(b.ly-b.sy)/b.T*kv; // 落地后继续往前弹滚
   D.ball={type:'ground',st:'ground',x:b.lx,y:b.ly,z:0,vx,vy};
-  const s=fs(b.lx,b.ly);say(s.X,s.Y-30,b.wall?'打到墙上了！':'安打','#ff9b8f',22);burst(s.X,s.Y,'#c08552',10);
+  const s=fs(b.lx,b.ly);say(s.X,s.Y-30,b.wall?'打到墙上了！':'安打','#ff9b8f',22);burst(s.X,s.Y,PARK.clay,10);
   D.runners.forEach(r=>{if(r.state==='wait'){if(D.ifr)r.forced=false;if(r.forced||shouldGo(r,D.ai&&mode==='bat'?.76:.95))go(r);else backToBag(r,'hold');}});
   revStopOnDrop(D.ai&&mode==='bat'?.76:.95);forceAdvanceOnDrop();
   selectCtrl();assignCover();
@@ -1736,6 +1736,137 @@ function dPointer(X,Y){ // 返回 true 表示点中了传球目标
 function fpoly(g,pts){g.beginPath();pts.forEach(([x,y],i)=>{const s=fs(x,y);i?g.lineTo(s.X,s.Y):g.moveTo(s.X,s.Y);});g.closePath();}
 function ring(cx,cy,R,n){const a=[];for(let i=0;i<=(n||48);i++){const t=i/(n||48)*Math.PI*2;a.push([cx+Math.cos(t)*R,cy+Math.sin(t)*R]);}return a;}
 function wallPts(off,n){const a=[];for(let i=0;i<=(n||60);i++){const t=-Math.PI/4+i/(n||60)*Math.PI/2,d=wallD(t)+off;a.push([Math.sin(t)*d,Math.cos(t)*d]);}return a;}
+// Ballpark coordinates: origin at the rear tip of home, +x toward first.
+// Skins change materials only. Add a palette below and use ?park=key.
+const PARK_SKINS={
+  classic:{grass:'#398748',rough:'#307341',clay:'#c88958',shade:'#aa6744',track:'#b47449',
+    wall:'#192f50',trim:'#bbef46',seats:'#203454',sky:'#71b9ec',haze:'#e3f6ff',chalk:'#fffdf4',brand:'ROUGH RIDERS'},
+  sunset:{grass:'#357d69',rough:'#235d52',clay:'#d78b64',shade:'#aa5744',track:'#b96349',
+    wall:'#402945',trim:'#ffb354',seats:'#392841',sky:'#9c799f',haze:'#ffcf94',chalk:'#fff7df',brand:'SUNSET PARK'}
+};
+const parkKey=new URLSearchParams(location.search).get('park');
+const PARK=Object.hasOwn(PARK_SKINS,parkKey)?PARK_SKINS[parkKey]:PARK_SKINS.classic;
+const PLATE=17/12, BAG_SIDE=15/12, BOX_IN=PLATE/2+.5;
+const rectXY=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
+const fieldEdge=wallPts(0),fairShape=[[0,0],...fieldEdge];
+const infieldArc=ring(0,MOUND[1],95,96);
+const turfInset=8*Math.SQRT2;
+const turf=BASE.slice(0,4).map(([x,y])=>[x*(HALF-turfInset)/HALF,HALF+(y-HALF)*(HALF-turfInset)/HALF]);
+const bags=[1,2,3].map(i=>{
+  // First and third sit wholly inside the foul lines; second straddles the vertex.
+  const [x,y]=BASE[i],a=BAG_SIDE/Math.SQRT2,cx=x-Math.sign(x)*a;
+  return [[cx-a,y],[cx,y+a],[cx+a,y],[cx,y-a]];
+});
+const cutouts=[ring(0,0,13,64),ring(0,MOUND[1],9,64),...BASE.slice(1,4).map(([x,y])=>ring(x,y,7,32))];
+// Along the two foul lines, v is distance into foul territory.
+function sideline(sign,u,v){return [sign*(u+v)/Math.SQRT2,(u-v)/Math.SQRT2];}
+const aprons=[-1,1].map(s=>[[0,-1],[90,-1],[90,5],[0,5]].map(([u,v])=>sideline(s,u,v)));
+const stripes=Array.from({length:11},(_,i)=>rectXY(-240,i*30,240,i*30+15));
+const track=fieldEdge.concat(wallPts(-15).reverse());
+const plate=[[-PLATE/2,PLATE],[PLATE/2,PLATE],[PLATE/2,PLATE/2],[0,0],[-PLATE/2,PLATE/2]];
+const boxes=[-1,1].map(s=>rectXY(s*BOX_IN,PLATE/2-3,s*(BOX_IN+4),PLATE/2+3));
+const rubber=rectXY(-1,MOUND[1],1,MOUND[1]+.5);
+// Clip polygons before perspective division. Behind-camera vertices must not
+// be clamped to a fixed depth (that bends the chalk and the grass edges).
+function clipPark(points,dist){
+  if(!dist)return points;
+  const out=[];let a=points[points.length-1],da=dist(a);
+  for(const b of points){
+    const db=dist(b);
+    if((da>=0)!==(db>=0)){
+      const u=da/(da-db);out.push([L(a[0],b[0],u),L(a[1],b[1],u)]);
+    }
+    if(db>=0)out.push(b);
+    a=b;da=db;
+  }
+  return out;
+}
+function drawPark(g,project,view){
+  const close=view==='plate',reverse=view==='mound';
+  const near=close?([x,y])=>PD+y-1:reverse?null:([x,y])=>
+    (x-CAM.C[0])*CAM.f[0]+(y-CAM.C[1])*CAM.f[1]-CAM.C[2]*CAM.f[2]-8;
+  function path(points,z=0){
+    g.beginPath();let first=true;
+    for(const [x,y] of clipPark(points,near)){
+      const p=project(x,y,z);
+      if(first)g.moveTo(p.X,p.Y);else g.lineTo(p.X,p.Y);
+      first=false;
+    }
+    g.closePath();
+  }
+  function fill(points,color,z){path(points,z);g.fillStyle=color;g.fill();}
+  function line(a,b,color,width){
+    const pts=clipPark([a,b],near);if(pts.length<2)return;
+    const p=project(...pts[0],0),q=project(...pts[1],0);
+    g.beginPath();g.moveTo(p.X,p.Y);g.lineTo(q.X,q.Y);
+    g.lineWidth=width;g.strokeStyle=color;g.stroke();
+  }
+  g.save();g.lineJoin='round';g.lineCap='butt';
+  if(close){
+    // Pad the ground behind the wall to cover the foul-side corners.
+    fill(rectXY(-500,-120,500,335),PARK.rough);
+  }
+  fill(fairShape,PARK.grass);
+  g.save();path(fairShape);g.clip();
+  for(const strip of stripes)fill(strip,'#ceffad16');
+  fill(track,PARK.track);fill(infieldArc,PARK.clay);
+  g.restore();
+  for(const strip of aprons)fill(strip,PARK.clay);
+  fill(turf,PARK.grass);
+  g.save();path(turf);g.clip();
+  for(const strip of stripes.slice(0,5))fill(strip,'#ceffad16');
+  g.restore();
+  for(const circle of cutouts){
+    const p=project(...circle[0],0);
+    const paint=g.createLinearGradient(0,p.Y-5,0,p.Y+Math.max(6,p.k*2));
+    paint.addColorStop(0,PARK.clay);paint.addColorStop(1,PARK.shade);
+    fill(circle,paint);
+  }
+  if(reverse||close){
+    const rand=seeded(27);
+    for(const circle of cutouts.slice(0,2)){
+      g.save();path(circle);g.clip();
+      for(let i=0;i<3600;i++){g.fillStyle=i%2?'#56281130':'#ffebbc48';g.fillRect(rand()*W,rand()*H,1+rand()*2,1);}
+      g.restore();
+    }
+  }
+  // Leave the batter's boxes clear. Both rays end exactly at the foul poles.
+  for(const end of [fieldEdge[0],fieldEdge[fieldEdge.length-1]]){
+    const sign=Math.sign(end[0]),start=PLATE/2+3;
+    const w=.22*Math.SQRT2;
+    fill([[sign*start,start],[end[0],end[1]],[end[0]-sign*w,end[1]],[sign*(start-w),start]],PARK.chalk);
+    line([sign*start,start],end,PARK.chalk,1);
+  }
+  // Running lane from halfway to first, plus mirrored coach's boxes.
+  line(sideline(1,45,0),sideline(1,45,3),PARK.chalk,1);
+  line(sideline(1,45,3),sideline(1,90,3),PARK.chalk,1);
+  for(const side of [-1,1]){
+    const a=sideline(side,67,15),b=sideline(side,87,15);
+    line(a,b,PARK.chalk,1);line(a,sideline(side,67,23),PARK.chalk,1);
+    line(b,sideline(side,87,23),PARK.chalk,1);
+  }
+  for(const box of boxes){path(box);g.strokeStyle=PARK.chalk;g.lineWidth=view==='field'?1.15:2;g.stroke();}
+  for(const bag of bags)fill(bag,PARK.chalk);
+  fill(plate,PARK.chalk);fill(rubber,PARK.chalk);
+  if(!reverse){
+    const edge=fieldEdge.map(([x,y])=>project(x,y,0)),top=fieldEdge.map(([x,y])=>project(x,y,10));
+    g.beginPath();for(const p of edge.concat([...top].reverse()))g.lineTo(p.X,p.Y);
+    g.closePath();g.fillStyle=PARK.wall;g.fill();
+    g.beginPath();for(const p of top)g.lineTo(p.X,p.Y);
+    g.strokeStyle=PARK.trim;g.lineWidth=2;g.stroke();
+    for(const [x,y] of [fieldEdge[0],fieldEdge[fieldEdge.length-1]]){
+      const a=project(x,y,0),b=project(x,y,33);
+      g.beginPath();g.moveTo(a.X,a.Y);g.lineTo(b.X,b.Y);g.strokeStyle='#ffcf35';g.lineWidth=Math.max(2,a.k*.5);g.stroke();
+    }
+    g.fillStyle=PARK.chalk;g.textAlign='center';g.textBaseline='middle';
+    for(const t of [-.74,-.42,0,.42,.74]){
+      const d=wallD(t),p=project(Math.sin(t)*d,Math.cos(t)*d,5);
+      g.font='bold '+Math.max(7,Math.round(p.k*4))+'px system-ui';
+      g.fillText(String(Math.round(d*FT/5)*5),p.X,p.Y);
+    }
+  }
+  g.restore();
+}
 let CROWD=null;
 function buildBgF(){ // 看台观众：固定在世界坐标里，每帧投影
   if(CROWD)return;CROWD=[];const cols=['#f4f1e8','#e2412f','#1f5fbf','#ffd23f','#2a2a2a','#ffffff','#f08a5d'];
@@ -1743,37 +1874,18 @@ function buildBgF(){ // 看台观众：固定在世界坐标里，每帧投影
 }
 function drawFieldBG(){
   if(!CROWD)buildBgF();
-  const g=ctx,poly=(pts,z)=>{g.beginPath();pts.forEach(([x,y],i)=>{const s=fs3(x,y,z||0);i?g.lineTo(s.X,s.Y):g.moveTo(s.X,s.Y);});g.closePath();};
+  const g=ctx;
   // 天空
   const hz=fs3(CAM.tx,CAM.ty+6000,0).Y;
-  if(hz>0){let gr=g.createLinearGradient(0,Math.min(hz,0)-60,0,Math.max(hz,40));gr.addColorStop(0,'#7cc4ef');gr.addColorStop(1,'#d3ecf8');g.fillStyle=gr;g.fillRect(0,0,W,H);}else{g.fillStyle='#2f7a38';g.fillRect(0,0,W,H);}
-  // 地面（界外草地）
-  g.fillStyle='#2f7a38';poly([[-900,-30],[900,-30],[900,1200],[-900,1200]]);g.fill();
+  if(hz>0){let gr=g.createLinearGradient(0,Math.min(hz,0)-60,0,Math.max(hz,40));gr.addColorStop(0,PARK.sky);gr.addColorStop(1,PARK.haze);g.fillStyle=gr;g.fillRect(0,0,W,H);}else{g.fillStyle=PARK.rough;g.fillRect(0,0,W,H);}
+  g.fillStyle=PARK.rough;g.fillRect(0,Math.max(0,hz),W,H);
+
   // 看台（从墙顶一层层往上）
   const N=48,lo=[],hi=[];for(let i=0;i<=N;i++){const t=-Math.PI*.46+i/N*Math.PI*.92,d=wallD(t);lo.push(fs3(Math.sin(t)*d,Math.cos(t)*d,10));hi.push(fs3(Math.sin(t)*(d+100),Math.cos(t)*(d+100),105));}
-  g.fillStyle='#1e2d52';g.beginPath();lo.forEach((p,i)=>i?g.lineTo(p.X,p.Y):g.moveTo(p.X,p.Y));[...hi].reverse().forEach(p=>g.lineTo(p.X,p.Y));g.closePath();g.fill();
+  g.fillStyle=PARK.seats;g.beginPath();lo.forEach((p,i)=>i?g.lineTo(p.X,p.Y):g.moveTo(p.X,p.Y));[...hi].reverse().forEach(p=>g.lineTo(p.X,p.Y));g.closePath();g.fill();
   for(const c of CROWD){const p=fs3(c[0],c[1],c[2]);if(p.Y<-4||p.Y>H||p.X<-4||p.X>W+4)continue;const r=Math.max(1.2,p.k*1.1);g.fillStyle=c[3];g.fillRect(p.X,p.Y,r,r);}
-  g.save();g.beginPath();const fair=[[0,0],...wallPts(0)];poly(fair);g.clip();
-  g.fillStyle='#3f9147';g.fillRect(0,0,W,H);
-  for(let i=0;i<14;i++){g.fillStyle=i%2?'#ffffff0b':'#0000000d';poly([[-420,i*30],[420,i*30],[420,i*30+15],[-420,i*30+15]]);g.fill();}
-  g.fillStyle='#b9774a';g.beginPath();const o=wallPts(0),i_=wallPts(-15);o.forEach(([x,y],k)=>{const s=fs(x,y);k?g.lineTo(s.X,s.Y):g.moveTo(s.X,s.Y);});[...i_].reverse().forEach(([x,y])=>{const s=fs(x,y);g.lineTo(s.X,s.Y);});g.fill();
-  g.fillStyle='#c08552';poly(ring(0,60.5,95,72));g.fill();
-  g.restore();
-  g.fillStyle='#c08552';poly(ring(0,0,14,40));g.fill();
-  g.fillStyle='#3f9147';poly([[0,12],[56,62],[0,116],[-56,62]]);g.fill();
-  g.fillStyle='#c08552';poly(ring(0,60.5,9,32));g.fill();
-  [1,2,3].forEach(k=>{poly(ring(BASE[k][0],BASE[k][1],7,24));g.fill();});
-  // 外野墙
-  g.fillStyle='#1b2a4a';g.beginPath();wallPts(0).forEach(([x,y],k)=>{const s=fs3(x,y,0);k?g.lineTo(s.X,s.Y):g.moveTo(s.X,s.Y);});[...wallPts(0)].reverse().forEach(([x,y])=>{const s=fs3(x,y,10);g.lineTo(s.X,s.Y);});g.fill();
-  g.strokeStyle='#ffd23f';g.lineWidth=1.5;g.beginPath();wallPts(0).forEach(([x,y],k)=>{const s=fs3(x,y,10);k?g.lineTo(s.X,s.Y):g.moveTo(s.X,s.Y);});g.stroke();
-  g.fillStyle='#f4f7f2';g.textAlign='center';
-  [[-Math.PI/4+.03,''],[-.42,''],[0,''],[.42,''],[Math.PI/4-.03,'']].map(([t])=>[t,String(Math.round(wallD(t)*FT/5)*5)]).forEach(([t,lab])=>{const d=wallD(t),s=fs3(Math.sin(t)*d,Math.cos(t)*d,4.5);g.font='bold '+Math.round(Math.max(9,s.k*4))+'px system-ui';g.fillText(lab,s.X,s.Y+3);});
-  // 白线
-  g.strokeStyle='#ffffffdd';[-1,1].forEach(sg=>{const a=fs(0,0),b=fs(sg*233,233);g.lineWidth=Math.min(4,Math.max(1.5,fs(sg*120,120).k*.3));g.beginPath();g.moveTo(a.X,a.Y);g.lineTo(b.X,b.Y);g.stroke();});
-  g.strokeStyle='#ffffffaa';g.lineWidth=1.5;[[-5.2,-1.2],[1.2,5.2]].forEach(([a,b])=>{poly([[a,-3],[b,-3],[b,3],[a,3]]);g.stroke();});
-  g.fillStyle='#fff';[1,2,3].forEach(k=>{poly(ring(BASE[k][0],BASE[k][1],1.6,4));g.fill();});
-  poly([[-1,60.2],[1,60.2],[1,60.8],[-1,60.8]]);g.fill();
-  poly([[-.71,1.42],[.71,1.42],[.71,.71],[0,0],[-.71,.71]].map(([x,y])=>[x*1.6,y*1.6]));g.fill();
+  drawPark(g,fs3,'field');
+
 }
 // 队服配色：我方 = Rough Riders 10U（荧光绿球衣、藏青帽身+荧光绿帽檐、灰裤藏青饰条、藏青腰带和球袜）；对手 = 白底红色
 const PAL={us:{jer:'#8ef02b',jer2:'#6fcf1c',trim:'#1b2a4a',pants:'#b6bac1',cap:'#1b2a4a',bill:'#8ef02b',logo:'#8ef02b',helm:'#1b2a4a',sock:'#1b2a4a',num:'#1b2a4a',shoe:'#f6f6f2'},
@@ -1938,8 +2050,16 @@ function rpGlove(c,gx,gy,angle,ball){
   c.restore();
 }
 function rpPanel(x,y,w,h,title){ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,14);ctx.clip();
-  const g=ctx.createLinearGradient(0,y,0,y+h);g.addColorStop(0,'#2f7a3a');g.addColorStop(.62,'#3d8f45');g.addColorStop(.63,'#b9875a');g.addColorStop(1,'#a8784d');ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
+  const g=ctx.createLinearGradient(0,y,0,y+h);g.addColorStop(0,PARK.rough);g.addColorStop(.62,PARK.grass);g.addColorStop(.63,PARK.clay);g.addColorStop(1,PARK.shade);ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
   ctx.fillStyle='#0008';ctx.fillRect(x,y,w,30);ctx.fillStyle='#fff';ctx.font='bold 15px system-ui';ctx.textAlign='left';ctx.fillText(title,x+12,y+20);}
+// The two replay panels use the same side-on closeup of the touched base.
+function replayBag(x,y,base){
+  ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(x,y+5,39,6,0,0,7);ctx.fill();
+  const home=base===4,span=home?PLATE*42:BAG_SIDE*42;
+  ctx.fillStyle=home?PARK.chalk:'#cdc7bc';ctx.beginPath();
+  ctx.roundRect(x-span/2,y-4,span,home?5:10,2);ctx.fill();
+  ctx.fillStyle=PARK.chalk;ctx.beginPath();ctx.roundRect(x-span/2,y-5,span,6,2);ctx.fill();
+}
 function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
   const t0=Math.min(R.tr,R.tc)-.75,t1=Math.max(R.tr,R.tag?R.tt:R.tc)+.35,g=t0+(t1-t0)*u;
   const KR=pal(R.rUs),KF=pal(!R.rUs),bn=tr(BNAME[R.base]);
@@ -1949,7 +2069,7 @@ function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
   // 左：触垒
   rpPanel(38,PY,PW,PH,Z('① 脚碰到垒','① Foot hits the bag'));
   {const bagX=38+PW*.66,vR=RP_SPEED,reachX=RP_REACH,arrived=g>=R.tr,hx=bagX+26-reachX-(arrived?0:(R.tr-g)*vR);
-   ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(bagX+30,GY+6,46,7,0,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.roundRect(bagX-6,GY-6,72,13,3);ctx.fill();
+   replayBag(bagX+30,GY,R.base);
    if(R.tag&&g>R.tr-.3)rpSlide(ctx,bagX+18-Math.max(0,R.tr-g)*vR,GY,KR,R.num); // 触杀：滑进垒
    else rpRunner(ctx,hx,GY,KR,R.num,(g-R.tr)*RP_RATE+Math.PI/2,arrived);
    if(arrived){const k=Math.min(1,(g-R.tr)*6);ctx.strokeStyle='rgba(255,210,63,'+(1-k)+')';ctx.lineWidth=4;ctx.beginPath();ctx.arc(bagX+30,GY-2,16+30*k,0,7);ctx.stroke();
@@ -1958,7 +2078,7 @@ function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
   // 右：接球
   rpPanel(457,PY,PW,PH,R.tag?Z('② 接球后手套碰到跑者','② Catch, then the tag'):Z('② 手套接到球','② Ball hits the glove'));
   {const bagX=457+PW*(R.tag?.34:.18),k=Math.max(0,Math.min(1,(g-(R.tc-.7))/.7)),caught=g>=R.tc;
-   ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(bagX+30,GY+6,46,7,0,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.roundRect(bagX-6,GY-6,72,13,3);ctx.fill();
+   replayBag(bagX+30,GY,R.base);
    let tgt=null;
    if(R.tag){const vR=230,footX=t=>bagX+12-Math.max(0,R.tr-t)*vR; // 跑者滑进来的那只脚
      rpSlide(ctx,footX(g),GY,KR,R.num);
@@ -2202,7 +2322,7 @@ function dDraw(){
 }
 
 /* ================= 本垒捕手模式 ================= */
-const F=560,HOR=232,CAMH=2.4,PD=4,RD=43,ZD=4.7,PS=1.7,WU=1.25,REL=[-1.6*PS,.8+5.1*PS];
+const F=560,HOR=232,CAMH=2.4,PD=4,RD=PD+MOUND[1]-4,ZD=PD+PLATE/2,PS=1.7,WU=1.25,REL=[-1.6*PS,.8+5.1*PS];
 const ZL=-.71,ZR=.71,ZB=1.6,ZT=3.4;
 let bgC=null,C=null;
 function prj(x,y,d){const k=F/d;return{X:450+x*k,Y:HOR-(y-CAMH)*k,k};}
@@ -2400,7 +2520,7 @@ function cClose(){
   const p=C.p;
   if(C.phase==='fly'&&p&&!p.clicked&&!p.hit&&!p.dirt){p.clicked=true;p.dt=p.t-p.T;if(p.t>=p.T)resolvePitch();}
 }
-const BAG=[0,131.9],SS0=[-9,121];
+const BAG=[0,PD+BASE[2][1]],SS0=[-9,121];
 function cThrow(aim){
   const R=C.run;if(!C||C.phase!=='throw'||!R||R.phase!=='throw')return;
   const tp=prj(0,.5,BAG[1]);
@@ -2424,11 +2544,11 @@ function settleThrow(){
     R.res='out';combo++;let pts=300+Math.round(margin*700)+(R.tag<.1?100:0);
     let lab='盗垒刺杀！';if(R.ko){pts+=250;lab='三振双杀！';}
     pts=Math.round(pts*cMult());score+=pts;
-    setCall(lab,'#ffd23f');sfx.cheer(true);sfx.mitt(true);burst(tp.X,tp.Y,'#ffd23f',20);burst(tp.X+4,tp.Y+6,'#c08552',14);
+    setCall(lab,'#ffd23f');sfx.cheer(true);sfx.mitt(true);burst(tp.X,tp.Y,'#ffd23f',20);burst(tp.X+4,tp.Y+6,PARK.clay,14);
     say(450,560,R.acc+' · 转传 '+R.transfer.toFixed(2)+' 秒 · 早到 '+margin.toFixed(2)+' 秒  +'+pts,'#d2ff8f',20);
     C.bases[0]=0;gainOut();checkInning();
   }else{
-    R.res='safe';setCall('安全上垒','#ff9b8f');burst(tp.X,tp.Y+6,'#c08552',18);
+    R.res='safe';setCall('安全上垒','#ff9b8f');burst(tp.X,tp.Y+6,PARK.clay,18);
     say(450,560,R.acc+' · 转传 '+R.transfer.toFixed(2)+' 秒 · 慢了 '+(-margin).toFixed(2)+' 秒','#fff',20);
     C.bases=[0,1,C.bases[2]];
   }
@@ -2511,7 +2631,7 @@ function fvOut(r,k){
   else if(r.delayed){pts=300;lab=k===4?'本垒触杀！':'偷跑被抓！';}
   else{pts=400;lab=(k===1?'一':k===2?'二':'三')+'垒牵制出局！';}
   pts=Math.round(pts*cMult());score+=pts;setCall(lab,'#ffd23f');sfx.cheer(true);
-  const s=fs(BASE[k][0],BASE[k][1]);burst(s.X,s.Y,'#ffd23f',20);burst(s.X+4,s.Y+4,'#c08552',14);say(s.X,s.Y-60,'+'+pts,'#d2ff8f',22);
+  const s=fs(BASE[k][0],BASE[k][1]);burst(s.X,s.Y,'#ffd23f',20);burst(s.X+4,s.Y+4,PARK.clay,14);say(s.X,s.Y-60,'+'+pts,'#d2ff8f',22);
 }
 function fvUpdate(dt){
   const F=C.fv;if(!F)return;F.t+=dt;
@@ -2656,36 +2776,19 @@ function cUpdate(dt){
 }
 
 /* ---- 捕手视角背景 ---- */
-function gpoly(g,pts,fill){g.fillStyle=fill;g.beginPath();pts.forEach(([x,d],i)=>{const p=prj(x,0,Math.max(d,1.2));i?g.lineTo(p.X,p.Y):g.moveTo(p.X,p.Y)});g.closePath();g.fill();}
-function gcirc(cx,cd,R,n){const a=[];for(let i=0;i<=(n||48);i++){const t=i/(n||48)*Math.PI*2;a.push([cx+Math.cos(t)*R,cd+Math.sin(t)*R]);}return a;}
+
+
 function buildBgC(){
   bgC=bgC||document.createElement('canvas');bgC.width=W*scale*dpr;bgC.height=H*scale*dpr;
   const g=bgC.getContext('2d');g.scale(scale*dpr,scale*dpr);
-  let gr=g.createLinearGradient(0,0,0,150);gr.addColorStop(0,'#7cc4ef');gr.addColorStop(1,'#d3ecf8');g.fillStyle=gr;g.fillRect(0,0,W,150);
+  let gr=g.createLinearGradient(0,0,0,150);gr.addColorStop(0,PARK.sky);gr.addColorStop(1,PARK.haze);g.fillStyle=gr;g.fillRect(0,0,W,150);
   // 远处看台
-  g.fillStyle='#1e2d52';g.beginPath();g.moveTo(0,215);g.lineTo(0,120);g.quadraticCurveTo(450,92,W,120);g.lineTo(W,215);g.fill();
+  g.fillStyle=PARK.seats;g.beginPath();g.moveTo(0,215);g.lineTo(0,120);g.quadraticCurveTo(450,92,W,120);g.lineTo(W,215);g.fill();
   const cols=['#f4f1e8','#e2412f','#1f5fbf','#ffd23f','#2a2a2a','#f08a5d','#ffffff','#3aa36a'];
   for(let y=118;y<214;y+=6)for(let x=2+(y%12?3:0);x<W;x+=rnd(5,9)){const top=120-28*Math.sin(Math.PI*x/W);if(y<top+4)continue;if(Math.random()<.8){g.fillStyle=cols[(Math.random()*cols.length)|0];g.fillRect(x,y,2.4,2.4);}}
-  // 外野墙
-  g.fillStyle='#1b2a4a';g.fillRect(0,214,W,22);g.fillStyle='#8ef02b';g.fillRect(0,214,W,1.5);
-  g.fillStyle='#f4f7f2';g.font='bold 9px system-ui';g.textAlign='center';[[160,String(Math.round(wallD(.42)*FT/5)*5)],[450,String(Math.round(wallD(0)*FT/5)*5)],[740,String(Math.round(wallD(.42)*FT/5)*5)]].forEach(([x,t])=>g.fillText(t,x,229));
-  // 草坪（纵深条纹）
-  const ds=[400,240,170,128,100,80,66,55,46,38,31,25,20,16,12,9,6.5,4.5,3,2];
-  for(let i=0;i<ds.length-1;i++){const y0=HOR+CAMH*F/ds[i],y1=HOR+CAMH*F/ds[i+1];g.fillStyle=i%2?'#3f9147':'#378540';g.fillRect(0,y0,W,y1-y0+1);}
-  // 内野红土、草地、投手丘
-  gpoly(g,gcirc(0,64.5,95,80),'#c08552');
-  gpoly(g,[[0,4.7+14],[50,4.7+64],[0,4.7+114],[-50,4.7+64]],'#3f9147');
-  gpoly(g,gcirc(0,49,9,40),'#c08552');
-  gpoly(g,gcirc(0,4.7,13,48),'#c08552');
-  // 白线
-  g.strokeStyle='#ffffffdd';g.lineWidth=2;
-  [[63.6],[-63.6]].forEach(([x])=>{const a=prj(0,0,4.7),b=prj(x*1.6,0,4.7+63.6*1.6);g.beginPath();g.moveTo(a.X,a.Y);g.lineTo(b.X,b.Y);g.stroke();});
-  // 打击区框
-  g.lineWidth=2.5;[[-5.2,-1.2],[1.2,5.2]].forEach(([x0,x1])=>{g.beginPath();[[x0,2],[x1,2],[x1,8],[x0,8]].forEach(([x,d],i)=>{const p=prj(x,0,d);i?g.lineTo(p.X,p.Y):g.moveTo(p.X,p.Y)});g.closePath();g.stroke();});
-  // 二垒、投手板、本垒板
-  gpoly(g,[[-.7,131.2],[.7,131.2],[.7,132.6],[-.7,132.6]],'#fff');
-  gpoly(g,[[-1,46.6],[1,46.6],[1,47.2],[-1,47.2]],'#fff');
-  gpoly(g,[[-.71,5.42],[.71,5.42],[.71,4.71],[0,4],[-.71,4.71]],'#f7f7f2');
+  g.fillStyle=PARK.wall;g.fillRect(0,213,W,25);
+  drawPark(g,(x,y,z)=>prj(x,z,PD+y),'plate');
+
 }
 
 /* ---- 捕手视角绘制 ---- */
@@ -2859,7 +2962,7 @@ function pitcherPose(u,rel){
 }
 function drawPitcher(){
   const K=pal(mode!=='bat'),us=K===PAL.us;
-  const D=47,B=.8,u=C.phase==='windup'?Math.min(1,1-C.timer/WU):null;let P=pitcherPose(u,C.relT);
+  const D=PD+MOUND[1],B=.8,u=C.phase==='windup'?Math.min(1,1-C.timer/WU):null;let P=pitcherPose(u,C.relT);
   // 捕手要传二垒时，投手蹲下让出传球线
   if(C.run&&C.run.catchT&&C.run.t>=C.run.catchT){const R=C.run,k=R.phase==='done'?Math.max(0,1-(1.3-C.timer)/.6):Math.min(1,(R.t-R.catchT)/.18);P=blendPose(P,POSE.duck,ease(k));}
   // 投手画大 PS 倍（像转播镜头拉近），出手点 REL 与之对应
@@ -3319,10 +3422,10 @@ function drawBases(x,y,size,markers,goals=[]){
   ctx.strokeStyle='#627ba5';ctx.lineWidth=1.5;
   ctx.beginPath();ctx.moveTo(0,size);ctx.lineTo(size,0);ctx.lineTo(0,-size);ctx.lineTo(-size,0);ctx.closePath();ctx.stroke();
   for(let b=1;b<=3;b++){
-    ctx.save();ctx.translate(BASE[b][0]*size/63.64,size-BASE[b][1]*size/63.64);
+    ctx.save();ctx.translate(BASE[b][0]*size/HALF,size-BASE[b][1]*size/HALF);
     ctx.rotate(Math.PI/4);ctx.fillStyle=markers.includes(b)?'#ffd23f':'#324972';ctx.fillRect(-6,-6,12,12);ctx.restore();
   }
-  const mx=p=>p[0]*size/63.64,my=p=>size-p[1]*size/63.64;
+  const mx=p=>p[0]*size/HALF,my=p=>size-p[1]*size/HALF;
   ctx.lineCap='round';ctx.lineJoin='round';
   for(const g of goals){
     const end=g.path[g.path.length-1],prev=g.path[g.path.length-2],a=Math.atan2(my(end)-my(prev),mx(end)-mx(prev));
@@ -3332,7 +3435,7 @@ function drawBases(x,y,size,markers,goals=[]){
       const tx=mx(end)-Math.cos(a)*6,ty=my(end)-Math.sin(a)*6;ctx.fillStyle=g.col;ctx.beginPath();ctx.moveTo(tx+Math.cos(a)*4,ty+Math.sin(a)*4);ctx.lineTo(tx+Math.cos(a+2.4)*6,ty+Math.sin(a+2.4)*6);ctx.lineTo(tx+Math.cos(a-2.4)*6,ty+Math.sin(a-2.4)*6);ctx.fill();}
   }
   for(const p of markers)if(Array.isArray(p)){
-    ctx.beginPath();ctx.arc(p[0]*size/63.64,size-p[1]*size/63.64,4,0,2*Math.PI);
+    ctx.beginPath();ctx.arc(p[0]*size/HALF,size-p[1]*size/HALF,4,0,2*Math.PI);
     ctx.strokeStyle='#06132d';ctx.lineWidth=2.5;ctx.stroke();ctx.fillStyle='#fff';ctx.fill();
   }
   ctx.restore();
@@ -3398,11 +3501,12 @@ function drawRunners(){
       const lean=r.base===1?-.4:r.base===2?-.3:.4;drawRunner(p[0],p[1]+4.7,!!r.shuffle,lean,false,r.pl?r.pl[2]:'',baseAct(r,C.phase!=='fly'&&C.phase!=='result'));}
     return;}
   const cAct=i=>baseAct(CATCH_ACT[i],!C.run&&C.phase!=='fly'&&C.phase!=='result');
-  const b=C.bases,LEAD1=[55,76.8],LEAD2=[-7.1,124.8],LEAD3=[-57.2,61.9],R=C.run;
+  const lead=(i,u)=>[L(BASE[i][0],BASE[i+1][0],u),PD+L(BASE[i][1],BASE[i+1][1],u)];
+  const b=C.bases,LEAD1=lead(1,.135),LEAD2=lead(2,.11),LEAD3=lead(3,.1),R=C.run;
   // 游击手补位二垒
   if(R&&R.from===2){ // 盗三垒
     if(b[0])drawRunner(LEAD1[0],LEAD1[1],false,-.4);
-    const u=R.t<0?0:Math.min(1,R.t/R.R),x=L(LEAD2[0],-62,u),d=L(LEAD2[1],69.5,u);drawRunner(x,d,R.t>0&&u<1,.5,u>.88);
+    const u=R.t<0?0:Math.min(1,R.t/R.R),x=L(LEAD2[0],BASE[3][0],u),d=L(LEAD2[1],PD+BASE[3][1],u);drawRunner(x,d,R.t>0&&u<1,.5,u>.88);
     return;}
   if(R&&R.t>0&&(R.phase!=='done'||C.timer>0)){
     const u=Math.min(1,R.t/(R.R*.75)),x=L(SS0[0],-1.2,ease(u)),d=L(SS0[1],BAG[1]-1,ease(u));
@@ -3782,16 +3886,17 @@ function bSwing(){
 }
 // 击球后在打击画面里先看球飞出去的轨迹，再切到全场
 function bHitPos(H,t){
-  // 和打击画面同一比例（场景纵深压缩成约 0.64），高度也按同样比例，弧线才自然
-  const S=.64,sp=H.spec,y0=H.y0;let r,y;
+  // Match the field camera at landing while retaining the contact point.
+  const sp=H.spec,y0=H.y0;let r,y;
+
   if(sp.type==='ground'){
     r=Math.max(0,sp.v*t-10*t*t);
     const t1=Math.max(.06,y0/(sp.v*.18+20)); // 先往下砸地，再一跳一跳滚出去
     if(t<t1)y=y0*(1-t/t1);else{const k=t-t1,per=.22+k*.15;y=1.8*Math.exp(-k*2.2)*Math.abs(Math.sin(Math.PI*k/per));}
   }else{
-    const u=Math.min(1,t/sp.T);r=sp.d*(1-Math.pow(1-u,1.3));y=y0+(4*sp.h*u*(1-u)-y0*u)*S;
+    const u=Math.min(1,t/sp.T);r=sp.d*(1-Math.pow(1-u,1.3));y=y0+(4*sp.h*u*(1-u)-y0*u);
   }
-  return{x:H.x0+r*Math.sin(sp.a)*S,y:Math.max(.12,y),d:ZD+r*Math.cos(sp.a)*S};
+  return{x:H.x0*Math.max(0,1-r/30)+r*Math.sin(sp.a),y:Math.max(.12,y),d:PD+(ZD-PD)*Math.max(0,1-r/30)+r*Math.cos(sp.a)};
 }
 // 轨迹示踪线（像转播的击球轨迹特效）：在约 1.3 秒里把整条飞行弧线画出来，球在线头
 function bHitDur(H){const t=H.spec.type;return t==='ground'?1.25:t==='line'?1.0:1.35;}
@@ -3953,7 +4058,7 @@ function bDraw(){
     return;}
   const pan=B.pan||0,cz=B.cz||1,zm=(cz-1)/.75;ctx.save();
   if(B.impact&&B.impact.t<.3){const m=(B.impact.big?9:5)*B.impact.q*(1-B.impact.t/.3);ctx.translate(rnd(-m,m),rnd(-m,m));} // 画面震动
-  if(pan>.5||cz>1.002){ctx.fillStyle='#9fd0f2';ctx.fillRect(0,0,W,H);const fy=300+(205-300)*zm;ctx.translate(450,300+pan);ctx.scale(cz,cz);ctx.translate(-450,-fy);}
+  if(pan>.5||cz>1.002){ctx.fillStyle=PARK.sky;ctx.fillRect(0,0,W,H);const fy=300+(205-300)*zm;ctx.translate(450,300+pan);ctx.scale(cz,cz);ctx.translate(-450,-fy);}
   if(bgC)ctx.drawImage(bgC,0,0,W,H);
   bSync();drawRunners();drawPitcher();
   const z0=prj(ZL,ZT,ZD),z1=prj(ZR,ZB,ZD);ctx.strokeStyle='#ffffff40';ctx.lineWidth=2;ctx.setLineDash([8,6]);ctx.strokeRect(z0.X,z0.Y,z1.X-z0.X,z1.Y-z0.Y);ctx.setLineDash([]);
@@ -4878,42 +4983,24 @@ function pmKey(code){if(code==='KeyQ'){pmPickoff();return true;}if(code==='KeyV'
 function buildBgP(){
   bgP=bgP||document.createElement('canvas');bgP.width=W*scale*dpr;bgP.height=H*scale*dpr;
   const g=bgP.getContext('2d');g.scale(scale*dpr,scale*dpr);
-  const poly=(pts,y0)=>{g.beginPath();pts.forEach(([x,z],i)=>{const s=pp(x,y0||0,z);i?g.lineTo(s.X,s.Y):g.moveTo(s.X,s.Y);});g.closePath();};
+
   // 本垒后方看台
-  g.fillStyle='#1e2d52';g.fillRect(0,0,W,H);
+  g.fillStyle=PARK.seats;g.fillRect(0,0,W,H);
   const cols=['#f4f1e8','#e2412f','#1f5fbf','#ffd23f','#2a2a2a','#ffffff','#8ef02b'];
   {const wt0=pp(0,3,-30).Y;for(let i=0;i<1400;i++){g.fillStyle=cols[(Math.random()*cols.length)|0];const x=rnd(0,W),y=rnd(0,wt0-4);g.fillRect(x,y,3,3);}}
   // 挡球网后墙
-  const wb=pp(0,0,-30).Y,wt=pp(0,3,-30).Y;g.fillStyle='#1b2a4a';g.fillRect(0,wt,W,wb-wt+2);g.fillStyle='#8ef02b';g.fillRect(0,wt,W,2);
+  const wb=pp(0,0,-30).Y,wt=pp(0,3,-30).Y;g.fillStyle=PARK.wall;g.fillRect(0,wt,W,wb-wt+2);g.fillStyle=PARK.trim;g.fillRect(0,wt,W,2);
   g.strokeStyle='#ffffff22';g.lineWidth=1;for(let x=0;x<W;x+=6){g.beginPath();g.moveTo(x,0);g.lineTo(x,wt);g.stroke();}for(let y=0;y<wt;y+=6){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
   g.save();g.textAlign='center';g.textBaseline='middle';g.font='italic 900 '+(wb-wt)*.34+'px Arial';
   for(const f of [.355,.81]){
-    g.fillStyle='#ffffffbe';g.fillText('ROUGH RIDERS',W*f,(wb+wt)/2,W*.22);
-    g.fillStyle='#acfc36';g.fillRect(W*(f-.095),wt+(wb-wt)*.76,W*.19,2);
+    g.fillStyle='#ffffffbe';g.fillText(PARK.brand,W*f,(wb+wt)/2,W*.22);
+    g.fillStyle=PARK.trim;g.fillRect(W*(f-.095),wt+(wb-wt)*.76,W*.19,2);
   }
   g.restore();
   // 地面
-  g.fillStyle='#2f7a38';g.fillRect(0,wb,W,H-wb);
-  g.fillStyle='#3f9147';poly([[-90,90],[90,90],[0,-0.5]].map(([x,z])=>[x,z]));g.fill();
-  g.fillStyle='#c08552';const ring=(cx,cz,R)=>{const a=[];for(let i=0;i<=40;i++){const t=i/40*Math.PI*2;a.push([cx+Math.cos(t)*R,cz+Math.sin(t)*R]);}return a;};
-  g.save();
-  for(let x=-80;x<80;x+=16){
-    poly([[x,-30],[x+8,-30],[x+8,76],[x,76]]);g.fillStyle='#b3f07419';g.fill();
-  }
-  const grain=seeded(27);
-  for(const [z,rad] of [[0,13],[60.5,9]]){
-    g.save();poly(ring(0,z,rad));g.clip();
-    const center=pp(0,0,z),grad=g.createLinearGradient(0,center.Y-38,0,center.Y+46);
-    grad.addColorStop(0,'#ae6843');grad.addColorStop(.47,'#d69861');grad.addColorStop(1,'#bc7648');
-    g.fillStyle=grad;g.fillRect(0,0,W,H);
-    for(let i=0;i<2300;i++){g.fillStyle=i%2?'#6d321b36':'#ffe2ad61';g.fillRect(grain()*W,center.Y+grain()*120-60,1+grain()*3,1);}
-    g.restore();
-  }
-  g.restore();
-  g.strokeStyle='#ffffffdd';g.lineWidth=2;[[-1,1],[1,1]].forEach(([sg])=>{const a=pp(0,0,0),b=pp(sg*130,0,130); /* 边线从本垒往一垒、三垒方向（朝镜头这边）延伸 */g.beginPath();g.moveTo(a.X,a.Y);g.lineTo(b.X,b.Y);g.stroke();});
-  g.strokeStyle='#ffffffaa';[[1.2,5.2],[-5.2,-1.2]].forEach(([a,b])=>{poly([[a,-3],[b,-3],[b,3],[a,3]]);g.stroke();});
-  g.fillStyle='#f7f7f2';poly([[-.71,.71],[.71,.71],[.71,0],[0,-.71],[-.71,0]]);g.fill();
-  g.fillStyle='#fff';poly([[-1,60.2],[1,60.2],[1,60.8],[-1,60.8]],.8);g.fill();
+  g.fillStyle=PARK.rough;g.fillRect(0,wb,W,H-wb);
+  drawPark(g,(x,y,z)=>pp(-x,z,y),'mound');
+
 }
 function pmLine(pts,w,c){line3(pts,w,c);}
 function drawUmpCatcher(){
@@ -5001,7 +5088,7 @@ function drawOppBatter(o){
 function drawMoundPitcher(){
   const pl=PM.pitcher,h=PM.hand,K=pal(true);
   let u=null;if(PM.phase==='meter'){const M=PM.meter;u=M.power===null?Math.min(.45,M.m*.55):Math.min(.82,.45+(1-Math.max(0,M.m))*.42);}
-  const P=pitcherPose(u,PM.relT),J=a=>pp(-a[0]*h,a[1]+.8,60.5-a[2]),kz=a=>pp(0,0,60.5-a[2]).k,w=(a,f)=>Math.max(2,f*kz(a));
+  const P=pitcherPose(u,PM.relT),J=a=>pp(-a[0]*h,a[1]+.8,MOUND[1]-a[2]),kz=a=>pp(0,0,MOUND[1]-a[2]).k,w=(a,f)=>Math.max(2,f*kz(a));
   // 腿：灰裤（侧边藏青条）+ 藏青袜 + 白钉鞋
   const leg=(hipx,kn,ft)=>{const hp=J([P.hip[0]+hipx,P.hip[1],P.hip[2]]),kp=J(kn),fp=J(ft),sk={X:L(kp.X,fp.X,.45),Y:L(kp.Y,fp.Y,.45)};
     tLimb([hp,kp,sk],w(kn,.5),K.pants);tLimb([sk,fp],w(ft,.38),K.sock);
@@ -5932,6 +6019,8 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-28',['统一各视角的场地比例、垒包、投手板与界线，新增跑垒通道、教练区和界杆','在游戏网址末尾加 ?park=sunset 试用落日球场，去掉参数恢复经典球场'],
+    ['Shared field geometry across cameras, with a running lane, coach boxes and foul poles.','Add ?park=sunset to the game URL for Sunset Park. Remove the parameter for the classic field.']],
   ['2026-12-28',['打出安打后跑者不再一直招手：上垒举手庆祝一次就放下','垒上的跑者会随机做小动作：拍手干扰投手、双手举高、指休息区、拍头盔','跑垒途中按 F 会马上把目标垒退一个（到下一个垒停，或立刻掉头），按 G 加一个','跑者安全上垒后接着跑向下一个垒时，不再回放这个垒的慢镜头','左上角跑垒小图标显示每个跑者要去的垒：绿色箭头进垒，橙色箭头回垒，按 G / F 马上跟着变','球传回投手时如果还有人在跑，投手会继续传杀，不再无动于衷','加固画面重绘，减少背景消失的情况','全垒打变少：刚过墙的球改为打墙安打，安打数不变','守备员接球后要换手、抡臂才能传出去','全体冲 / 全体回的快捷键改为 G / F，右手可以一直拿鼠标','跑者起跑要加速，转向要先刹住','夹杀：跑者卡在两个垒之间时，守备员要追上他触杀，两头传球，跑者来回跑','跑垒教练模式：电脑照常自动跑，你可以随时喊某个跑者冲或回，也可以全体冲 / 全体回；顶部按钮可切回自动','点游戏标题查看版本说明'],
     ['After a hit the runner celebrates once instead of waving for the rest of the inning.','Runners on base now clap at the pitcher, raise both arms, point to the dugout or tap their helmet at random.','F now pulls a runner\'s destination back one base right away (stop at the next bag, or turn around); G adds one.','No more slow-mo replay for a base the runner reached safely and ran past.','The base icon in the top left now shows where each runner is headed: green arrows to advance, orange to return. It updates as you press G / F.','If a runner takes off while the ball is on its way back to the pitcher, the defense now goes after him.','Made screen redrawing sturdier to guard against the background disappearing.','Fewer home runs: balls that barely cleared the fence now hit off the wall, so they still count as hits.','Fielders need a moment to get the ball out of the glove and wind up before a throw.','All go / all back are now on G and F, so your right hand can stay on the mouse.','Runners speed up from a standstill and have to brake before turning around.','Rundowns: a runner caught between bases now has to be chased down and tagged, with throws back and forth.','Base-running coach mode: runners still run on their own, but you can send any runner or call him back at any time, or move everyone at once. The header button switches back to auto.','Tap the game title to read these release notes.']],
   ['2026-12-27',['8 个关键时刻挑战，可重试刷星；Riders 赛季：6 场常规赛加冠军赛，赛季经验小幅提升打击甜区','守备练习可重打刚才那一球','慢镜头里跑者的跑步动作修正，接手改为背对镜头','接捕模式显示对方实际球种，左上角垒包图上实时显示跑者'],
