@@ -20,3 +20,11 @@ The game starts in English. Use the 中文 button at the top to switch to Chines
 Settings and progress are saved in each player's own browser, so one player's changes don't affect anyone else.
 
 The page loads a font from Google Fonts. Offline, it falls back to a system font and the game still works.
+
+## Clutch challenges and season play
+
+Eight scenarios use the regular controls. Retry to improve your stars. In standard fielding practice, press R or tap Retry play before the next batter to repeat the hit with the previous score, outs and runners.
+
+Riders season includes six regular games and a championship for the two highest ranked teams. Other fixtures are simulated. The browser saves completed games and individual totals locally. Season XP increases the batting sweet spot by 1% per five XP, capped at 5%. Switching browsers or clearing site data can remove progress.
+
+New Riders rosters use the same default skin as Hudson. Player cards still support individual appearance edits.
