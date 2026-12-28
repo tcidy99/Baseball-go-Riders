@@ -2170,59 +2170,101 @@ function rpBody(c,K,x,y,sx,sy,num,helmet,turn=0){
   rpProfile(c,X,Y,K,look,helmet,turn>.5?-1:1,helmet?.13:.48*turn);
 }
 // One stride per 2π. The planted shoe travels back at the hip's forward speed.
-const RP_SPEED=230,RP_RATE=13,RP_REACH=24;
+const RP_SPEED=300,RP_RATE=15.5,RP_REACH=25;
 function replayFoot(u){
   const end=.38,off=RP_REACH-RP_SPEED*end*2*Math.PI/RP_RATE;
   if(u<=end)return [RP_REACH-RP_SPEED*u*2*Math.PI/RP_RATE,0];
   const t=(u-end)/(1-end),s=Math.sin(Math.PI*t);
   return [L(off,RP_REACH,t*t*(3-2*t))-13*Math.sin(2*Math.PI*t)*(1-t),s*s*(23+10*Math.cos(Math.PI*t))];
 }
-function rpRunner(c,hx,G,K,num,ph,planted){
-  const cycle=planted?0:(ph-Math.PI/2)/(2*Math.PI),stride=Math.cos(2*Math.PI*cycle),
-    hy=G-55+3*Math.sin(4*Math.PI*cycle),sx=hx+14,sy=hy-51;
-  const skin=K===PAL.us?batterLook('us#'+num).skin:SKIN;
-  c.fillStyle='#301c2544';c.beginPath();c.ellipse(hx,G+3,45,5,0,0,7);c.fill();
-  for(const d of [-1,1]){
-    const u=cycle+(d===1?0:.5),[dx,lift]=replayFoot(u-Math.floor(u)),dy=G-lift-5-hy;
-    // Bend the knee forward, solving two equal length segments to the ankle.
-    const bend=Math.sqrt(Math.max(0,30*30/(dx*dx+dy*dy)-.25));
-    rpLeg(K,hx,hy,hx+dx/2+dy*bend,hy+dy/2-dx*bend,hx+dx,G-lift);
-
-  }
-  rpArm(K,sx,sy,sx+26*stride,sy+23,sx+25+25*stride,sy+13-16*stride,skin);
-  rpBody(c,K,hx,hy,sx,sy,num,true);
-  rpArm(K,sx-7,sy+4,sx-10-27*stride,sy+27,sx+12-28*stride,sy+16+17*stride,skin);
+const rpClamp=t=>Math.max(0,Math.min(1,t));
+const rpEase=t=>{t=rpClamp(t);return t*t*(3-2*t);};
+// Both panels sample the same continuous motion, including the change of
+// support leg as the runner drops into a bent-leg slide.
+function rpMotion(R,g,bag){
+  const t=g-R.tr,early=R.tag?Math.max(0,R.tr-R.tt-.12):0;
+  const drop=R.tag?rpEase((t+early+.43)/.29):0;
+  const settle=rpEase(t/.16),sprint=R.tag?Math.min(t,0):t;
+  const cycle=sprint*RP_RATE/(2*Math.PI),stride=Math.cos(2*Math.PI*cycle);
+  const edge=bag-(R.base===4?PLATE:BAG_SIDE)*21;
+  const step=edge+10+RP_SPEED*sprint;
+  // Slide slows under friction. Toe meets the leading edge at exactly t=0.
+  // On an early tag the runner is already sliding. Shorten the last
+  // glide so the defender can reach without stretching across the dirt.
+  const glide=Math.min(0,t+early*Math.min(1,-t/(early+.12)));
+  const slide=edge-14+glide*(154-124*glide)+settle*5;
+  const hx=L(step-RP_REACH,slide-57+settle*12,drop);
+  const hy=L(-57+3*Math.sin(4*Math.PI*cycle),-16+settle*2,drop);
+  const lean=L(.41+.06*stride,-.94+.4*settle,drop);
+  return {t,drop,settle,cycle,stride,slide,hx,hy,sx:hx+54*Math.sin(lean),sy:hy-54*Math.cos(lean)};
 }
-function rpFielder(c,bx,G,K,k,tgt){
-  const hx=bx+40+30*k,hy=G-58+6*k;
-  const gx=tgt?tgt[0]:hx+28+18*k+64+26*k,gy=tgt?tgt[1]:hy-54-2*k;
-  const reach=tgt?Math.min(1,Math.max(0,(gy-hy+56)/91)):0;
-  const sx=L(hx+28+18*k,hx-40,reach),sy=L(hy-50+4*k,hy-12,reach);
-  const fk=D.replay.fk,num=fk&&FPOS[fk]?(K===PAL.us?fielderOf(fk,curInn())[2]:ONUM[fk]):'';
+function rpDust(c,x,G,t,strength){
+  if(t<=0||t>.59)return;
+  c.save();
+  for(let i=0;i<30;i++){
+    const u=t-(i%7)*.012;if(u<=0)continue;
+    const seed=(i*37%31)/31,dx=(50+seed*180)*u,dy=(35+(i*53%89))*u-195*u*u;
+    if(dy<0)continue;
+    c.globalAlpha=(1-u/.6)*strength*(i%3?.32:.61);
+    c.fillStyle=i%3?'#ffdfa1':PARK.shade;
+    c.beginPath();c.ellipse(x-dx,G-dy,1+seed*4+u*8,1+seed*2+u*4,-.26,0,7);c.fill();
+  }
+  c.restore();
+}
+function rpRunner(c,G,K,num,m){
+  const {t,drop,settle,cycle,stride,hx,hy,sx,sy,slide}=m;
+  const skin=K===PAL.us?batterLook('us#'+num).skin:SKIN;
+  c.save();c.translate(0,G);
+  c.fillStyle='#301c2544';c.beginPath();c.ellipse(hx,3,45+20*drop,5,0,0,7);c.fill();
+  if(drop)rpDust(c,hx-8,0,t+.24,drop);
+  if(!drop){
+    const push=((cycle*2%1+1)%1)/2;
+    rpDust(c,hx+RP_REACH-RP_SPEED*push*2*Math.PI/RP_RATE,0,push*.49,.42);
+  }
+  for(const d of [-1,1]){
+    const u=cycle+(d===1?0:.5),[dx,lift]=replayFoot(u-Math.floor(u));
+    const fx=L(hx+dx,d===1?slide:hx+18,drop);
+    const fy=L(-lift-5*rpEase((t+.11)/.1),d===1?-3-5*rpEase(-t/.14):-5,drop);
+    const ax=fx-hx,ay=fy-5-hy;
+    const bend=Math.sqrt(Math.max(0,31*31/(ax*ax+ay*ay)-.25));
+    const kx=hx+ax/2+ay*bend,ky=hy+ay/2-ax*bend;
+    rpLeg(K,hx,hy,L(kx,hx+20,d<0?drop:0),L(ky,-42+settle*6,d<0?drop:0),fx,fy);
+  }
+  const pump=26*stride;
+  rpArm(K,sx,sy,sx+L(pump,16,drop),sy+L(21,-17,drop),sx+L(22+pump,10+16*settle,drop),sy+L(8-19*stride,-40+20*settle,drop),skin);
+  rpBody(c,K,hx,hy,sx,sy,num,true);
+  rpArm(K,sx-7,sy+4,sx+L(-10-pump,-25,drop),sy+L(23,17,drop),sx+L(10-pump,-41,drop),L(sy+13+17*stride,-5,drop),skin);
+  c.restore();
+}
+function rpFielder(c,bag,G,K,R,g,m){
+  const load=rpEase((g-R.tc+.36)/.36),age=g-R.tc;
+  const tuck=rpEase(age/.085),sweep=R.tag?rpEase(age/(R.tt-R.tc)):0;
+  const recoil=Math.sin(Math.PI*rpClamp(age/.14));
+  const fk=R.fk,num=fk&&FPOS[fk]?(K===PAL.us?fielderOf(fk,curInn())[2]:ONUM[fk]):'';
   const skin=K===PAL.us&&num!==''?batterLook('us#'+num).skin:SKIN;
-  for(const foot of [bx+18,bx+70+45*k])rpLeg(K,hx,hy,(hx+foot)/2+6,(hy+G)/2-8,foot,G);
-  rpArm(K,sx,sy,sx-29,sy+21,sx-47,sy+8,skin);
-  rpBody(c,K,hx,hy,sx,sy,num,false,reach);
-  // Keep the pocket on its target. Anchor the cuff to the forearm.
+  // Close the space with a lateral step, then drive the shoulder over the knee.
+  const hit=rpMotion(R,R.tt,bag);
+  const targetX=hit.slide-11,shift=R.tag?Math.min(0,targetX-bag+42):0;
+  const hx=bag+25+load*(R.tag?-6:18)+(shift-14)*sweep,hy=G-54+load*7+sweep*13;
+  const sx=hx+(R.tag?-20-23*sweep:14+16*load-10*tuck),sy=hy-Math.sqrt(54**2-(sx-hx)**2);
+  const feet=R.tag?[bag-13+shift*sweep,bag+57+shift*sweep]:[bag+3,bag+62+24*load];
+  for(const [i,x] of feet.entries()){
+    const y=G-(!i&&!R.tag?5:0);
+    rpLeg(K,hx,hy,L(hx,x,.5)+(i?12:-14),L(hy,y,.53)-7,x,y);
+  }
+  rpArm(K,sx,sy,sx+(R.tag?28:-23),sy+16,sx+(R.tag?48:-37),sy+8+13*load,skin);
+  rpBody(c,K,hx,hy,sx,sy,num,false,R.tag?1:0);
+  // Receive, give with the ball, then sweep down to the runner's shin.
+  const catchX=bag+(R.tag?35:126),catchY=G-(R.tag?73:102);
+  const follow=rpEase((g-R.tt)/.11);
+  const gx=L(catchX-18*(1-load)-11*recoil-8*tuck,L(targetX,m.slide-11,follow),sweep);
+  const gy=L(catchY+17*(1-load)+6*recoil,G-33,sweep)-16*Math.sin(Math.PI*sweep)+5*follow;
   const ax=sx+4,ay=sy+6,dx=gx-ax,dy=gy-ay,len=Math.hypot(dx,dy)||1;
-  const bend=Math.min(17,Math.max(4,(90-len)*.32));
+  const bend=Math.sqrt(Math.max(0,32**2-((len-14)/2)**2))*(R.tag?-1:1);
   const ex=ax+dx*.42-dy/len*bend,ey=ay+dy*.42+dx/len*bend;
   const angle=Math.atan2(gy-ey,gx-ex)+Math.PI/2;
-  const wristX=gx-2*Math.cos(angle)-15*Math.sin(angle);
-  const wristY=gy-2*Math.sin(angle)+15*Math.cos(angle);
-  rpArm(K,ax,ay,ex,ey,wristX,wristY,skin);
+  rpArm(K,ax,ay,ex,ey,gx-2*Math.cos(angle)-15*Math.sin(angle),gy-2*Math.sin(angle)+15*Math.cos(angle),skin);
   return [gx,gy,angle];
-}
-function rpSlide(c,fx,G,K,num){
-  const hx=fx-58,hy=G-15,skin=K===PAL.us?batterLook('us#'+num).skin:SKIN;
-  c.save();c.translate(hx,G);
-  ink(c,'M-102 0L-66 -7L-85 -22L-38 -9L-48 -18L14 -2Z','#f9ce8baf',0);
-  c.restore();
-  rpLeg(K,hx,hy,hx+18,G-40,fx-27,G-4);
-  rpLeg(K,hx,hy,fx-27,G-14,fx-3,G-2);
-  rpArm(K,hx-29,hy-29,hx-34,hy-48,hx-27,hy-69,skin);
-  rpBody(c,K,hx,hy,hx-37,hy-32,num,true);
-  rpArm(K,hx-40,hy-29,hx-66,hy-17,hx-86,G-6,skin);
 }
 function rpGlove(c,gx,gy,angle,ball){
   c.save();c.translate(gx,gy);c.rotate(angle);
@@ -2242,35 +2284,63 @@ function replayBag(x,y,base){
   ctx.fillStyle=PARK.chalk;ctx.beginPath();ctx.roundRect(x-span/2,y-5,span,6,2);ctx.fill();
 }
 function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
-  const t0=Math.min(R.tr,R.tc)-.75,t1=Math.max(R.tr,R.tag?R.tt:R.tc)+.35,g=t0+(t1-t0)*u;
+  const first=Math.min(R.tr,R.tc),last=Math.max(R.tr,R.tag?R.tt:R.tc);
+  const t0=first-.68,t1=last+.24;
+  // Continuous speed ramp. Preserve actual contact times and their ordering.
+  const slow=(last-first+.16)/(.54*P);
+  const a=rpClamp(u/.30),b=rpClamp((u-.30)/.54),d=rpClamp((u-.84)/.16);
+  const g=t0+.60*(2*a-a*a)-slow*.30*P*a*(1-a)+(last-first+.16)*b+
+    slow*.16*P*d*(1-d)+.16*d*d;
+  const speed=u<.30?L(1.2/(.30*P)-slow,slow,a):u<.84?slow:L(slow,.32/(.16*P)-slow,d);
   const KR=pal(R.rUs),KF=pal(!R.rUs),bn=tr(BNAME[R.base]);
   ctx.save();ctx.fillStyle='rgba(5,12,30,.8)';ctx.fillRect(0,0,W,H);
   ctx.textAlign='center';ctx.fillStyle='#ffd23f';ctx.font='22px "ZCOOL KuaiLe",system-ui';ctx.fillText(Z('🎬 慢动作回放 · ','🎬 Slow-mo replay · ')+bn+(R.tag?Z(' · 触杀',' · tag play'):Z(' · 封杀',' · force play')),450,78);
   const PY=96,PH=330,PW=405,GY=PY+PH*.63+52;
-  // 左：触垒
-  rpPanel(38,PY,PW,PH,Z('① 脚碰到垒','① Foot hits the bag'));
-  {const bagX=38+PW*.66,vR=RP_SPEED,reachX=RP_REACH,arrived=g>=R.tr,hx=bagX+26-reachX-(arrived?0:(R.tr-g)*vR);
-   replayBag(bagX+30,GY,R.base);
-   if(R.tag&&g>R.tr-.3)rpSlide(ctx,bagX+18-Math.max(0,R.tr-g)*vR,GY,KR,R.num); // 触杀：滑进垒
-   else rpRunner(ctx,hx,GY,KR,R.num,(g-R.tr)*RP_RATE+Math.PI/2,arrived);
-   if(arrived){const k=Math.min(1,(g-R.tr)*6);ctx.strokeStyle='rgba(255,210,63,'+(1-k)+')';ctx.lineWidth=4;ctx.beginPath();ctx.arc(bagX+30,GY-2,16+30*k,0,7);ctx.stroke();
-     if(!R.stepped){R.stepped=true;sfx.thud&&sfx.thud();}}}
+  // Push in together, keeping the bag fixed through both angles.
+  const zoom=1+.17*rpEase((g-t0)/(first-t0+.08));
+  const track=60*(1-rpEase((g-t0)/.61));
+  function frame(x,bag,title){
+    rpPanel(x,PY,PW,PH,title);
+    ctx.beginPath();ctx.rect(x,PY+30,PW,PH-30);ctx.clip();
+    ctx.translate(bag+(x===38?track:0),GY);ctx.scale(zoom,zoom);ctx.translate(-bag,-GY);
+    ctx.fillStyle='#ffffff20';
+    for(let i=0;i<65;i++)ctx.fillRect(x+i*73%405,GY-35+i*31%76,2+i%7,1.3);
+    ctx.fillStyle='#fffbe7af';ctx.fillRect(x-110,GY+4,PW+145,2);
+    replayBag(bag,GY,R.base);
+    return rpMotion(R,g,bag);
+  }
+  const left=38+PW*.65;
+  const run=frame(38,left,Z('① 脚碰到垒','① Foot hits the bag'));
+  rpRunner(ctx,GY,KR,R.num,run);
+  if(g>=R.tr){
+    rpDust(ctx,left-15,GY,g-R.tr,.85);
+    const k=rpClamp((g-R.tr)*6);
+    ctx.strokeStyle='rgba(255,210,63,'+(1-k)+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(left-21,GY-4,14+30*k,0,7);ctx.stroke();
+    if(!R.stepped){R.stepped=true;sfx.thud&&sfx.thud();}
+  }
   ctx.restore();
-  // 右：接球
-  rpPanel(457,PY,PW,PH,R.tag?Z('② 接球后手套碰到跑者','② Catch, then the tag'):Z('② 手套接到球','② Ball hits the glove'));
-  {const bagX=457+PW*(R.tag?.34:.18),k=Math.max(0,Math.min(1,(g-(R.tc-.7))/.7)),caught=g>=R.tc;
-   replayBag(bagX+30,GY,R.base);
-   let tgt=null;
-   if(R.tag){const vR=230,footX=t=>bagX+12-Math.max(0,R.tr-t)*vR; // 跑者滑进来的那只脚
-     rpSlide(ctx,footX(g),GY,KR,R.num);
-     if(g>R.tc){const u=Math.min(1,(g-R.tc)/TAG_T),ex=footX(Math.min(g,R.tt))-14,ey=GY-20,sx0=bagX+40+30+28+18+64+26,sy0=GY-58+6-50+4-4-6;tgt=[sx0+(ex-sx0)*u,sy0+(ey-sy0)*u+26*Math.sin(Math.PI*u)];}}
-   const [gx,gy,angle]=rpFielder(ctx,bagX,GY,KF,k,tgt);rpGlove(ctx,gx,gy,angle,caught);
-   if(R.tag&&g>=R.tt){const q=Math.min(1,(g-R.tt)*6);ctx.strokeStyle='rgba(255,90,74,'+(1-q)+')';ctx.lineWidth=4;ctx.beginPath();ctx.arc(gx,gy,18+28*q,0,7);ctx.stroke();if(!R.tagged){R.tagged=true;sfx.pop();}}
-   if(!caught){const vB=900,bx=gx+4*Math.cos(angle)+6*Math.sin(angle)+(R.tc-g)*vB,by=gy+4*Math.sin(angle)-6*Math.cos(angle)-(R.tc-g)*60;
-     ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+40,by-3);ctx.stroke();
-     ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(bx,by,7.5,0,7);ctx.fill();}
-   else{const q=Math.min(1,(g-R.tc)*6);ctx.strokeStyle='rgba(255,255,255,'+(1-q)+')';ctx.lineWidth=4;ctx.beginPath();ctx.arc(gx,gy,20+30*q,0,7);ctx.stroke();
-     if(!R.popped){R.popped=true;sfx.mitt?sfx.mitt(true):sfx.pop();}}}
+  const bag=457+PW*(R.tag?.59:.24),caught=g>=R.tc;
+  const m=frame(457,bag,R.tag?Z('② 接球后手套碰到跑者','② Catch, then the tag'):Z('② 手套接到球','② Ball hits the glove'));
+  if(R.tag)rpRunner(ctx,GY,KR,R.num,m);
+  const [gx,gy,angle]=rpFielder(ctx,bag,GY,KF,R,g,m);
+  rpGlove(ctx,gx,gy,angle,caught);
+  if(R.tag&&g>=R.tt){
+    const q=rpClamp((g-R.tt)*6);
+    ctx.strokeStyle='rgba(255,90,74,'+(1-q)+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(gx,gy,18+28*q,0,7);ctx.stroke();
+    if(!R.tagged){R.tagged=true;sfx.pop();}
+  }
+  if(!caught){
+    const dt=R.tc-g,bx=gx+4*Math.cos(angle)+6*Math.sin(angle)+dt*960,
+      by=gy+4*Math.sin(angle)-6*Math.cos(angle)-dt*175;
+    const trail=ctx.createLinearGradient(bx,by,bx+52,by-9);
+    trail.addColorStop(0,'#ffffffe6');trail.addColorStop(1,'#ffffff00');
+    ctx.strokeStyle=trail;ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+52,by-9);ctx.stroke();
+    tCircle(bx,by,7.5,'#fff',1);
+  }else{
+    const q=rpClamp((g-R.tc)*8);
+    ctx.strokeStyle='rgba(255,255,255,'+(1-q)+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(gx,gy,20+30*q,0,7);ctx.stroke();
+    if(!R.popped){R.popped=true;sfx.mitt?sfx.mitt(true):sfx.pop();}
+  }
   ctx.restore();
   // 时间轴：两个事件谁先谁后
   const X0=150,X1=750,TY=470,tx=t=>X0+(X1-X0)*(t-t0)/(t1-t0);
@@ -2279,7 +2349,7 @@ function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
   if(R.tag){mk(R.tr,'#ffb347',Z('脚','Foot'),false);mk(R.tc,'#ffffff',Z('接球','Catch'),true);mk(R.tt,'#ff5a4a',Z('触杀','Tag'),true);} // 脚的时间写在下面，接球、触杀写在上面
   else{mk(R.tr,'#ffb347',Z('脚','Foot'),R.tr<=R.tc);mk(R.tc,'#ffffff',Z('球','Ball'),R.tc<R.tr);}
   ctx.strokeStyle='#ffd23f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(tx(g),TY-12);ctx.lineTo(tx(g),TY+12);ctx.stroke();
-  ctx.fillStyle='#bfeaff';ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillText(Z('× ','× ')+((t1-t0)/P).toFixed(2)+Z(' 倍速',' speed'),450,TY+52);
+  ctx.fillStyle='#bfeaff';ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillText(Z('× ','× ')+speed.toFixed(2)+Z(' 倍速',' speed'),450,TY+52);
   // 判定
   if(R.t>P){const k=Math.min(1,(R.t-P)/.25),dt=Math.abs(R.tr-(R.tag?R.tt:R.tc)).toFixed(2);
     ctx.translate(450,270);ctx.scale(.6+.4*k,.6+.4*k);ctx.globalAlpha=k;
@@ -6321,6 +6391,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-28',['近距离判罚回放：冲刺、滑垒与触杀连贯衔接，接近触垒时镜头推近并减速'],['Close plays: tracked sprints, continuous slides and sweeping tags, with a slow push-in at contact.']],
   ['2026-12-28',['天空开阔的社区球场改用暮色或夜空，打击时来球加深色轮廓','投球模式主审举拳判好球，三振时再挥拳出局'],['Open-sky parks use dusk or night lighting. Pitches have a dark outline when batting.','The plate umpire signals strikes with a raised fist and punches out strikeouts.']],
   ['2026-12-28',['社区球场随机组合四季草色、红土、灰土、人工草皮、树木、住宅与停车场。锦标赛各组决赛回到专业球场。'],['Community parks mix seasonal grass, dirt, turf and neighborhood scenery. Each tournament bracket final returns to the stadium.']],
   ['2026-12-28',['统一各视角的场地比例、垒包、投手板与界线，新增跑垒通道、教练区和界杆','在游戏网址末尾加 ?park=sunset 试用落日球场，去掉参数恢复经典球场'],
