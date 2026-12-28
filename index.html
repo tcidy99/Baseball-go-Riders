@@ -2148,7 +2148,7 @@ function dDraw(){
   ctx.fillStyle='#0b1530e6';ctx.beginPath();ctx.roundRect(10,10,170,74,10);ctx.fill();
   ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='14px system-ui';ctx.fillText('第 '+D.inning+' 局',22,32);
   ctx.fillText('出局',22,62);for(let i=0;i<2;i++){ctx.fillStyle=i<D.outs?'#e2412f':'#2a3d66';ctx.beginPath();ctx.arc((lang==='en'?74:64)+i*18,57,6,0,7);ctx.fill();}
-  drawBases(140,46,15,fieldMarkers());
+  drawBases(145,47,20,fieldMarkers(),fieldGoals());
 
 
   if(D.banner){const B=D.banner;ctx.globalAlpha=Math.min(1,B.life*2);ctx.textAlign='center';ctx.font='36px "ZCOOL KuaiLe",system-ui';ctx.lineWidth=6;ctx.strokeStyle='#0b1530';ctx.strokeText(B.t,450,190);ctx.fillStyle=B.c;ctx.fillText(B.t,450,190);
@@ -3274,7 +3274,15 @@ function fieldMarkers(){
     return r.base;
   });
 }
-function drawBases(x,y,size,markers){
+// 左上角小图标上的「要去哪」：正在跑的人，从现在位置沿垒线画到目标垒（绿=进垒，橙=回垒）
+function fieldGoals(){
+  return D.runners.filter(r=>r.state==='run'||r.state==='back').map(r=>{
+    const back=r.state==='back',to=back?r.base:Math.min(4,Math.max(r.goTo||0,r.target)),path=[runnerXY(r)];
+    if(back)path.push(BASE[to]);else for(let b=r.target;b<=to;b++)path.push(BASE[b]);
+    return{path,to,col:back?'#ff8a3d':'#aaff32'};
+  });
+}
+function drawBases(x,y,size,markers,goals=[]){
   ctx.save();ctx.translate(x,y);
   ctx.strokeStyle='#627ba5';ctx.lineWidth=1.5;
   ctx.beginPath();ctx.moveTo(0,size);ctx.lineTo(size,0);ctx.lineTo(0,-size);ctx.lineTo(-size,0);ctx.closePath();ctx.stroke();
@@ -3282,9 +3290,18 @@ function drawBases(x,y,size,markers){
     ctx.save();ctx.translate(BASE[b][0]*size/63.64,size-BASE[b][1]*size/63.64);
     ctx.rotate(Math.PI/4);ctx.fillStyle=markers.includes(b)?'#ffd23f':'#324972';ctx.fillRect(-6,-6,12,12);ctx.restore();
   }
+  const mx=p=>p[0]*size/63.64,my=p=>size-p[1]*size/63.64;
+  ctx.lineCap='round';ctx.lineJoin='round';
+  for(const g of goals){
+    const end=g.path[g.path.length-1],prev=g.path[g.path.length-2],a=Math.atan2(my(end)-my(prev),mx(end)-mx(prev));
+    ctx.strokeStyle=g.col;ctx.lineWidth=2.5;ctx.beginPath();g.path.forEach((p,i)=>i?ctx.lineTo(mx(p),my(p)):ctx.moveTo(mx(p),my(p)));ctx.stroke();
+    ctx.save();ctx.translate(mx(end),my(end));ctx.strokeRect(-7,-7,14,14);ctx.restore(); // 目标垒包描边
+    if(Math.hypot(mx(end)-mx(g.path[0]),my(end)-my(g.path[0]))>7){ // 箭头
+      const tx=mx(end)-Math.cos(a)*6,ty=my(end)-Math.sin(a)*6;ctx.fillStyle=g.col;ctx.beginPath();ctx.moveTo(tx+Math.cos(a)*4,ty+Math.sin(a)*4);ctx.lineTo(tx+Math.cos(a+2.4)*6,ty+Math.sin(a+2.4)*6);ctx.lineTo(tx+Math.cos(a-2.4)*6,ty+Math.sin(a-2.4)*6);ctx.fill();}
+  }
   for(const p of markers)if(Array.isArray(p)){
     ctx.beginPath();ctx.arc(p[0]*size/63.64,size-p[1]*size/63.64,4,0,2*Math.PI);
-    ctx.strokeStyle='#06132d';ctx.lineWidth=2.5;ctx.stroke();ctx.fillStyle='#aaff32';ctx.fill();
+    ctx.strokeStyle='#06132d';ctx.lineWidth=2.5;ctx.stroke();ctx.fillStyle='#fff';ctx.fill();
   }
   ctx.restore();
 }
@@ -5880,8 +5897,8 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
-  ['2026-12-28',['球传回投手时如果还有人在跑，投手会继续传杀，不再无动于衷','加固画面重绘，减少背景消失的情况','全垒打变少：刚过墙的球改为打墙安打，安打数不变','守备员接球后要换手、抡臂才能传出去','全体冲 / 全体回的快捷键改为 G / F，右手可以一直拿鼠标','跑者起跑要加速，转向要先刹住','夹杀：跑者卡在两个垒之间时，守备员要追上他触杀，两头传球，跑者来回跑','跑垒教练模式：电脑照常自动跑，你可以随时喊某个跑者冲或回，也可以全体冲 / 全体回；顶部按钮可切回自动','点游戏标题查看版本说明'],
-    ['If a runner takes off while the ball is on its way back to the pitcher, the defense now goes after him.','Made screen redrawing sturdier to guard against the background disappearing.','Fewer home runs: balls that barely cleared the fence now hit off the wall, so they still count as hits.','Fielders need a moment to get the ball out of the glove and wind up before a throw.','All go / all back are now on G and F, so your right hand can stay on the mouse.','Runners speed up from a standstill and have to brake before turning around.','Rundowns: a runner caught between bases now has to be chased down and tagged, with throws back and forth.','Base-running coach mode: runners still run on their own, but you can send any runner or call him back at any time, or move everyone at once. The header button switches back to auto.','Tap the game title to read these release notes.']],
+  ['2026-12-28',['左上角跑垒小图标显示每个跑者要去的垒：绿色箭头进垒，橙色箭头回垒，按 G / F 马上跟着变','球传回投手时如果还有人在跑，投手会继续传杀，不再无动于衷','加固画面重绘，减少背景消失的情况','全垒打变少：刚过墙的球改为打墙安打，安打数不变','守备员接球后要换手、抡臂才能传出去','全体冲 / 全体回的快捷键改为 G / F，右手可以一直拿鼠标','跑者起跑要加速，转向要先刹住','夹杀：跑者卡在两个垒之间时，守备员要追上他触杀，两头传球，跑者来回跑','跑垒教练模式：电脑照常自动跑，你可以随时喊某个跑者冲或回，也可以全体冲 / 全体回；顶部按钮可切回自动','点游戏标题查看版本说明'],
+    ['The base icon in the top left now shows where each runner is headed: green arrows to advance, orange to return. It updates as you press G / F.','If a runner takes off while the ball is on its way back to the pitcher, the defense now goes after him.','Made screen redrawing sturdier to guard against the background disappearing.','Fewer home runs: balls that barely cleared the fence now hit off the wall, so they still count as hits.','Fielders need a moment to get the ball out of the glove and wind up before a throw.','All go / all back are now on G and F, so your right hand can stay on the mouse.','Runners speed up from a standstill and have to brake before turning around.','Rundowns: a runner caught between bases now has to be chased down and tagged, with throws back and forth.','Base-running coach mode: runners still run on their own, but you can send any runner or call him back at any time, or move everyone at once. The header button switches back to auto.','Tap the game title to read these release notes.']],
   ['2026-12-27',['8 个关键时刻挑战，可重试刷星；Riders 赛季：6 场常规赛加冠军赛，赛季经验小幅提升打击甜区','守备练习可重打刚才那一球','慢镜头里跑者的跑步动作修正，接手改为背对镜头','接捕模式显示对方实际球种，左上角垒包图上实时显示跑者'],
     ['Eight clutch challenges with retries for more stars, plus a Riders season: six games and a championship, with season XP slightly widening the batting sweet spot.','Replay the last hit in fielding practice.','Fixed the running motion in slow-motion replays; the catcher now faces away from the camera.','Catching shows the actual pitch type, and the base diagram shows runners moving live.']],
   ['2026-12-21',['接球和挑战打击的来球速度随难度变化','修复飞扑接球后在子弹时间里传球卡很久的问题'],
