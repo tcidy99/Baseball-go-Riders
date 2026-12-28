@@ -1770,15 +1770,40 @@ const seasons={
 };
 // Hart Mustang Field: fixed landmarks, projected from the same world as the wall.
 function hartField(){
-  const p={community:true,hart:true,evening:true,seed:2717,grass:'#436d39',rough:'#335437',
-    clay:'#bc9868',shade:'#94714f',track:'#37542f',wall:'#183b40',trim:'#c7b887',
+  const p={community:true,hart:true,evening:true,seed:2717,grass:'#657838',rough:'#53672f',
+    clay:'#d79960',shade:'#af7147',track:'#526432',wall:'#183b40',trim:'#c7b887',
     chalk:'#fff4da',sky:'#233c79',haze:'#c16d79',patches:[],restoreArt(){}};
   const r=seeded(p.seed);
+  // One continuous dirt outline: the circular mound opens into a short
+  // landing strip toward home. Keep its geometry fixed across cameras.
+  const radius=9,halfWidth=2.45,landing=MOUND[1]-16;
+  const arc=Math.acos(halfWidth/radius);
+  p.mound=[];
+  for(let i=0;i<=64;i++){
+    const t=-arc+(Math.PI+2*arc)*i/64;
+    p.mound.push([radius*Math.cos(t),MOUND[1]+radius*Math.sin(t)]);
+  }
+  for(let i=0;i<=18;i++){
+    const t=Math.PI+i*Math.PI/18;
+    p.mound.push([halfWidth*Math.cos(t),landing+halfWidth*Math.sin(t)]);
+  }
+  p.cutouts=[cutouts[0],p.mound,...cutouts.slice(2)];
   for(let i=0;i<175;i++){
     const x=r()*158-79,y=r()*145;
     if(Math.abs(x)>y||Math.hypot(x,y-60)>91)continue;
     const w=1+r()*8,h=.25+r()*2;
     p.patches.push({points:[[x-w,y],[x-w*.3,y-h],[x+w,y-.4*h],[x+w*.6,y+h],[x,y+h*.6]],color:i%3?'#55322017':'#ffe5a524'});
+  }
+  // Sun-bleached patches in the grass and cleat scuffs at the landing point.
+  for(let i=0;i<74;i++){
+    const x=r()*96-48,y=HALF+r()*96-48;
+    if(Math.abs(x)+Math.abs(y-HALF)>48||Math.hypot(x,y-MOUND[1])<12)continue;
+    const w=1+r()*4;
+    p.patches.push({points:[[x-w,y],[x,y-2],[x+w,y-1],[x+w*.7,y+1],[x-1,y+1.6]],color:'#e0bf5430'});
+  }
+  for(let i=0;i<30;i++){
+    const x=(r()-.5)*2.6,y=landing+(r()-.4)*2.6;
+    p.patches.push({points:ring(x,y,.15+r()*.65,7),color:i%4?'#68351d36':'#ffcf8944'});
   }
   return p;
 }
@@ -2085,26 +2110,14 @@ function drawPark(g,project,view){
   fill(track,PARK.track);fill(infieldArc,PARK.clay);
   g.restore();
   for(const strip of aprons)fill(strip,PARK.clay);
-  if(PARK.hart){
-    // Rounded foul-side apron stops behind home, leaving room for the backstop.
-    const apron=Array.from({length:25},(_,i)=>{
-      const a=Math.PI*(.75+i*.5/24);
-      return [Math.sin(a)*22,Math.cos(a)*22];
-    });
-    g.save();path(infieldArc);g.clip();
-    const dirt=[[-115,160],[115,160],[115,80],...apron,[-115,80]];
-    fill(dirt,PARK.clay);path(dirt);g.clip();
-    const a=project(0,65,0);
-    const glow=g.createRadialGradient(a.X,a.Y,0,a.X,a.Y,Math.max(1,90*a.k));
-    glow.addColorStop(0,'#ffebb730');glow.addColorStop(1,'#492e2b22');
-    g.fillStyle=glow;g.fillRect(0,0,W,H);g.restore();
-  }else{
   fill(turf,PARK.grass);
-  g.save();path(turf);g.clip();
-  for(const strip of stripes.slice(0,5))fill(strip,PARK.synthetic?'#a6faaa2b':PARK.community?'#e1e7860b':'#ceffad16');
-  g.restore();
+  if(!PARK.hart){
+    g.save();path(turf);g.clip();
+    for(const strip of stripes.slice(0,5))fill(strip,PARK.synthetic?'#a6faaa2b':PARK.community?'#e1e7860b':'#ceffad16');
+    g.restore();
   }
-  for(const circle of cutouts){
+  const dirtAreas=PARK.cutouts||cutouts;
+  for(const circle of dirtAreas){
     const p=project(...circle[0],0);
     const paint=g.createLinearGradient(0,p.Y-5,0,p.Y+Math.max(6,p.k*2));
     paint.addColorStop(0,PARK.clay);paint.addColorStop(1,PARK.shade);
@@ -2120,7 +2133,7 @@ function drawPark(g,project,view){
   }
   if(!PARK.synthetic&&(reverse||close)){
     const rand=seeded(27);
-    for(const circle of cutouts.slice(0,2)){
+    for(const circle of dirtAreas.slice(0,2)){
       g.save();path(circle);g.clip();
       for(let i=0;i<3600;i++){g.fillStyle=i%2?'#56281130':'#ffebbc48';g.fillRect(rand()*W,rand()*H,1+rand()*2,1);}
       g.restore();
@@ -6523,7 +6536,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
-  ['2026-12-28',['RR 主场有一半机会在 Hart Mustang Field 比赛，锦标赛决赛仍在专业球场举行。'],['RR home games have a 50% chance of playing at Hart Mustang Field. Tournament finals stay at the stadium.']],
+  ['2026-12-28',['Hart Mustang Field 改为草皮内场，投手丘前方保留跨步落脚的泥土带。','RR 主场有一半机会在 Hart Mustang Field 比赛，锦标赛决赛仍在专业球场举行。'],['Hart Mustang Field now has a grass infield and a short dirt landing strip in front of the mound.','RR home games have a 50% chance of playing at Hart Mustang Field. Tournament finals stay at the stadium.']],
   ['2026-12-28',['近距离判罚回放：冲刺、滑垒与触杀连贯衔接，接近触垒时镜头推近并减速'],['Close plays: tracked sprints, continuous slides and sweeping tags, with a slow push-in at contact.']],
   ['2026-12-28',['天空开阔的社区球场改用暮色或夜空，打击时来球加深色轮廓','投球模式主审举拳判好球，三振时再挥拳出局'],['Open-sky parks use dusk or night lighting. Pitches have a dark outline when batting.','The plate umpire signals strikes with a raised fist and punches out strikeouts.']],
   ['2026-12-28',['社区球场随机组合四季草色、红土、灰土、人工草皮、树木、住宅与停车场。锦标赛各组决赛回到专业球场。'],['Community parks mix seasonal grass, dirt, turf and neighborhood scenery. Each tournament bracket final returns to the stadium.']],
