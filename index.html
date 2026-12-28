@@ -219,7 +219,7 @@ button{font:inherit;cursor:pointer}
   <div class="board">
     <div class="top">
       <h1 id="relTitle" role="button" tabindex="0" aria-haspopup="dialog" title="Release notes">Baseball, <span>Go Riders</span>!<sup aria-hidden="true">ⓘ</sup></h1>
-      <button class="lang" id="homeBtn" hidden>🏠 主菜单</button><button class="lang" id="pauseBtn" hidden>⏸ 暂停</button><button class="lang" id="pchBtn" hidden>🔄 换投手</button><button class="lang" id="sndBtn" aria-pressed="true">🔊 音效</button><button class="lang" id="diffBtn">难度：普通</button><button class="lang" id="musBtn" aria-pressed="true">🎵 音乐</button><button class="lang" id="commBtn" aria-pressed="true">🎙 解说</button><button class="lang" id="runBtn" title="教练模式：电脑照常自动跑垒，你可以随时点跑者喊「冲」或「回」">🏃 跑垒：教练</button><button class="lang" id="langBtn" aria-label="Switch to English">EN</button><button class="lang" id="fsBtn">⛶ 全屏</button>
+      <button class="lang" id="homeBtn" hidden>🏠 主菜单</button><button class="lang" id="pauseBtn" hidden>⏸ 暂停</button><button class="lang" id="pchBtn" hidden>🔄 换投手</button><button class="lang" id="sndBtn" aria-pressed="true">🔊 音效</button><button class="lang" id="diffBtn">难度：普通</button><button class="lang" id="musBtn" aria-pressed="true">🎵 音乐</button><button class="lang" id="commBtn" aria-pressed="true">🎙 解说</button><button class="lang" id="autoBtn" aria-pressed="false">🤖 自动游戏：关</button><button class="lang" id="runBtn" title="教练模式：电脑照常自动跑垒，你可以随时点跑者喊「冲」或「回」">🏃 跑垒：教练</button><button class="lang" id="langBtn" aria-label="Switch to English">EN</button><button class="lang" id="fsBtn">⛶ 全屏</button>
       <div class="stats" style="visibility:hidden">
         <div class="stat"><small>得分</small><b id="sc">0</b></div>
         <div class="stat"><small>连击</small><b id="cb">0</b></div>
@@ -747,7 +747,7 @@ function endPracticeAfter(ms){
 function gameOver(){
   $('redoPlay').hidden=true;
   if(state!=='play')return;state='over';
-  const nb=score>best;if(nb){best=score;try{localStorage.setItem(bestKeyOf(mode),best)}catch(e){}}
+  const nb=!autoUsed&&score>best;if(nb){best=score;try{localStorage.setItem(bestKeyOf(mode),best)}catch(e){}}
   $('final').textContent=score;$('overTitle').textContent=GAME?(gSum('us')>gSum('them')?'胜利！':gSum('us')<gSum('them')?'惜败':'平局')+(nb?' · 新纪录':''):nb?'新纪录！':'比赛结束';
   $('overInfo').textContent=mode==='pitch'&&!GAME?'投了 '+Math.min(D.inning,INN_P)+' 局 · 三振 '+PM.K+' · 失 '+(D.runs||0)+' 分 · 投球数 '+PM.pitches:GAME?'Rough Riders '+gSum('us')+' : '+gSum('them')+' '+OPP_TEAM+' · 打了 '+GAME.inning+' 局'+mvpLine():mode==='bat'?'得 '+B.runs+' 分 · 安打 '+B.hits+' 支 · 全垒打 '+B.hrs+' 支'+mvpLine():mode==='fly'?'拿下 '+((D&&D.tot)||0)+' 个出局 · 打到第 '+level+' 局 · 失 '+((D&&D.runs)||0)+' 分':'接住 '+catches+' 球 · 打到第 '+level+' 局'+(mode==='catch'&&C?' · 偷好球 '+(C.frames||0)+' · 刺杀/牵制 '+(C.kills||0)+' · 失 '+(C.runs||0)+' 分':'');$('over').hidden=false;hud();
 }
@@ -771,6 +771,55 @@ function clutchUpdate(dt){
 }
 function drawClutch(){if(CLUTCH<3)return;const a=.25+.15*Math.sin(time*6);const g=ctx.createRadialGradient(450,300,220,450,300,560);g.addColorStop(0,'rgba(226,65,47,0)');g.addColorStop(1,'rgba(226,65,47,'+a*(CLUTCH>=4?1:.6)+')');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillStyle='#ffb3a8';ctx.fillText(CLUTCH>=4?'⚡ 关键时刻 ⚡':'关键时刻',450,H-14);}
+/* ---------- 自动游戏：电脑替玩家打击、投球、接球、守备；随时可以关掉自己接手。只走玩家本来的操作函数 ---------- */
+let autoPlay=false,autoUsed=false,AUTO={};
+const autoRnd=(a,b)=>a+Math.random()*(b-a);
+function syncAutoBtn(){const b=$('autoBtn');if(!b)return;const t=lang==='en'?(autoPlay?'🤖 Autoplay: on':'🤖 Autoplay: off'):(autoPlay?'🤖 自动游戏：开':'🤖 自动游戏：关');if(b.textContent!==t)b.textContent=t;
+  b.setAttribute('aria-pressed',autoPlay);b.style.background=autoPlay?'#ffd23f':'';b.style.color=autoPlay?'#1b1b1b':'';b.style.borderColor=autoPlay?'#ffd23f':'';}
+function setAuto(on){autoPlay=!!on;AUTO={};if(autoPlay){if(state==='play')autoUsed=true;if(D&&D.bullet)exitBullet();}
+  else if(D&&(mode==='pitch'||mode==='fly')&&!drill)D.ai=false; // 守备交还给玩家
+  syncAutoBtn();}
+function autoStep(dt){
+  if(!autoPlay||state!=='play'||drill||(GAME&&GAME.trans))return;
+  autoUsed=true;
+  if(mode==='bat')autoBat(dt);else if(mode==='pitch')autoPitch(dt);else if(mode==='catch')autoCatch();else if(D)D.ai=true;
+}
+function autoBat(dt){
+  if(!B||B.view!=='bat'||C.phase!=='fly'||!C.p||B.swing)return;const p=C.p;
+  if(AUTO.p!==p){AUTO={p,go:!p.dirt&&Math.random()<(p.inZ?.88:.12),off:autoRnd(-.055,.055),ex:autoRnd(-.28,.28),ey:autoRnd(-.3,.3)};}
+  if(!AUTO.go)return;
+  const at=s=>{const c=cPos(p,Math.max(.8,Math.min(1,s))),q=prj(c.x,c.y,c.d);return bUnprj(q.X,q.Y);};
+  const put=(a,k)=>{B.aim.x+=(Math.max(-1.7,Math.min(1.7,a.x+AUTO.ex))-B.aim.x)*k;B.aim.y+=(Math.max(.7,Math.min(4.4,a.y+AUTO.ey))-B.aim.y)*k;};
+  if(p.t>=p.T+AUTO.off){put(at(p.t/p.T),1);bSwing();}else if(p.t>p.T*.35)put(at(1),Math.min(1,dt*9));
+}
+function autoPitch(dt){
+  if(!PM)return;
+  if(!$('pickP').hidden){AUTO.pick=(AUTO.pick||0)+dt;if(AUTO.pick>1){AUTO.pick=0;const bt=(PM.keepBtn&&!PM.keepBtn.disabled&&PM.stam>35&&pmPC()<PC_LIMIT)?PM.keepBtn:[...$('pickList').querySelectorAll('button')].find(b=>!b.disabled&&b!==PM.keepBtn);(bt||PM.keepBtn)?.click();}return;}
+  if(PM.view==='field'){if(D)D.ai=true;return;}
+  if(PM.phase==='ready'){
+    if(PM.walk)return;AUTO.wait=(AUTO.wait||0)+dt;if(AUTO.wait<.8)return;AUTO.wait=0;
+    pmSelect((Math.random()*ARS.length)|0);
+    const edge=Math.random()<.25;PM.aim.x=edge?autoRnd(.75,1.1)*(Math.random()<.5?-1:1):autoRnd(-.6,.6);PM.aim.y=edge?autoRnd(1.3,3.7):autoRnd(1.9,3.1);PM.glove={...PM.aim};
+    AUTO.pow=autoRnd(.62,.85);AUTO.acc=.1+autoRnd(-.07,.07);pmClick();
+  }else if(PM.phase==='meter'){const M=PM.meter;
+    if(M.power===null){if(M.m>=(AUTO.pow??.75))pmClick();}
+    else if(M.dir<0&&M.m<=Math.min(M.power,AUTO.acc??.1))pmClick();
+  }
+}
+function autoCatch(){
+  if(!C)return;
+  if(C.phase==='fly'&&C.p){const p=C.p;
+    if(AUTO.p!==p)AUTO={p,off:autoRnd(-.05,.05),ex:autoRnd(-.12,.12),ey:autoRnd(-.12,.12)};
+    C.gt.x=Math.max(-2.4,Math.min(2.4,p.fx+AUTO.ex));C.gt.y=p.dirt?.6:Math.max(.25,Math.min(4.6,p.fy+AUTO.ey));
+    if(!p.dirt&&!p.clicked&&!p.hit&&p.t>=p.T+AUTO.off)cClose();
+  }else if(C.phase==='throw'&&C.run){const R=C.run;
+    if(R.phase==='throw'&&R.t-R.catchT>.3){const t=prj(0,.5,BAG[1]);cThrow({x:t.X+autoRnd(-22,22),y:t.Y+autoRnd(-14,14)});}
+  }else if(C.phase==='field'){const F=C.fv;
+    if(F&&F.held&&F.t>=F.tr+.15){
+      const run=F.run.filter(r=>r.st==='run'&&r.b<4).sort((a,b)=>b.b-a.b)[0],back=F.run.find(r=>(r.st==='dive'||r.st==='back')&&r.pos>0&&r.b>=1&&r.b<=3);
+      fvThrow(back?back.b:run?Math.min(4,run.b+1):'P');}
+  }
+}
 function update(dt){
   if(drill?.result){trialStep(dt);return;}
   time+=dt;
@@ -778,6 +827,7 @@ function update(dt){
   // 最紧张的时候，投出去的那一球稍微慢放
   if(CLUTCH>=4&&((mode==='bat'&&C.phase==='fly')||(mode==='pitch'&&PM&&PM.phase==='fly')))dt*=.72;
   if(GAME&&GAME.trans&&state==='play'){GAME.trans.t-=dt;if(GAME.trans.t<=0)GAME.trans=null;return;}
+  autoStep(dt);
   if(state==='play'&&mode==='catch'){cUpdate(dt);const lb=C.phase==='field'?'回传投手':'接！';if($('diveBtn').textContent!==lb)$('diveBtn').textContent=lb;}
   if(state==='play'&&mode==='fly')dUpdate(dt);
   if(state==='play'&&mode==='bat')bUpdate(dt);
@@ -5948,6 +5998,7 @@ $('diffBtn').addEventListener('click',()=>{diffK=diffK==='easy'?'normal':diffK==
 $('hint').title='点击展开 / 收起';$('hint').addEventListener('click',()=>$('hint').classList.toggle('open'));
 $('musBtn').addEventListener('click',()=>{audio();setMusic(!musOn);syncAVBtns();relangDOM();});
 $('sndBtn').addEventListener('click',()=>{audio();setSound(!sndOn);syncAVBtns();relangDOM();});
+$('autoBtn').addEventListener('click',()=>{setAuto(!autoPlay);$('autoBtn').blur();});setInterval(syncAutoBtn,300);syncAutoBtn();
 $('runBtn').addEventListener('click',()=>{runCoach=!runCoach;try{localStorage.setItem('rr-runc',runCoach?'coach':'auto');}catch(e){}syncRunBtn();});syncRunBtn();
 $('commBtn').addEventListener('click',()=>{setComm(!commOn);syncAVBtns();relangDOM();if(commOn&&'speechSynthesis' in window){try{const u=new SpeechSynthesisUtterance('Commentary on.');u.lang='en-US';if(enVoice)u.voice=enVoice;speechSynthesis.speak(u);}catch(e){}}});
 syncAVBtns();
@@ -6061,7 +6112,7 @@ $('mTrials').onclick=showTrials;
 $('trialBack').onclick=()=>{$('trials').hidden=true;toMenu();};
 $('moreTrials').onclick=()=>{toMenu();showTrials();};
 
-function start(m){playSession++;practicePlay=null;$('redoPlay').hidden=true;BW=BW_key=BW_last=SO=null;WALK_OUT=false;drill=null;$('moreTrials').hidden=true;document.querySelector('.stats').style.visibility='';
+function start(m){autoUsed=autoPlay;AUTO={};playSession++;practicePlay=null;$('redoPlay').hidden=true;BW=BW_key=BW_last=SO=null;WALK_OUT=false;drill=null;$('moreTrials').hidden=true;document.querySelector('.stats').style.visibility='';
   document.querySelector('.stats').style.visibility='';
   $('againBtn').textContent='再来一局';if(m)entry=m;$('menu').hidden=true;$('over').hidden=true;audio();
   if(entry!=='game'){PARK=choosePark(false);invalidatePark();}
@@ -6536,6 +6587,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-28',['新增“自动游戏”按钮（快捷键 T）：电脑替你打击、投球、接球和守备，随时可以关掉接手。自动游戏打出的分数不记最高分。'],['New Autoplay button (shortcut T): the computer bats, pitches, catches and fields for you. Switch it off any time to take over. Autoplay games do not set a best score.']],
   ['2026-12-28',['Hart Mustang Field 改为草皮内场，投手丘前方保留跨步落脚的泥土带。','RR 主场有一半机会在 Hart Mustang Field 比赛，锦标赛决赛仍在专业球场举行。'],['Hart Mustang Field now has a grass infield and a short dirt landing strip in front of the mound.','RR home games have a 50% chance of playing at Hart Mustang Field. Tournament finals stay at the stadium.']],
   ['2026-12-28',['近距离判罚回放：冲刺、滑垒与触杀连贯衔接，接近触垒时镜头推近并减速'],['Close plays: tracked sprints, continuous slides and sweeping tags, with a slow push-in at contact.']],
   ['2026-12-28',['天空开阔的社区球场改用暮色或夜空，打击时来球加深色轮廓','投球模式主审举拳判好球，三振时再挥拳出局'],['Open-sky parks use dusk or night lighting. Pitches have a dark outline when batting.','The plate umpire signals strikes with a raised fist and punches out strikeouts.']],
@@ -6575,6 +6627,7 @@ document.addEventListener('keydown',e=>{if(e.code==='Escape'&&(state==='play'||s
 addEventListener('keydown',e=>{
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)&&state==='play')e.preventDefault();
   if(e.code==='KeyR'&&!e.repeat&&!$('redoPlay').hidden){repeatPlay();return;}
+  if(e.code==='KeyT'&&!e.repeat&&!e.ctrlKey&&!e.metaKey){setAuto(!autoPlay);return;}
   keys[e.code]=true;
   if(e.code==='Space'&&state==='play'&&!e.repeat)action();
   if(state==='play'&&mode==='bat'&&!e.repeat&&coachSelKey(e.code)){e.preventDefault();return;} // 跑垒教练
