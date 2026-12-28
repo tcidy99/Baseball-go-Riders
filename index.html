@@ -324,7 +324,7 @@ button{font:inherit;cursor:pointer}
 const W=900,H=600,WALL=92,FMINY=104;
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),field=document.getElementById('field');
 const $=id=>document.getElementById(id);
-let scale=1,dpr=1,bg=null;
+let redraw=true,mainLost=false;
 let mode='fly',best=0,GAME=null,entry='fly';
 const bestKeyOf=m=>GAME?'game-best':m==='pitch'?'pitch-best':m==='fly'?'flyball-best':m==='catch'?'catcher-best':'bat-best';
 function loadBest(){try{best=+localStorage.getItem(bestKeyOf(mode))||0}catch(e){best=0}}
@@ -681,12 +681,26 @@ function musStart(){if(!ac||musG)return;musG=ac.createGain();musG.gain.value=0;m
 function setMusic(on){musOn=on;try{localStorage.setItem('bb-mus',on?'on':'off')}catch(e){}}
 /* ---------- 背景（静态，预渲染） ---------- */
 function rnd(a,b){return a+Math.random()*(b-a)}
+// Limit backing-store memory even on large HiDPI fullscreen displays.
+// Never reset an unchanged canvas: assigning width clears its pixels.
 function resize(){
-  const r=field.getBoundingClientRect();if(r.width<10)return; /* 画面暂时不可见时别把背景建成 0 大小 */dpr=Math.min(window.devicePixelRatio||1,2);
-  scale=r.width/W;cv.width=r.width*dpr;cv.height=r.height*dpr;buildBgF();buildBgC();buildBgP();
+  const r=field.getBoundingClientRect();
+  if(r.width<10||r.height<10||mainLost)return;
+  const ratio=Math.min(2,r.width/W*Math.min(window.devicePixelRatio||1,2));
+  const w=Math.round(W*ratio),h=Math.round(H*ratio);
+  if(cv.width!==w){cv.width=w;redraw=true;}
+  if(cv.height!==h){cv.height=h;redraw=true;}
 }
 const ro=new ResizeObserver(resize);ro.observe(field);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)resize();}); // 切回页面时重画后台背景
+function recoverDisplay(){
+  redraw=true;invalidatePark();OPP_HEAD.clear();
+  if(PARK.community)PARK.restoreArt();
+  resize();
+}
+cv.addEventListener('contextlost',()=>{mainLost=true;});
+cv.addEventListener('contextrestored',()=>{mainLost=false;recoverDisplay();});
+window.addEventListener('pageshow',e=>{if(e.persisted)recoverDisplay();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)recoverDisplay();});
 
 /* ---------- 游戏状态 ---------- */
 let QUICK=false,state='menu',score=0,combo=0,errors=0,catches=0,level=1,wind=0,spawnT=0,time=0,shake=0;
@@ -779,8 +793,7 @@ function update(dt){
 function draw(){
   const w=cv.width,h=cv.height;if(ctx.reset)ctx.reset(); /* 万一上一帧中途出错留下裁剪区域，这一帧也能完整重画 */ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
   const sx=shake>0?rnd(-1,1)*shake*16:0,sy=shake>0?rnd(-1,1)*shake*16:0;
-  ctx.setTransform(dpr,0,0,dpr,sx*scale*dpr,sy*scale*dpr);
-  ctx.setTransform(scale*dpr,0,0,scale*dpr,sx*scale*dpr,sy*scale*dpr);
+  ctx.setTransform(w/W,0,0,h/H,sx*w/W,sy*h/H);
   if(mode==='catch')cDraw();else if(mode==='bat')bDraw();else if(mode==='pitch')pmDraw();else dDraw();
   drawFx();drawClutch();drawCaption();trialHUD();coachDraw();
   if(GAME&&GAME.trans)drawTrans();
@@ -819,10 +832,11 @@ let PAUSED=false,VS_ON=false;const PAUSE_Q=[];
 })();
 
 {const _st=window.setTimeout.bind(window);window.setTimeout=(fn,ms,...a)=>typeof fn!=='function'?_st(fn,ms):_st(()=>{if(PAUSED)PAUSE_Q.push(()=>fn(...a));else fn(...a);},ms);}
-function setPause(on){if(on&&state!=='play')return;PAUSED=on;if(!on)$('relOv').hidden=true;$('pauseOv').hidden=!on;$('pauseBtn').textContent=on?Z('▶ 继续','▶ Resume'):Z('⏸ 暂停','⏸ Pause');
+function setPause(on){if(!on)nextProbe=0;if(on&&state!=='play')return;PAUSED=on;if(!on)$('relOv').hidden=true;$('pauseOv').hidden=!on;$('pauseBtn').textContent=on?Z('▶ 继续','▶ Resume'):Z('⏸ 暂停','⏸ Pause');
   try{if(ac)on?ac.suspend():ac.resume();}catch(e){}try{on?speechSynthesis.pause():speechSynthesis.resume();}catch(e){}
   if(!on){const q=PAUSE_Q.splice(0);for(const f of q)try{f();}catch(e){console.error(e);}}}
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.033,(now-last)/1000);last=now;if(!PAUSED){try{if(!VS_ON)update(dt);draw();}catch(e){if(!loop.err){loop.err=1;console.error(e);}}}} /* 先排下一帧：哪一帧出错也不会让整个游戏卡死 */
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.033,(now-last)/1000);last=now;if(mainLost||ctx.isContextLost?.())return;
+  if(!PAUSED||redraw){try{if(!PAUSED&&!VS_ON)update(dt);draw();redraw=false;}catch(e){if(!loop.err){loop.err=1;console.error(e);}}}} /* 先排下一帧：哪一帧出错也不会让整个游戏卡死 */
 requestAnimationFrame(loop);
 
 /* ================= 守备模式（全场） ================= */
@@ -1770,14 +1784,19 @@ function choosePark(match){
   const p={community:true,seed,season,synthetic,grass:synthetic?'#258467':grass,rough:synthetic?'#226e57':rough,
     dark,mid,light,sky,haze,clay,shade,track:shade,wall:pick(['#36584c','#38525b','#485f42']),
     trim:'#f9cd61',chalk:'#fff9e8',homes:r()<.78,lot:r()<.74,scenery:[],patches:[]};
-  buildNeighborhood(p,r);
+  p.restoreArt=()=>{
+    p.scenery=[];p.patches=[];
+    buildNeighborhood(p,seeded(seed^0x4a113));
+  };
+  p.restoreArt();
   return p;
 }
 function buildNeighborhood(p,r){
   // Reuse a small atlas of painted silhouettes across the moving cameras.
   function sprite(kind){
     const c=document.createElement('canvas');c.width=160;c.height=160;
-    const g=c.getContext('2d');
+    const g=c.getContext('2d',{willReadFrequently:true});
+    c.addEventListener?.('contextrestored',()=>{if(PARK===p)recoverDisplay();});
     function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h);}
     function oval(x,y,w,h,col){g.fillStyle=col;g.beginPath();g.ellipse(x,y,w,h,0,0,7);g.fill();}
     function poly(points,col){g.fillStyle=col;g.beginPath();for(const [x,y] of points)g.lineTo(x,y);g.closePath();g.fill();}
@@ -2469,7 +2488,50 @@ function dDraw(){
 /* ================= 本垒捕手模式 ================= */
 const F=560,HOR=232,CAMH=2.4,PD=4,RD=PD+MOUND[1]-4,ZD=PD+PLATE/2,PS=1.7,WU=1.25,REL=[-1.6*PS,.8+5.1*PS];
 const ZL=-.71,ZR=.71,ZB=1.6,ZT=3.4;
-let bgC=null,C=null;
+let C=null;
+// Only one close-up background is visible. Reuse its bounded canvas, with
+// a direct drawing path if the browser cannot keep a second backing store.
+let parkBuffer=null,parkView=null,nextProbe=0;
+function invalidatePark(){parkView=null;redraw=true;}
+function parkAlive(g){
+  if(!g||g.isContextLost?.())return false;
+  // Both views paint opaque pixels here. A purged canvas still has a size.
+  return g.getImageData(2,2,1,1).data[3]!==0;
+}
+function paintBackdrop(paint){
+  const now=performance.now();
+  try{
+    if(!parkBuffer){
+      parkBuffer=document.createElement('canvas');
+      parkBuffer.width=1350;parkBuffer.height=900;
+      parkBuffer.addEventListener?.('contextlost',invalidatePark);
+      parkBuffer.addEventListener?.('contextrestored',invalidatePark);
+    }
+    const g=parkBuffer.getContext('2d',{willReadFrequently:true});
+    if(parkView===paint&&now>=nextProbe){
+      nextProbe=now+500;
+      if(!parkAlive(g))invalidatePark();
+    }
+    if(parkView!==paint&&g&&!g.isContextLost?.()){
+      parkView=null;
+      g.save();
+      try{
+        g.setTransform(parkBuffer.width/W,0,0,parkBuffer.height/H,0,0);
+        g.clearRect(0,0,W,H);
+        paint(g);
+      }finally{g.restore();}
+      if(parkAlive(g)){parkView=paint;nextProbe=now+500;}
+    }
+    if(parkView===paint&&g&&!g.isContextLost?.()){
+      ctx.drawImage(parkBuffer,0,0,W,H);return;
+    }
+  }catch(e){
+    invalidatePark();
+    if(!paintBackdrop.warned){paintBackdrop.warned=true;console.warn('Background cache unavailable',e);}
+  }
+  ctx.save();
+  try{paint(ctx);}finally{ctx.restore();}
+}
 function prj(x,y,d){const k=F/d;return{X:450+x*k,Y:HOR-(y-CAMH)*k,k};}
 function unprj(X,Y){const k=F/PD;return{x:(X-450)/k,y:CAMH-(Y-HOR)/k};}
 function gauss(){return (Math.random()+Math.random()+Math.random()-1.5)*2;}
@@ -2923,9 +2985,7 @@ function cUpdate(dt){
 /* ---- 捕手视角背景 ---- */
 
 
-function buildBgC(){
-  bgC=bgC||document.createElement('canvas');bgC.width=W*scale*dpr;bgC.height=H*scale*dpr;
-  const g=bgC.getContext('2d');g.scale(scale*dpr,scale*dpr);
+function buildBgC(g){
   let gr=g.createLinearGradient(0,0,0,150);gr.addColorStop(0,PARK.sky);gr.addColorStop(1,PARK.haze);g.fillStyle=gr;g.fillRect(0,0,W,150);
   if(PARK.community){
     localSky(g,HOR+5);
@@ -3795,7 +3855,7 @@ function drawRadar(){
 }
 function cDraw(){
   if(C&&C.phase==='field'&&C.fv){fvDraw();return;}
-  if(bgC)ctx.drawImage(bgC,0,0,W,H);
+  paintBackdrop(buildBgC);
   if(!C)return;
   drawRunners();
   drawPitcher();
@@ -4133,7 +4193,7 @@ function bUpdate(dt){
     if(D.phase==='end'&&!B.done&&!D.replay){B.done=true;bResult();}
     if(D.phase==='pre'){
       if(!GAME&&D.inning>INNINGS){gameOver();return;}
-      buildBgC(); /* 有些设备会悄悄清掉后台画布：切回打击画面时重画背景 */B.view='bat';B.done=false;C.phase='wait';C.bat=-1;C.timer=1.1;C.p=null;C.trace=null;C.radar=null;B.stats=null;
+      nextProbe=0;B.view='bat';B.done=false;C.phase='wait';C.bat=-1;C.timer=1.1;C.p=null;C.trace=null;C.radar=null;B.stats=null;
     }
     return;
   }
@@ -4202,14 +4262,14 @@ function bHUD(){
 
 }
 function bDraw(){
-  if(!B){if(bgC)ctx.drawImage(bgC,0,0,W,H);return;}
+  if(!B){paintBackdrop(buildBgC);return;}
   if(B.view==='field'){dDraw();
     swingCard();
     return;}
   const pan=B.pan||0,cz=B.cz||1,zm=(cz-1)/.75;ctx.save();
   if(B.impact&&B.impact.t<.3){const m=(B.impact.big?9:5)*B.impact.q*(1-B.impact.t/.3);ctx.translate(rnd(-m,m),rnd(-m,m));} // 画面震动
   if(pan>.5||cz>1.002){ctx.fillStyle=PARK.sky;ctx.fillRect(0,0,W,H);const fy=300+(205-300)*zm;ctx.translate(450,300+pan);ctx.scale(cz,cz);ctx.translate(-450,-fy);}
-  if(bgC)ctx.drawImage(bgC,0,0,W,H);
+  paintBackdrop(buildBgC);
   bSync();drawRunners();drawPitcher();
   const z0=prj(ZL,ZT,ZD),z1=prj(ZR,ZB,ZD);ctx.strokeStyle='#ffffff40';ctx.lineWidth=2;ctx.setLineDash([8,6]);ctx.strokeRect(z0.X,z0.Y,z1.X-z0.X,z1.Y-z0.Y);ctx.setLineDash([]);
   if(C.trace){const T=C.trace;ctx.globalAlpha=Math.min(1,T.life)*.8;ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;ctx.beginPath();T.pts.forEach((p,i)=>i?ctx.lineTo(p.X,p.Y):ctx.moveTo(p.X,p.Y));ctx.stroke();ctx.globalAlpha=1;}
@@ -4787,7 +4847,7 @@ function renderCards(t){
     g.appendChild(d);cardPortrait(d.querySelector('canvas'),p,K,isRR);const eb=d.querySelector('.editLook');if(eb)eb.onclick=()=>openLookEd(t,p);}
   relangDOM&&relangDOM();
 }
-let PM=null,bgP=null;
+let PM=null;
 function pmReset(){
   if(!GAME)PIT_BY_INN={};
   dReset();D.ai=true;
@@ -5130,9 +5190,7 @@ function pmSelect(i){if(!PM||i>=ARS.length||PM.phase==='fly'||PM.phase==='meter'
 function pmKey(code){if(code==='KeyQ'){pmPickoff();return true;}if(code==='KeyV'&&PM&&PM.view==='mound'&&(PM.phase==='ready'||PM.phase==='meter')){setAlign(((D.align||0)+1)%ALIGNS.length);return true;}if(code==='KeyC'&&PM&&PM.view==='mound'&&PM.phase==='ready'&&!PM.walk){pmPick('mid');return true;}const m={Digit1:0,Digit2:1,Digit3:2,Digit4:3,Digit5:4,Numpad1:0,Numpad2:1,Numpad3:2,Numpad4:3,Numpad5:4};if(m[code]!==undefined&&m[code]<ARS.length){pmSelect(m[code]);return true;}return false;}
 
 /* ---- 画面 ---- */
-function buildBgP(){
-  bgP=bgP||document.createElement('canvas');bgP.width=W*scale*dpr;bgP.height=H*scale*dpr;
-  const g=bgP.getContext('2d');g.scale(scale*dpr,scale*dpr);
+function buildBgP(g){
 
   if(PARK.community){
     const h=pp(0,0,-30).Y;
@@ -5222,7 +5280,7 @@ function drawOppBatters(){
 // 投球模式里对方打者的脸：和球星卡同一套画法（肤色、发型、发色、小配件），先画到小画布上缓存
 const OPP_HEAD=new Map();
 function oppHeadCv(lk){const id=JSON.stringify([lk.skin,lk.skin2,lk.hair,lk.style,lk.girl,lk.acc||{}]);let cv=OPP_HEAD.get(id);if(cv)return cv;
-  cv=document.createElement('canvas');cv.width=160;cv.height=130;const c=cv.getContext('2d'),cx=80,hy=50,r=40,OLc='#14182a';c.lineJoin='round';c.lineCap='round';
+  cv=document.createElement('canvas');cv.width=160;cv.height=130;const c=cv.getContext('2d',{willReadFrequently:true}),cx=80,hy=50,r=40,OLc='#14182a';c.lineJoin='round';c.lineCap='round';
   c.fillStyle=lk.skin;c.strokeStyle=OLc;c.lineWidth=3;c.beginPath();c.moveTo(cx-r*.38,hy+r*.6);c.lineTo(cx+r*.38,hy+r*.6);c.lineTo(cx+r*.42,hy+r*1.2);c.lineTo(cx-r*.42,hy+r*1.2);c.closePath();c.fill();c.stroke();
   // 头
   c.fillStyle=lk.skin;c.lineWidth=3;c.strokeStyle=OLc;
@@ -5232,7 +5290,7 @@ function oppHeadCv(lk){const id=JSON.stringify([lk.skin,lk.skin2,lk.hair,lk.styl
   ridersFace(c,cx,hy,r,lk,true);
   if(lk.style!==0)hairFront(c,lk,cx,hy-r*.13,r,OLc);
   accCard(c,lk,cx,hy,r);
-  if(OPP_HEAD.size>200)OPP_HEAD.clear();OPP_HEAD.set(id,cv);return cv;}
+  if(OPP_HEAD.size>=32)OPP_HEAD.clear();OPP_HEAD.set(id,cv);return cv;}
 function oppHead(lk,x,y,rr){const s2=rr/40;ctx.drawImage(oppHeadCv(lk),x-80*s2,y-50*s2,160*s2,130*s2);}
 function drawOppBatter(o){
   o=o||{};const bi=o.idx!=null?o.idx:((PM.batIdx-1)%9+9)%9,lk=batterLook(OPP_LOOK[bi]||OPP_TEAM+'#'+bi),HK=KID*(lk.h||1),WS=lk.w||1,SKN=lk.skin;
@@ -5355,9 +5413,9 @@ function pmHUD(){
     const hs=R_.brkH>=0?'手臂侧':'手套侧';ctx.fillText('横移 '+Math.abs(R_.brkH).toFixed(0)+' in '+hs,ARS_X+10,ry+62);ctx.fillText('上浮 '+(R_.brkV>=0?'+':'')+R_.brkV.toFixed(0)+' in'+(R_.hang>.25?' · 挂住':''),ARS_X+10,ry+77);}}
 }
 function pmDraw(){
-  if(!PM){if(bgP)ctx.drawImage(bgP,0,0,W,H);return;}
+  if(!PM){paintBackdrop(buildBgP);return;}
   if(PM.view==='field'){dDraw();return;}
-  if(bgP)ctx.drawImage(bgP,0,0,W,H);
+  paintBackdrop(buildBgP);
   drawUmpCatcher();drawOppBatters();
   // 好球带 + 瞄准
   const z0=pp(-.71,3.4,0),z1=pp(.71,1.6,0);ctx.strokeStyle='#ffffff55';ctx.lineWidth=2;ctx.setLineDash([6,5]);ctx.strokeRect(z0.X,z0.Y,z1.X-z0.X,z1.Y-z0.Y);ctx.setLineDash([]);
@@ -5715,7 +5773,7 @@ $('moreTrials').onclick=()=>{toMenu();showTrials();};
 function start(m){playSession++;practicePlay=null;$('redoPlay').hidden=true;BW=BW_key=BW_last=SO=null;WALK_OUT=false;drill=null;$('moreTrials').hidden=true;document.querySelector('.stats').style.visibility='';
   document.querySelector('.stats').style.visibility='';
   $('againBtn').textContent='再来一局';if(m)entry=m;$('menu').hidden=true;$('over').hidden=true;audio();
-  PARK=choosePark(entry==='game');buildBgC();buildBgP();
+  PARK=choosePark(entry==='game');invalidatePark();
   if(entry==='game'){GAME={};loadBest();gameStart();state='play';return;}
   GAME=null;mode=entry;loadBest();reset();state='play';CLUTCH=0;if(mode==='pitch')pmPick(false);else $('pickP').hidden=true;
   $('diveBtn').textContent=mode==='fly'?'飞扑':mode==='bat'?'挥棒':mode==='pitch'?'投球':'接！';$('diveBtn').setAttribute('aria-label',$('diveBtn').textContent);$('hint').textContent=HINTS[mode];hud();
@@ -6182,7 +6240,7 @@ function enterFS(){document.body.classList.add('fs');setFsBtn();
 function exitFS(){document.body.classList.remove('fs');setFsBtn();
   if(document.fullscreenElement||document.webkitFullscreenElement){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document);}catch(e){}}}
 $('fsBtn').addEventListener('click',()=>fsOn()?exitFS():enterFS());
-['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&fsOn()&&fsReal)exitFS();fsReal=!!(document.fullscreenElement||document.webkitFullscreenElement);}));
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&fsOn()&&fsReal)exitFS();fsReal=!!(document.fullscreenElement||document.webkitFullscreenElement);invalidatePark();resize();}));
 let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
