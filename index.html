@@ -955,7 +955,7 @@ function hitBall(spec,quiet){
   D.firstThrow=null;D.margin=null;D.celebrate=null;
   D.arr={};D.catchAt={};D.replayDone=false;D.replay=null;D.rpPend=null; // 慢动作回放：每一球重新记
   D.runners.forEach(r=>{r.coach=false;r.goTo=undefined;});D.csel=null; // 教练指令每一球重新来
-  D.hrLine=null;D.hrJoin=0;D.rrParty=null; // 上一支全垒打来击掌的队友回休息区
+  D.rd=null;D.hrLine=null;D.hrJoin=0;D.rrParty=null; // 上一支全垒打来击掌的队友回休息区
   const inn=D.inning,r=Math.random();
   const type=spec?spec.type:r<.44?'ground':r<.77?'fly':r<.92?'line':'pop';
   let a=spec?spec.a:type==='ground'?rnd(-.74,.74):rnd(-.9,.9);
@@ -1063,9 +1063,18 @@ function baseTaken(nb,me){return D.runners.some(o=>o!==me&&((o.state!=='run'&&o.
 // 跑垒积极程度：两出局时最敢跑，无人出局时保守一些
 // 跑垒速度：Avery Rey (#3) 是别人的 1.5 倍
 const FAST={3:1.5};
-function rs(r){return RS*(r&&r.pl&&FAST[r.pl[2]]||1)*(r&&r.hr?(r.target===4&&D&&D.hrLine?1.15:2):1)*(1+.25*rf(r&&(r.rat?r.rat.spd:r.pl?(ratOfRR(r.pl)||{}).spd:65)));} // 速度能力 ±8% // 全垒打绕垒 2 倍速
+// 跑者有惯性：起跑要加速，转向要先刹住。最高速度比原来略快一点，补回起跑那一下，整体节奏不变
+const RUN_BOOST=1.06,ACC_T=.45,DEC_T=.3;
+// 还要多久跑完 d 英尺（dir：1 往下一个垒，-1 往回）
+function eta(r,d,dir){const top=rs(r),acc=top/ACC_T,dec=top/DEC_T;let v=(r.state==='hold'?0:r.v||0)*dir,t=0;if(d<=0)return 0;
+  if(v<0){t=-v/dec;d+=v*v/(2*dec);v=0;}v=Math.min(v,top);const ta=(top-v)/acc,da=(v+top)/2*ta;
+  return d<=da?t+(Math.sqrt(v*v+2*acc*d)-v)/acc:t+ta+(d-da)/top;}
+// 把速度 r.v 朝目标速度推一步（刹车比加速快）
+function steer(r,want,dt){const top=rs(r),v=r.v||0,brake=v*want<0||Math.abs(want)<Math.abs(v),k=top/(brake?DEC_T:ACC_T)*dt;
+  r.v=v+Math.max(-k,Math.min(k,want-v));r.skid=brake&&v*want<0&&Math.abs(v)>top*.3?.25:Math.max(0,(r.skid||0)-dt);return r.v;}
+function rs(r){return RUN_BOOST*RS*(r&&r.pl&&FAST[r.pl[2]]||1)*(r&&r.hr?(r.target===4&&D&&D.hrLine?1.15:2):1)*(1+.25*rf(r&&(r.rat?r.rat.spd:r.pl?(ratOfRR(r.pl)||{}).spd:65)));} // 速度能力 ±8% // 全垒打绕垒 2 倍速
 function aggr(){return (D.outs===2?.92:D.outs===1?1.0:1.06)*(D.ai&&mode==='bat'?.92:1);} // 我们进攻时跑垒更积极
-function shouldGo(r,factor){if(r.coach)return false;const nb=r.base+1;if(nb>4||D.dead||baseTaken(nb,r))return false;return defT(nb)>(90-(r.state!=='run'?(r.lead||0):0))/rs(r)*(factor||aggr());}
+function shouldGo(r,factor){if(r.coach)return false;const nb=r.base+1;if(nb>4||D.dead||baseTaken(nb,r))return false;return defT(nb)>eta(r,90-(r.state!=='run'?(r.lead||0):0),1)*(factor||aggr());}
 // 有人出局后重新判断谁还是被迫进垒（例如打者在一垒被封杀，其他跑者就不再被迫，要触杀）
 function refreshForce(){let prev=D.runners.some(r=>r.from===0&&r.batter);for(const b of [1,2,3]){const r=D.runners.find(x=>x.from===b);if(!r){prev=false;continue;}if(r.state==='run'&&r.base===b)r.forced=prev;prev=prev&&r.forced!==false;}}
 function runMsg(r,t,c){const p=runnerXY(r),s=fs(p[0],p[1]);say(s.X,s.Y-30,t,c||'#ff9b8f',18);}
@@ -1170,11 +1179,12 @@ function coachAll(cmd){if(!coachOn())return;const rs_=D.runners.slice().sort((a,
 function coachSelKey(code){if(!coachOn())return false;
   const k={Digit1:'1',Numpad1:'1',Digit2:'2',Numpad2:'2',Digit3:'3',Numpad3:'3',KeyB:'B',Digit0:'B',Numpad0:'B'}[code];
   if(k){const r=D.runners.find(x=>coachKey(x)===k);if(r){D.csel=r;return true;}return false;}
-  if(code==='ArrowRight'||code==='KeyD'){if(D.csel&&D.runners.includes(D.csel))coachCmd(D.csel,'go');else coachAll('go');return true;}
-  if(code==='ArrowLeft'||code==='KeyA'){if(D.csel&&D.runners.includes(D.csel))coachCmd(D.csel,'back');else coachAll('back');return true;}
+  if((code==='KeyG'||code==='KeyF')&&D.liveT<.35)return true; // 刚切到守备画面：多半是盗垒指令按晚了，不当成“全体冲”
+  if(code==='KeyG'){if(D.csel&&D.runners.includes(D.csel))coachCmd(D.csel,'go');else coachAll('go');return true;}
+  if(code==='KeyF'){if(D.csel&&D.runners.includes(D.csel))coachCmd(D.csel,'back');else coachAll('back');return true;}
   if(code==='Escape'){D.csel=null;return true;}
   return false;}
-const COACH_ALL=[{x:14,y:H-50,w:130,h:36,cmd:'back',t:'◀ 全体回'},{x:W-144,y:H-50,w:130,h:36,cmd:'go',t:'全体冲 ▶'}]; // 放在左下、右下角，不挡本垒附近的打者
+const COACH_ALL=[{x:14,y:H-50,w:130,h:36,cmd:'back',t:'◀ 全体回 (F)'},{x:W-144,y:H-50,w:130,h:36,cmd:'go',t:'全体冲 (G) ▶'}]; // 放在左下、右下角，不挡本垒附近的打者
 function coachPointer(x,y){if(!coachOn())return false;
   for(const b of D.cbtn||[])if(Math.hypot(x-b.x,y-b.y)<b.r+4){coachCmd(b.rr,b.cmd);return true;}
   for(const b of COACH_ALL)if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h){coachAll(b.cmd);D.csel=null;return true;}
@@ -1191,7 +1201,7 @@ function drawCoach(){D.cbtn=[];if(!coachOn())return;
         ctx.fillStyle=cmd==='go'?'#2fae5a':'#c0503f';ctx.beginPath();ctx.arc(bx,by,19,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
         ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.fillText(tr(t),bx,by+4);D.cbtn.push({x:bx,y:by,r:19,cmd,rr:r});}}}
   for(const b of COACH_ALL){ctx.fillStyle=b.cmd==='go'?'#2fae5acc':'#c0503fcc';ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,10);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 14px system-ui';ctx.fillText(tr(b.t),b.x+b.w/2,b.y+23);}
-  ctx.fillStyle='#ffffffcc';ctx.font='12px system-ui';ctx.textAlign='left';ctx.fillText(tr('教练：点跑者或按 1/2/3/B 选人 · → 冲 · ← 回'),14,H-58);
+  ctx.fillStyle='#ffffffcc';ctx.font='12px system-ui';ctx.textAlign='left';ctx.fillText(tr('教练：点跑者或按 1/2/3/B 选人 · G 冲 · F 回'),14,H-58);
   ctx.restore();}
 function hrLineStart(){
   const busy=new Set(D.runners.map(r=>r.pl&&r.pl[2]).filter(Boolean));let ms;
@@ -1287,6 +1297,7 @@ function arriveThrow(){
       const s=fs(b.x1,b.y1);say(s.X,s.Y-34,'接球失误！','#ff9b8f',22);sfx.miss();if(mode!=='bat')combo=0;
       D.runners.forEach(r=>{if(r.state==='hold')r.cd=0;});selectCtrl();assignCover();return;}}}
   f.x=b.x1;f.y=b.y1;f.vx=f.vy=0;
+  if(b.tg==='RD'){D.holder=D.ctrl=b.recv;D.ball={st:'held',x:b.x1,y:b.y1,z:4};sfx.pop();assignCover();return;}
   if(b.tg==='R'){D.holder=b.recv;D.ball={st:'held',x:b.x1,y:b.y1,z:4};sfx.pop();
     if(b.relayTo!==undefined)D.relayPend={tg:b.relayTo,t:.2}; // 中继接到马上转传
     D.ctrl=D.holder;assignCover();enterBullet();return;}
@@ -1296,18 +1307,69 @@ function arriveThrow(){
   D.catchAt=D.catchAt||{};D.catchAt[b.tg]={t:D.liveT,k:b.recv};
   {const lim=r=>.5+(isTag(r,b.tg)?TAG_T:0),close=D.runners.find(r=>r.state==='run'&&r.target===b.tg&&(90-r.prog)/rs(r)<lim(r)); // 跑者再差一点就到垒：慢动作看
    const a=D.arr&&D.arr[b.tg];
-   if(close){const tr=D.liveT+(90-close.prog)/rs(close),tg=isTag(close,b.tg);
+   if(close){const tr=D.liveT+eta(close,90-close.prog,1),tg=isTag(close,b.tg);
      if(!tg)closePlay(b.tg,true,tr,D.liveT,close,b.recv,false);
      else if(Math.abs(tr-(D.liveT+TAG_T))<.5)closePlay(b.tg,tr-D.liveT>=TAG_T,tr,D.liveT,close,b.recv,true);}
    else if(a&&D.liveT-a.t<.5&&(b.tg===4||D.runners.includes(a.r)))closePlay(b.tg,false,a.t,D.liveT,a.r,b.recv,isTag(a.r,b.tg));} // 脚先到一点点：安全上垒
+  const caughtOut=D.outs;
   D.runners.filter(r=>r.state==='run'&&r.target===b.tg).forEach(r=>{
     if(isTag(r,b.tg)&&(90-r.prog)/rs(r)<TAG_T){r.tagSafe=b.tg;return;} // 触杀：手套还没碰到，脚先滑进垒：安全
+    if(isTag(r,b.tg)&&!drill&&90-r.prog>RD_NEAR){startRundown(r);return;} // 离垒还远：要追上去触杀
     outRunner(r,isTag(r,b.tg)?'触杀出局':'封杀出局');});
-  D.runners.filter(r=>r.state==='back'&&r.base===b.tg&&r.prog>0).forEach(r=>outRunner(r,r.mustTouch?'回垒不及出局':'夹杀出局'));
+  D.runners.filter(r=>r.state==='back'&&r.base===b.tg&&r.prog>0).forEach(r=>{
+    if(!r.mustTouch&&!drill&&r.prog>RD_NEAR){startRundown(r);return;}
+    outRunner(r,r.mustTouch?'回垒不及出局':'夹杀出局');});
+  if(D.phase!=='live'||D.outs>=3&&D.outs!==caughtOut)return;
   // 球到了谁手里，就由谁继续操作
   D.ctrl=D.holder;assignCover();enterBullet();
   if(D.ai){D.aiT=.37;D.quickNext=true;D.relWait=0;} // 电脑接到传球：马上转传（双杀的二垒转传）
 }
+
+/* ---- 夹杀：跑者卡在两个垒之间，持球的人追他，传给另一头的队友；跑者看球在哪边就往反方向跑 ---- */
+const RD_NEAR=18; // 离垒这么近时球一到就能触杀，不用追
+const rdFree=r=>(r.state==='run'||r.state==='back')&&!r.forced&&!r.batter&&!r.mustTouch&&!r.hr&&r.base>=1&&r.base<4;
+function startRundown(r){if(drill||D.dead||!rdFree(r)||D.rd?.r===r)return;if(D.rd&&D.runners.includes(D.rd.r))return;
+  D.rd={r,t:0,flip:0,throws:0};r.tagSafe=undefined;exitBullet();
+  banner('夹杀！','#ffd23f',D.ai?'':'拿球追上去，或传到跑者前面的垒');enterBullet();}
+// 球在跑者哪一边：1 = 在前面（下一个垒那头），-1 = 在后面；null = 球脱手或传到别处
+function rdSide(r){const b=D.ball,A=r.base,B=r.base+1;
+  if(b.st==='thrown'){const e=b.tg==='RD'?b.end:b.tg;return e===B?1:e===A?-1:null;}
+  if(b.st!=='held'||!D.holder)return null;
+  const h=D.fl[D.holder],a=BASE[A],c=BASE[B],dx=c[0]-a[0],dy=c[1]-a[1];
+  return ((h.x-a[0])*dx+(h.y-a[1])*dy)/(dx*dx+dy*dy)*90>r.prog?1:-1;}
+function rdUpdate(dt){
+  if(D.dead){D.rd=null;return;}
+  if(!D.rd){ // 持球人堵到了垒间的跑者
+    if(D.ball.st!=='held'||!D.holder)return;const h=D.fl[D.holder];
+    for(const r of D.runners){if(!rdFree(r)||r.prog<8||r.prog>72)continue;const p=runnerXY(r);
+      if(Math.hypot(h.x-p[0],h.y-p[1])<30||(D.ai&&r.state==='back'&&r.prog>30)){startRundown(r);break;}}
+    return;}
+  const rd=D.rd,r=rd.r;rd.t+=dt;
+  if(!D.runners.includes(r)||!rdFree(r)){if(D.runners.includes(r))r.cd=1.5;D.rd=null;return;}
+  const side=rdSide(r);
+  if(side===null){ // 球掉了或传到别处：跑者往前冲
+    if(D.ball.st==='ground'&&!r.coach&&r.state==='back'&&!baseTaken(r.base+1,r)){r.state='run';r.target=r.base+1;runMsg(r,'球落地！冲'+BNAME[r.base+1]+'！');}
+    D.rd=null;return;}
+  if(r.coach)return; // 教练指挥的跑者：什么时候掉头听你的
+  let want=side>0?'back':'run';
+  if(want==='back'&&baseTaken(r.base,r))want='run';
+  if(want===r.state||(r.state==='run'?90-r.prog:r.prog)<7){rd.flip=0;return;} // 快到垒了就扑进去
+  rd.flip+=dt;if(rd.flip<.35)return; // 反应时间
+  rd.flip=0;r.state=want;r.target=r.base+1;r.after=want==='back'?'hold':null;r.revStop=undefined;}
+// 夹杀时两头接应的人不傻站在垒包上，而是沿跑垒线迎上去，把圈子越收越小
+function rdSpot(end){const r=D.rd.r,bp=BASE[end],p=runnerXY(r),dx=p[0]-bp[0],dy=p[1]-bp[1],d=Math.hypot(dx,dy)||1,u=Math.max(0,Math.min(30,d-16))/d;return[bp[0]+dx*u,bp[1]+dy*u];}
+// 电脑守备（我方进攻时）：跑者朝另一头跑时，把球传给那头迎上来的队友
+function rdThrow(){const r=D.rd.r;if(!D.runners.includes(r)||!rdFree(r))return;const h=D.fl[D.holder],side=rdSide(r);if(side===null)return;
+  const ahead=r.state==='run'?1:-1;if(ahead===side)return; // 跑者正朝持球人跑来：拿着等他
+  const tg=ahead>0?r.base+1:r.base,p=runnerXY(r),k=D.cover[tg];
+  if(D.rd.throws>=6||!k||k===D.holder||Math.hypot(h.x-p[0],h.y-p[1])<9)return;
+  const f=D.fl[k],bp=BASE[tg];if(Math.hypot(f.x-bp[0],f.y-bp[1])>34||Math.hypot(f.x-p[0],f.y-p[1])>32)return; // 接应的人还没到位
+  D.rd.throws++;const d=Math.hypot(h.x-f.x,h.y-f.y);
+  D.ball={st:'thrown',x0:h.x,y0:h.y,x1:f.x,y1:f.y,t:-.2,T:thrT(d),tg:'RD',recv:k,end:tg,x:h.x,y:h.y,z:5};D.holder=null;sfx.whoosh(); // 夹杀里是快速抛传，出手快
+}
+function drawRundown(){const r=D.rd&&D.rd.r;if(!r||D.phase!=='live'||!D.runners.includes(r))return;
+  const a=fs(...BASE[r.base]),b=fs(...BASE[r.base+1]);ctx.save();ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;ctx.setLineDash([9,7]);ctx.lineDashOffset=-time*30;
+  ctx.beginPath();ctx.moveTo(a.X,a.Y);ctx.lineTo(b.X,b.Y);ctx.stroke();ctx.restore();}
 
 /* ---- 主更新 ---- */
 // 子弹时间：自己操控的人一拿到球且有跑者在跑，时间放慢到 1/10，镜头升到俯视全景
@@ -1355,13 +1417,15 @@ function dUpdate(dtRaw){
     else{const s=Math.min(1,b.t/Math.max(.05,b.T));b.x=L(b.x0,b.x1,s);b.y=L(b.y0,b.y1,s);b.z=b.long?(s<.5?5+Math.sin(s/.5*Math.PI)*16-s*8:Math.abs(Math.sin((s-.5)*14))*2.5*(1-s)):5+Math.sin(s*Math.PI)*Math.min(20,b.T*7);if(s>=1)arriveThrow();}
   }else if(b.st==='held'){const h=D.fl[D.holder];b.x=h.x;b.y=h.y;b.z=4;
     if(D.relayPend){D.relayPend.t-=dt;if(D.relayPend.t<=0){const t=D.relayPend.tg;D.relayPend=null;throwTo(t,true);}}
+    else if(D.ai&&D.rd&&!D.dead){D.aiT=0;rdThrow();}
     else if(D.ai&&!D.dead){const hf=D.fl[D.holder];if(hf&&(hf.dive>0||hf.rec>0)){D.aiT=Math.max(D.aiT||0,(mode==='bat'&&GAME?.6:.4)-.25);}else{D.aiT=(D.aiT||0)+dt;if(D.aiT>(mode==='bat'&&GAME?.6:.4)){D.aiT=0;aiThrow();}}} // 10U 小朋友拿到球要想一下才传
     // 持球跑：踩垒封杀，或碰到离垒跑者触杀
     for(const k of [1,2,3,4]){const bp=BASE[k];if(Math.hypot(h.x-bp[0],h.y-bp[1])<5)touchBaseSoft(k);}
     if(D.holder!==D._h){D._h=D.holder;D.holdSince=D.liveT;} // 刚接到球：要一点时间才能把手套碰到跑者
-    if(D.liveT-(D.holdSince||0)>=TAG_T)for(const r of D.runners.slice())if((r.state==='run'||r.state==='back')&&r.prog>0&&r.tagSafe===undefined){const p=runnerXY(r);if(Math.hypot(h.x-p[0],h.y-p[1])<4)outRunner(r,r.state==='back'?'夹杀出局':'触杀出局');}
+    if(D.liveT-(D.holdSince||0)>=TAG_T)for(const r of D.runners.slice())if((r.state==='run'||r.state==='back')&&r.prog>0&&r.tagSafe===undefined){const p=runnerXY(r);if(Math.hypot(h.x-p[0],h.y-p[1])<(D.rd?.r===r?5.5:4))outRunner(r,D.rd?.r===r||r.state==='back'?'夹杀出局':'触杀出局');}
   }
   for(const r of D.runners)if(r.revT!==undefined&&D.liveT>=r.revT){r.revT=undefined;if(r.state==='run'&&r.prog>0){r.state='back';r.after='wait';r.wlead=0;r.revStop=r.revLead>3?r.revLead:undefined;runMsg(r,'看到高飞，折返！','#fff');}}
+  if(D.phase==='live')rdUpdate(dt);
   updateRunners(dt);
   // 回合结束：球在手里、没有人在跑
   if(D.phase==='live'){
@@ -1469,6 +1533,7 @@ function updateRunners(dt){
   for(const r of D.runners.slice()){
     if(D.phase!=='live')break;
     const b=D.ball;
+    if(r.state==='hold'){r.v=0;r.skid=0;}
     // 停在垒上的跑者：随时看情况决定要不要往下一个垒冲
     if(r.state==='hold'&&!D.dead){
       r.cd=(r.cd||0)-dt;
@@ -1479,10 +1544,10 @@ function updateRunners(dt){
         if(nb<=4&&shouldGo(r,f)){go(r);runMsg(r,'冲'+BNAME[nb]+'！');if(D.holder&&D.holder===D.ctrl)enterBullet();}}}
     // 退回原来的垒（夹杀）
     if(r.state==='back'){
-      r.prog-=rs(r)*dt;
+      r.prog+=steer(r,-rs(r),dt)*dt;if(r.prog>89){r.prog=89;r.v=Math.min(0,r.v);}
       if(r.revStop!==undefined&&b.st!=='air')r.revStop=undefined; // 球已经不在空中：不再停在半路等接杀，直接回垒
       if(r.revStop!==undefined&&!r.mustTouch&&r.prog<=r.revStop){r.state='wait';r.lead=r.prog;r.prog=0;r.wlead=r.revStop;r.target=r.base;r.after=null;r.revStop=undefined;continue;} // 深远高飞：退到半路就停下等结果
-      if(!r.coach&&!r.mustTouch&&b.st==='thrown'&&b.t>=0&&b.tg===r.base&&(b.T-b.t)+.1<r.prog/rs(r)&&!baseTaken(r.target,r)&&(90-r.prog)/rs(r)<defT(r.target)){r.state='run';runMsg(r,'又往前冲！');continue;}
+      if(!r.coach&&!r.mustTouch&&D.rd?.r!==r&&b.st==='thrown'&&b.t>=0&&b.tg===r.base&&(b.T-b.t)+.1<eta(r,r.prog,-1)&&!baseTaken(r.target,r)&&eta(r,90-r.prog,1)<defT(r.target)){r.state='run';runMsg(r,'又往前冲！');continue;}
       if(r.prog<=0){
         if(D.holder&&!D.dead){const h=D.fl[D.holder],bp=BASE[r.base];if(Math.hypot(h.x-bp[0],h.y-bp[1])<6){outRunner(r,'触杀出局');continue;}}
         const af=r.after;r.after=null;r.mustTouch=false;r.prog=0;r.target=r.base;r.cd=.6;r.lead=0;
@@ -1491,16 +1556,16 @@ function updateRunners(dt){
         else r.state='hold';}
       continue;
     }
-    if(r.state==='wait'){if(r.wlead!==undefined){const t=r.wlead,c=r.lead||0;r.lead=c+Math.sign(t-c)*Math.min(Math.abs(t-c),rs(r)*.7*dt);}continue;}
+    if(r.state==='wait'){if(r.wlead!==undefined){const t=r.wlead,c=r.lead||0;const top=rs(r)*.7;r.lead=Math.max(0,c+steer(r,Math.max(-top,Math.min(top,(t-c)*5)),dt)*dt);}else r.v=0;continue;}
     if(r.state!=='run')continue;
     // 不是被迫进垒的跑者：发现球会先到，就掉头回垒
-    if(!r.coach&&!r.forced&&!r.batter&&r.prog>0&&r.prog<55&&!D.dead&&!D.runners.some(o=>o!==r&&o.state==='run'&&o.target===r.base)){
-      const tp=BASE[r.target],rem=(90-r.prog)/rs(r);let danger=false;
+    if(!r.coach&&!r.forced&&!r.batter&&D.rd?.r!==r&&r.prog>0&&r.prog<55&&!D.dead&&!D.runners.some(o=>o!==r&&o.state==='run'&&o.target===r.base)){
+      const tp=BASE[r.target],rem=eta(r,90-r.prog,1);let danger=false;
       if(b.st==='thrown'&&b.t>=0&&b.tg===r.target&&(b.T-b.t)+.15<rem)danger=true;
       if(b.st==='held'&&D.holder){const h=D.fl[D.holder];if(Math.hypot(h.x-tp[0],h.y-tp[1])<10)danger=true;}
       if(danger&&!(drill?.i===4&&r.from===3)){r.state='back';runMsg(r,'退回'+BNAME[r.base],'#fff');continue;}
     }
-    r.prog+=rs(r)*dt;
+    r.prog+=steer(r,rs(r),dt)*dt;if(r.prog<-9){r.prog=-9;r.v=0;}
     // 不能超过前面的跑者（Rey 跑得快也只能跟在后面）
     {const myP=r.base*90+r.prog;let lim=1e9;for(const o of D.runners){if(o===r||o.state!=='run')continue;const op=o.base*90+o.prog;if(op>myP-1-rs(r)*dt&&op<lim)lim=op;}
      if(lim<1e9&&myP>lim-8)r.prog=Math.max(0,lim-8-r.base*90);}
@@ -1534,7 +1599,7 @@ function pushChain(nb,me){if(nb>3)return;const o=D.runners.find(x=>x!==me&&x.sta
 function endPlay(inningOver){
   if(D.phase!=='live')return;
   if(D.rpPend){D.replay=D.rpPend;D.rpPend=null;sfx.slow&&sfx.slow();} // 这一球打完：放最后一个差一点的判定
-  settleRuns();
+  D.rd=null;settleRuns();
   D.phase='end';D.timer=mode==='fly'&&!drill&&!GAME?3.6:inningOver?2.2:1.5;D.dead=true;
   if(inningOver){banner('三出局，换局','#d2ff8f');}
 }
@@ -1561,11 +1626,11 @@ function aiThrow(){
   if(!D.runners.length)return; // 没有跑者：不用传，这一球直接结束
   // 接杀后跑者还没回到垒：传回原垒双杀
   for(const r of D.runners.filter(r=>r.state==='back'&&r.mustTouch)){const bp=BASE[r.base],dd=Math.hypot(h.x-bp[0],h.y-bp[1]),tt=dd<8?0:REL_T+thrT(dd);
-    if(tt<r.prog/rs(r)*.95&&D.cover[r.base]){T_(r.base);return;}}
+    if(tt<eta(r,r.prog,-1)*.95&&D.cover[r.base]){T_(r.base);return;}}
   for(const r of run){const bp=BASE[r.target],dd=Math.hypot(h.x-bp[0],h.y-bp[1]);if(dd<8&&!(r.forced||r.batter))continue;
     if(dd>MAXTHR&&!relayOK(h,bp)){ // 打结的人还没到位：外野手等一下
       if(D.cover.R&&D.cover.R!==D.holder&&(D.relWait||0)<.8){D.relWait=(D.relWait||0)+.4;return;}continue;}
-    const tt=dd<8?0:(qk?.55:REL_T)+thrT(dd),tr=(90-Math.max(0,r.prog))/rs(r)+Math.max(0,-r.prog)/rs(r);
+    const tt=dd<8?0:(qk?.55:REL_T)+thrT(dd),tr=eta(r,90-r.prog,1);
     const cf=D.fl[D.cover[r.target]],tc=cf&&cf!==h?Math.hypot(cf.x-bp[0],cf.y-bp[1])/spd(cf.k):0;if(dd>=8&&tc>tt+.15)continue; // 补位的人赶不到就不传
     // 跑回本垒的跑者：只要有机会就传本垒拼一下（10U 比赛本垒的近身较量最常见）
     const mg=r.target===4?(D.playOuts>=2?.9:1.12):D.playOuts>=2?.58:D.playOuts>=1?.85:.95;if(tt<tr*mg){T_(r.target);return;}}
@@ -1587,7 +1652,8 @@ function moveFielders(dt){
     for(const k in D.fl){if(k===D.ctrl||cov.includes(k))continue;const f=D.fl[k],d=Math.hypot(f.x-bb.x,f.y-bb.y);if(d<md){md=d;helper=k;}}}
   for(const k in D.fl){const f=D.fl[k];
     let mx=0,my=0;
-    if(k===D.ctrl&&D.phase==='live'&&D.ai){ // 击球模式：电脑守备
+    if(D.ai&&D.rd&&k===D.holder&&D.phase==='live'&&D.runners.includes(D.rd.r)){const p=runnerXY(D.rd.r),dx=p[0]-f.x,dy=p[1]-f.y,d=Math.hypot(dx,dy);if(d>1){mx=dx/d;my=dy/d;}}
+    else if(k===D.ctrl&&D.phase==='live'&&D.ai){ // 击球模式：电脑守备
       const t=aiTarget(f);if(t&&D.liveT>(D.ball&&D.ball.st==='air'?.4:.15)){ /* 高飞球起跑反应从 0.75 秒缩短到 0.6 秒 */const dx=t[0]-f.x,dy=t[1]-f.y,d=Math.hypot(dx,dy);if(d>1){mx=dx/d;my=dy/d;if(d<4){mx*=d/4;my*=d/4;}}}
     }else if(k===D.ctrl&&D.phase==='live'){
       if(keys.ArrowLeft||keys.KeyA)mx--;if(keys.ArrowRight||keys.KeyD)mx++;if(keys.ArrowUp||keys.KeyW)my++;if(keys.ArrowDown||keys.KeyS)my--;
@@ -1596,6 +1662,8 @@ function moveFielders(dt){
       let tgt=null;for(const b of [1,2,3,4])if(D.cover[b]===k){tgt=BASE[b];break;}
       if(D.cover.R===k&&!(D.ball&&D.ball.st==='thrown'&&D.ball.recv===k)){const sp=relaySpot();if(sp)tgt=sp;}
       if(k===helper)tgt=[D.ball.x,D.ball.y];
+      if(D.ai&&D.rd&&D.runners.includes(D.rd.r)&&rdFree(D.rd.r)){const A=D.rd.r.base;if(D.cover[A]===k)tgt=rdSpot(A);else if(D.cover[A+1]===k)tgt=rdSpot(A+1);
+        if(D.ball&&D.ball.tg==='RD'&&D.ball.recv===k)tgt=[D.ball.x1,D.ball.y1];}
       if(!tgt&&k==='P'&&D.ball&&D.ball.st!=='ground')tgt=null;
       if(tgt){const dx=tgt[0]-f.x,dy=tgt[1]-f.y,d=Math.hypot(dx,dy);if(d>1.5){mx=dx/d;my=dy/d;}}
     }
@@ -1603,7 +1671,7 @@ function moveFielders(dt){
     if(f.dive>0){f.dive-=dt;if((k===D.ctrl||D.ai)&&D.ball&&(D.ball.st==='ground'||D.ball.st==='air')){const a=diveAim(f),dx=a[0]-f.x,dy=a[1]-f.y,l=Math.hypot(dx,dy);if(l>.5){f.dir.x=L(f.dir.x,dx/l,Math.min(1,dt*8));f.dir.y=L(f.dir.y,dy/l,Math.min(1,dt*8));const n=Math.hypot(f.dir.x,f.dir.y)||1;f.dir.x/=n;f.dir.y/=n;}}const u=1-Math.max(0,f.dive)/.4,sp=f.v0*(1-u*.8);f.vx=f.dir.x*sp;f.vy=f.dir.y*sp;if(f.dive<=0)f.rec=.65;}
     else if(f.rec>0){f.rec-=dt/L(1,.1,D.ov||0); /* 飞扑后起身按真实时间算：子弹时间里不再慢 10 倍，免得按了传球要等好几秒 */f.vx*=Math.pow(.02,dt);f.vy*=Math.pow(.02,dt);}
     else{const bg=D.ball&&D.ball.st==='ground'&&Math.hypot(D.ball.x,D.ball.y)>125&&OF.includes(k), /* 球已落地滚在外野：外野手全速冲过去捡（不是慢跑） */
-      sp=spd(k)*(bg?(D.ai?1.3:1.06):1);f.vx+=(mx*sp-f.vx)*Math.min(1,dt*10);f.vy+=(my*sp-f.vy)*Math.min(1,dt*10);if(ml>.1)f.dir={x:mx,y:my};}
+      sp=D.ai&&D.rd&&k===D.holder?rs(D.rd.r)*1.12 /* 夹杀时拿着球全力追 */:spd(k)*(bg?(D.ai?1.3:1.06):1);f.vx+=(mx*sp-f.vx)*Math.min(1,dt*10);f.vy+=(my*sp-f.vy)*Math.min(1,dt*10);if(ml>.1)f.dir={x:mx,y:my};}
     f.x+=f.vx*dt;f.y+=f.vy*dt;f.run+=Math.hypot(f.vx,f.vy)*dt;
     const a=Math.atan2(f.x,f.y),r=Math.hypot(f.x,f.y),wd=wallD(a);if(r>wd-1.5){f.x=Math.sin(a)*(wd-1.5);f.y=Math.cos(a)*(wd-1.5);}
     f.x=Math.max(-340,Math.min(340,f.x));f.y=Math.max(-BSTOP+1,f.y);
@@ -2000,8 +2068,9 @@ function dDraw(){
   if(!D){drawFieldBG();return;}
   drawFieldBG();
   const b=D.ball;
+  drawRundown();
   // 跑者
-  for(const r of D.runners){const p=runnerXY(r);drawMan(p[0],p[1],0,1,{vx:r.state==='run'||r.state==='back'?1e3:0,vy:0,run:r.prog*3,num:r.pl?r.pl[2]:'',nm:r.pl?r.pl[1]:'',hand:r.salute?.6+.4*Math.sin(time*10):r.hand||0});}
+  for(const r of D.runners){const p=runnerXY(r);if(r.skid>0){const q=fs(p[0],p[1]);ctx.fillStyle='rgba(222,184,135,'+Math.min(.8,r.skid*3.2)+')';for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(q.X+(i-1.5)*7,q.Y+2-(i%2)*4,3+(.25-r.skid)*18,0,7);ctx.fill();}}drawMan(p[0],p[1],0,1,{vx:r.state==='run'||r.state==='back'?1e3:0,vy:0,run:r.prog*3,num:r.pl?r.pl[2]:'',nm:r.pl?r.pl[1]:'',hand:r.salute?.6+.4*Math.sin(time*10):r.hand||0});}
   if(!D.rrParty)hrLineDraw();
   // 击球前：打者
   if(D.phase==='pre'||D.phase==='pitch'){const s=fs(-4,0);drawMan(-4,0,0,1,null);
@@ -5130,7 +5199,7 @@ const TRD={
  '对手打者更强了':'Opponent hitters get stronger','慢、往手臂侧沉':'slow, arm-side fade','场内全垒打！！':'INSIDE-THE-PARK HR!!',
  '对阵对手，打':'vs. the opponent,','或点垒包传球':'or click a base to throw','鼠标移动手套':'Mouse moves the mitt','界外飞球接杀':'Foul fly caught',
  '三出局，换局':'Three outs, switch sides','投手新球种：':'New pitch: ','暴投没挡住！':'Wild pitch got by!','跑者趁机推进':'Runners advance','站着被三振！':'Struck out looking!',
- '全垒打！飞行':'HOME RUN!','再见胜利！！':'WALK-OFF WIN!!','再见失分…':'Walk-off loss...','🏃 跑垒：教练':'🏃 Running: Coach','🏃 跑垒：自动':'🏃 Running: Auto','◀ 回':'◀ Back','冲 ▶':'Go ▶','◀ 全体回':'◀ All back','全体冲 ▶':'All go ▶','教练：点跑者或按 1/2/3/B 选人 · → 冲 · ← 回':'Coach: tap a runner or press 1/2/3/B · → go · ← back','教练：冲！':'Coach: go!','教练：回！':'Coach: back!','教练：再冲一个垒！':'Coach: take another base!','前面有人，冲不了':'Base ahead is taken','要先回垒踩一下':'Must tag up first','被迫进垒，不能回头':'Forced, can\'t go back','打者不能往回跑':'Batter can\'t go back','击掌！':'High five!','分比赛结束。':'runs and it\'s over.','选一个位置':'Pick a position','左键合手套':'Left-click closes mitt',
+ '全垒打！飞行':'HOME RUN!','再见胜利！！':'WALK-OFF WIN!!','再见失分…':'Walk-off loss...','夹杀！':'Rundown!','拿球追上去，或传到跑者前面的垒':'Chase him down, or throw ahead of him','🏃 跑垒：教练':'🏃 Running: Coach','🏃 跑垒：自动':'🏃 Running: Auto','◀ 回':'◀ Back','冲 ▶':'Go ▶','◀ 全体回 (F)':'◀ All back (F)','全体冲 (G) ▶':'All go (G) ▶','教练：点跑者或按 1/2/3/B 选人 · G 冲 · F 回':'Coach: tap a runner or press 1/2/3/B · G go · F back','教练：冲！':'Coach: go!','教练：回！':'Coach: back!','教练：再冲一个垒！':'Coach: take another base!','前面有人，冲不了':'Base ahead is taken','要先回垒踩一下':'Must tag up first','被迫进垒，不能回头':'Forced, can\'t go back','打者不能往回跑':'Batter can\'t go back','击掌！':'High five!','分比赛结束。':'runs and it\'s over.','选一个位置':'Pick a position','左键合手套':'Left-click closes mitt',
  '往一二垒间':'toward the right side','内野高飞！':'Infield pop-up!','可能是界外':'might go foul','选择传球：':'Choose a throw: ','飞扑接杀！':'Diving catch!',
  '回踩起跑！':'Tagging up!','全垒打！！':'HOME RUN!!','飞扑拦下！':'Diving stop!','起身中…':'Getting up...','已经在一垒上，没有可封杀的跑者':'Already on 1B, no force there','已经在二垒上，没有可封杀的跑者':'Already on 2B, no force there','已经在三垒上，没有可封杀的跑者':'Already on 3B, no force there','已经在本垒上，没有可封杀的跑者':'Already on home, no force there','又往前冲！':'Going again!','不旋转乱飘':'no spin, flutters',
  '出局！失误':'Out! Error','挡下暴投！':'Blocked it!','正中手套！':'Right in the pocket!','偷到好球！':'Stolen strike!','没合手套！':'Didn\'t close the mitt!',
@@ -5783,8 +5852,8 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
-  ['2026-12-28',['跑垒教练模式：电脑照常自动跑，你可以随时喊某个跑者冲或回，也可以全体冲 / 全体回；顶部按钮可切回自动','点游戏标题查看版本说明'],
-    ['Base-running coach mode: runners still run on their own, but you can send any runner or call him back at any time, or move everyone at once. The header button switches back to auto.','Tap the game title to read these release notes.']],
+  ['2026-12-28',['全体冲 / 全体回的快捷键改为 G / F，右手可以一直拿鼠标','跑者起跑要加速，转向要先刹住','夹杀：跑者卡在两个垒之间时，守备员要追上他触杀，两头传球，跑者来回跑','跑垒教练模式：电脑照常自动跑，你可以随时喊某个跑者冲或回，也可以全体冲 / 全体回；顶部按钮可切回自动','点游戏标题查看版本说明'],
+    ['All go / all back are now on G and F, so your right hand can stay on the mouse.','Runners speed up from a standstill and have to brake before turning around.','Rundowns: a runner caught between bases now has to be chased down and tagged, with throws back and forth.','Base-running coach mode: runners still run on their own, but you can send any runner or call him back at any time, or move everyone at once. The header button switches back to auto.','Tap the game title to read these release notes.']],
   ['2026-12-27',['8 个关键时刻挑战，可重试刷星；Riders 赛季：6 场常规赛加冠军赛，赛季经验小幅提升打击甜区','守备练习可重打刚才那一球','慢镜头里跑者的跑步动作修正，接手改为背对镜头','接捕模式显示对方实际球种，左上角垒包图上实时显示跑者'],
     ['Eight clutch challenges with retries for more stars, plus a Riders season: six games and a championship, with season XP slightly widening the batting sweet spot.','Replay the last hit in fielding practice.','Fixed the running motion in slow-motion replays; the catcher now faces away from the camera.','Catching shows the actual pitch type, and the base diagram shows runners moving live.']],
   ['2026-12-21',['接球和挑战打击的来球速度随难度变化','修复飞扑接球后在子弹时间里传球卡很久的问题'],

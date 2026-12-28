@@ -13,7 +13,9 @@ The game starts in English. Use the 中文 button at the top to switch to Chines
 
 ## Base running
 
-Offense has two modes, switched with the Running button at the top. In **coach** mode (default) runners run on their own and you can step in at any time: tap a runner or press 1 / 2 / 3 / B, then → to go or ← to go back. With no runner selected, the arrows move everyone. **Auto** mode leaves it all to the computer.
+Offense has two modes, switched with the Running button at the top. In **coach** mode (default) runners run on their own and you can step in at any time: tap a runner or press 1 / 2 / 3 / B, then G to go or F to go back. With no runner selected, G and F move everyone. (G also calls a steal while the pitch is coming.) **Auto** mode leaves it all to the computer.
+
+Runners accelerate from a standstill and have to brake before turning around. A runner caught between bases is in a rundown: the fielders have to chase him down and tag him.
 
 Click or tap the game title to read the release notes (the `RELEASES` list in `index.html`).
 
