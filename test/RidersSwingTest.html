@@ -3740,12 +3740,15 @@ function headTile(n,lk,K,sg){
 }
 function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
  const {yaw,pitch}=gaze(view,sg,clock,load,sample);
- const n=view?(pitch<-.17?(yaw>.28?3:yaw<-.23?5:4):yaw>.83||pitch>.52?2:yaw>.21||pitch>.17?1:0):Math.abs(yaw)>.9?8:Math.abs(yaw)>.24?7:6;
+ const n=view?(pitch<-.17?(yaw>.28?3:yaw<-.23?5:0):yaw>.83||pitch>.52?2:yaw>.21||pitch>.17?1:0):Math.abs(yaw)>.9?8:Math.abs(yaw)>.24?7:6;
+ // The upward profile already includes chin lift. Keep the neck near neutral
+ // and let the pupils follow the full vertical angle of the ball.
+ const neck=pitch<0?Math.max(-.24,pitch*.36):pitch;
  const tile=headTile(n,lk,K,sg);
  ctx.save();
- ctx.translate(a[5]-a[0]+(view?-1:1)*Math.sin(yaw)*5,a[6]-a[1]-(view?17:19)+pitch*6);
+ ctx.translate(a[5]-a[0]+(view?-1:1)*Math.sin(yaw)*5,a[6]-a[1]-(view?17:19)+neck*6);
  if(!view&&yaw<0)ctx.scale(-1,1);
- ctx.rotate(limit((view?-1:1)*pitch*.27,-.24,.24));
+ ctx.rotate(n===3?-.085:n===5?.085:limit((view?-1:1)*neck*.27,-.24,.24));
  ctx.scale(.494,.494);ctx.translate(-126,-126);
  ctx.drawImage(tile,0,0);
  if(view&&!lk.acc?.sh){
