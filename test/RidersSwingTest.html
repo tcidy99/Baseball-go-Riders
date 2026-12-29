@@ -219,7 +219,7 @@ button{font:inherit;cursor:pointer}
   <div class="board">
     <div class="top">
       <h1 id="relTitle" role="button" tabindex="0" aria-haspopup="dialog" title="Release notes">Baseball, <span>Go Riders</span>!<sup aria-hidden="true">ⓘ</sup></h1>
-      <select aria-label="Test first batter" title="打击练习首棒 · 切换会重开打击练习" style="background:#1b2a4a;color:white;border-radius:12px;max-width:130px" id="rrFirst"></select><button type="button" class="lang" id="rrArt">TEST · 动画 ON</button><button class="lang" id="homeBtn" hidden>🏠 主菜单</button><button class="lang" id="pauseBtn" hidden>⏸ 暂停</button><button class="lang" id="pchBtn" hidden>🔄 换投手</button><button class="lang" id="sndBtn" aria-pressed="true">🔊 音效</button><button class="lang" id="diffBtn">难度：普通</button><button class="lang" id="musBtn" aria-pressed="true">🎵 音乐</button><button class="lang" id="commBtn" aria-pressed="true">🎙 解说</button><button class="lang" id="autoBtn" aria-pressed="false">🤖 自动游戏：关</button><button class="lang" id="runBtn" title="教练模式：电脑照常自动跑垒，你可以随时点跑者喊「冲」或「回」">🏃 跑垒：教练</button><button class="lang" id="langBtn" aria-label="Switch to English">EN</button><button class="lang" id="fsBtn">⛶ 全屏</button>
+      <button class="lang" type="button" id="rrShow">挥棒预览</button><select aria-label="Test first batter" title="打击练习首棒 · 切换会重开打击练习" style="background:#1b2a4a;color:white;border-radius:12px;max-width:130px" id="rrFirst"></select><button type="button" class="lang" id="rrArt">TEST · 动画 ON</button><button class="lang" id="homeBtn" hidden>🏠 主菜单</button><button class="lang" id="pauseBtn" hidden>⏸ 暂停</button><button class="lang" id="pchBtn" hidden>🔄 换投手</button><button class="lang" id="sndBtn" aria-pressed="true">🔊 音效</button><button class="lang" id="diffBtn">难度：普通</button><button class="lang" id="musBtn" aria-pressed="true">🎵 音乐</button><button class="lang" id="commBtn" aria-pressed="true">🎙 解说</button><button class="lang" id="autoBtn" aria-pressed="false">🤖 自动游戏：关</button><button class="lang" id="runBtn" title="教练模式：电脑照常自动跑垒，你可以随时点跑者喊「冲」或「回」">🏃 跑垒：教练</button><button class="lang" id="langBtn" aria-label="Switch to English">EN</button><button class="lang" id="fsBtn">⛶ 全屏</button>
       <div class="stats" style="visibility:hidden">
         <div class="stat"><small>得分</small><b id="sc">0</b></div>
         <div class="stat"><small>连击</small><b id="cb">0</b></div>
@@ -885,7 +885,7 @@ let PAUSED=false,VS_ON=false;const PAUSE_Q=[];
 function setPause(on){if(!on)nextProbe=0;if(on&&state!=='play')return;PAUSED=on;if(!on)$('relOv').hidden=true;$('pauseOv').hidden=!on;$('pauseBtn').textContent=on?Z('▶ 继续','▶ Resume'):Z('⏸ 暂停','⏸ Pause');
   try{if(ac)on?ac.suspend():ac.resume();}catch(e){}try{on?speechSynthesis.pause():speechSynthesis.resume();}catch(e){}
   if(!on){const q=PAUSE_Q.splice(0);for(const f of q)try{f();}catch(e){console.error(e);}}}
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.033,(now-last)/1000);last=now;if(mainLost||ctx.isContextLost?.())return;
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.033,(now-last)/1000);last=now;if(document.getElementById("rrReview")?.open)return;if(mainLost||ctx.isContextLost?.())return;
   if(!PAUSED||redraw){try{if(!PAUSED&&!VS_ON)update(dt);draw();redraw=false;}catch(e){if(!loop.err){loop.err=1;console.error(e);}}}} /* 先排下一帧：哪一帧出错也不会让整个游戏卡死 */
 requestAnimationFrame(loop);
 
@@ -3727,25 +3727,58 @@ const rrCel=(()=>{
    if(cache.size>=32)cache.delete(cache.keys().next().value);
    cache.set(key,canvas);return canvas
  }
- function draw(view,lk,K,num,sg,clock,load){
-   if(!on||!sheets[view].naturalWidth)return false;
+ function draw(view,lk,K,num,sg,clock,load,ctx=cv.getContext("2d"),sampleName=null){
+   const sample=sampleName!==null;
+   if((!sample&&!on)||!sheets[view].naturalWidth)return false;
    const i=clock<0?(load>.66?3:load>.24?1:0):clock<.065?3:clock<.134?(view?4:3):clock<.195?5:clock<.265?6:clock<.36?7:8;
-   const a=(view?front:rear)[i],name=K===PAL.us?ROSTER.find(v=>v[2]===num)?.[1]:OPP_NAMES[(view?(PM.batIdx+8)%9:cBatIx())]?.split(' ').pop();
+   const a=(view?front:rear)[i],name=sample?sampleName:K===PAL.us?ROSTER.find(v=>v[2]===num)?.[1]:OPP_NAMES[(view?(PM.batIdx+8)%9:cBatIx())]?.split(' ').pop();
    const img=sprite(view,i,lk,K,num,sg,name);
-   const anchor=view?pp(sg*3.42,0,0):prj(-sg*2.58,0,6.07);
-   const h=(view?205:327)*(lk.h||1),w=h*(1+((lk.w||1)-1)*.65);
+   const anchor=sample?{X:0,Y:0}:view?pp(sg*3.42,0,0):prj(-sg*2.58,0,6.07);
+   const h=(sample?278:view?205:327)*(lk.h||1),w=h*(1+((lk.w||1)-1)*.65);
    ctx.save();ctx.translate(anchor.X,anchor.Y);
    ctx.scale(sg*w/350,h/350);
    ctx.fillStyle='#23151340';ctx.beginPath();ctx.ellipse(view?-83:59,-5,115,9,0,0,7);ctx.fill();
    ctx.drawImage(img,i%3*418-a[0],Math.floor(i/3)*418-a[1]);if(!view&&i===5){
       const hx=1082-a[0],hy=558-a[1];
-      const aim=mode==='bat'?prj(B.aim.x,B.aim.y,ZD):{X:450,Y:232};
+      const aim=sample?{X:170,Y:-184}:mode==='bat'?prj(B.aim.x,B.aim.y,ZD):{X:450,Y:232};
       const dx=(aim.X-anchor.X)*sg*350/w-hx,dy=(aim.Y-anchor.Y)*350/h-hy;
       const len=Math.max(94,Math.min(230,Math.hypot(dx,dy)+30)),theta=Math.atan2(dy,Math.max(50,dx));
       batBetween(ctx,batOf(lk),hx-4,hy,hx+len*Math.cos(theta),hy+len*Math.sin(theta),12);
    }
    ctx.restore();return true;
  }
+ const panel=document.createElement('dialog');
+panel.id='rrReview';
+panel.style.cssText='width:min(94vw,950px);padding:14px;border:1px solid #39516a;border-radius:14px;background:#102038;color:#fff';
+panel.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>RR / SWING TEST</strong><select aria-label="Camera"><option>打击视角</option><option>投球视角</option></select><button type="button">暂停</button><input aria-label="帧" type="range" min="0" max="7" value="0"><output></output><button type="button">关闭 ×</button></div><canvas width="1140" height="490" style="width:100%;height:auto;display:block;margin-top:10px"></canvas>';
+document.body.appendChild(panel);
+const camera=panel.querySelector('select'),[play,close]=panel.querySelectorAll('button'),bar=panel.querySelector('input'),out=panel.querySelector('output'),gc=panel.querySelector('canvas').getContext('2d');
+let playing=true,at=0,last=0;
+const samples=[['Hudson',2],['JaysonKyle',72],['Marlins',2]];
+const blue={jer:'#3fa9e8',num:'#16181c',pants:'#b9bdc4',sock:'#d8344a',helm:'#16181c',logo:'#4fc3f0',ltr:'M'};
+function review(ms){
+ if(!panel.open)return;
+ requestAnimationFrame(review);
+ if(playing&&ms-last>210){last=ms;at=(at+1)%8}
+ const v=camera.selectedIndex;
+ bar.value=at;out.textContent=(at+1)+' / 8';
+ gc.fillStyle='#132841';gc.fillRect(0,0,1140,490);
+ samples.forEach(([label,n],j)=>{
+   gc.save();gc.translate(380*j,0);
+   gc.fillStyle='#f5f6f2';gc.fillRect(4,0,372,488);
+   gc.fillStyle='#233750';gc.font='bold 21px Arial';gc.fillText(label+'   #'+n,25,39);
+   const look=batterLook(j===2?'Mustang Marlins#2':'us#'+n);
+   gc.translate(v?272:112,440);
+   draw(v,look,j===2?blue:PAL.us,n,1,[-1,-1,-1,.095,.16,.22,.31,.42][at],[0,.4,1][at]||0,gc,j===2?'':ROSTER.find(p=>p[2]===n)[1]);
+   gc.restore()
+ })
+}
+function pauseReview(b){playing=!b;play.textContent=b?'播放':'暂停'}
+bar.oninput=()=>{pauseReview(true);at=+bar.value};
+play.onclick=()=>pauseReview(playing);close.onclick=()=>panel.close();
+panel.onkeydown=panel.onpointerdown=e=>e.stopPropagation();
+document.getElementById('rrShow').onclick=()=>{panel.showModal();at=0;last=performance.now();pauseReview(false);requestAnimationFrame(review)};
+
  return {draw,sheets};
 })();
 function drawBatter3D(lk,num,wk){
