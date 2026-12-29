@@ -3710,6 +3710,18 @@ const rrCel=(()=>{
     if(color)for(let h=0;h<3;h++)p[j+h]=color[h]*k;
    }
    g.putImageData(pix,0,0);
+   if(i===6){
+     if(view)g.clearRect(0,122,177,76);
+     else g.clearRect(310,112,108,55);
+   }
+   // Frame 7 shares the finish pose, but the barrel is still coming through.
+   // Remove only the exposed barrel behind the head, preserving the ink contour.
+   if(i===7){
+     g.save();g.clip(new Path2D(view
+      ?'M75 82H151L161 101L180 116L173 141L76 163Z'
+      :'M233 107L248 95L265 81L325 101V166L246 143Z'));
+     g.clearRect(0,0,418,418);g.restore();
+   }
    if(!view&&i===5)g.clearRect(1103-x0,540-y0,130,60);
    if(view&&i===4)g.clearRect(400,0,18,418);
    
@@ -3740,7 +3752,29 @@ const rrCel=(()=>{
    ctx.save();ctx.translate(anchor.X,anchor.Y);
    ctx.scale(sg*w/350,h/350);
    ctx.fillStyle='#23151340';ctx.beginPath();ctx.ellipse(view?8:-9,-13,47,18,view?-.22:.22,0,7);ctx.fill();
-   ctx.drawImage(img,i%3*418-a[0],Math.floor(i/3)*418-a[1]);if(!view&&i===5){
+   const ox=i%3*418-a[0],oy=Math.floor(i/3)*418-a[1];
+   if(i===6||i===7){
+     // Project the barrel toward the mound, then across to third for a
+     // right-handed swing. The outer transform mirrors this for lefties.
+     const u=Math.max(0,Math.min(1,i===6?(clock-.195)/.07:(clock-.265)/.095));
+     const length=i===6?-143+148*u:12+124*u, rise=i===6?-14+29*u:22+16*u;
+     const x=ox+(i===6?(view?180:306):(view?287:136)), y=oy+(i===6?(view?157:142):(view?70:65));
+     const ex=x+(view?length:-length),ey=y-rise,bat=batOf(lk);
+     const inFront=view?i===7||length>-30:i===6;
+     if(inFront)ctx.drawImage(img,ox,oy);
+     batBetween(ctx,bat,x,y,ex,ey,view?14:10);
+     if(view){
+       const depth=Math.sqrt(Math.max(.05,1-(length/147)**2));
+       ctx.save();ctx.translate(ex,ey);ctx.rotate(Math.atan2(-rise,length));
+       ctx.beginPath();ctx.ellipse(0,0,13*depth,14,0,0,2*Math.PI);
+       ctx.fillStyle=bat.c[bat.c.length-1];ctx.fill();ctx.strokeStyle='#101729';ctx.lineWidth=2;ctx.stroke();
+       ctx.scale(depth,1);ctx.beginPath();ctx.arc(0,0,10,0,7);
+       ctx.fillStyle='#243045';ctx.fill();ctx.beginPath();ctx.arc(0,0,7,3.6,5.5);
+       ctx.strokeStyle='#a3bad0';ctx.stroke();ctx.restore();
+     }
+     if(!inFront)ctx.drawImage(img,ox,oy);
+   }else ctx.drawImage(img,ox,oy);
+   if(!view&&i===5){
       const hx=1101-a[0],hy=574-a[1];
       const aim=sample?{X:170,Y:-184}:mode==='bat'?prj(B.aim.x,B.aim.y,ZD):{X:450,Y:232};
       const dx=(aim.X-anchor.X)*sg*350/w-hx,dy=(aim.Y-anchor.Y)*350/h-hy;
