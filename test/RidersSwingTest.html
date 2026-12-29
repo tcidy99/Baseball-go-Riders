@@ -3739,7 +3739,17 @@ function headTile(n,lk,K,sg){
  heads.set(key,tile);return tile;
 }
 function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
- const {yaw,pitch}=gaze(view,sg,clock,load,sample);
+ const target=gaze(view,sg,clock,load,sample);
+ let {yaw,pitch}=target;
+ // Hold contact briefly and let the eyes lead the chin out of the box.
+ const age=sample?clock-.16:!view&&mode==='bat'&&B.hitFly?B.hitFly.t:
+    view&&PM.toField? .6-PM.timer:
+    !view&&mode==='catch'&&C.phase==='halt'&&C.hFn?.type? .65-C.hT:-1;
+ if(age>=0){
+   const turn=limit((age-.042)/.16,0,1);
+   yaw=1.35+(yaw-1.35)*turn;
+   pitch=.61+(pitch-.61)*turn;
+ }
  const n=view?(pitch<-.17?(yaw>.28?3:yaw<-.23?5:0):yaw>.83||pitch>.52?2:yaw>.21||pitch>.17?1:0):Math.abs(yaw)>.9?8:Math.abs(yaw)>.24?7:6;
  // The upward profile already includes chin lift. Keep the neck near neutral
  // and let the pupils follow the full vertical angle of the ball.
@@ -3753,7 +3763,7 @@ function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
  ctx.drawImage(tile,0,0);
  if(view&&!lk.acc?.sh){
    // Shift the iris inside the eyelid, leaving the brow fixed.
-   const dx=limit(-yaw*7+(n===2?4:n===1?2:0),-5,5),dy=limit(pitch*8,-4,5);
+   const dx=limit(-target.yaw*7+(n===2?4:n===1?2:0),-5,5),dy=limit(target.pitch*8,-4,5);
    for(const [cx,cy] of eyes[n]){
      ctx.save();ctx.beginPath();ctx.ellipse(cx,cy,n===2?9:12,n===2?7:10,-.1,0,Math.PI*2);ctx.clip();
      ctx.drawImage(tile,dx,dy);ctx.restore();
@@ -3829,7 +3839,7 @@ function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
  function draw(view,lk,K,num,sg,clock,load,ctx=cv.getContext("2d"),sampleName=null){
    const sample=sampleName!==null;
    if((!sample&&!on)||!faces.naturalWidth||!sheets[view].naturalWidth)return false;
-   const i=clock<0?(load>.66?3:load>.24?1:0):clock<.065?3:clock<.134?4:clock<.195?5:clock<.265?6:clock<.36?7:8;
+   const i=clock<0?(load>.92?4:load>.70?3:load>.46?2:load>.22?1:0):clock<.055&&load<.91?3:clock<.134?4:clock<.19?5:clock<.272?6:clock<.40?7:8;
    const a=(view?front:rear)[i],name=sample?sampleName:K===PAL.us?ROSTER.find(v=>v[2]===num)?.[1]:OPP_NAMES[(view?(PM.batIdx+8)%9:cBatIx())]?.split(' ').pop();
    const img=sprite(view,i,lk,K,num,sg,name);
    const anchor=sample?{X:0,Y:0}:view?pp(sg*2.76,0,1.1):prj(-sg*1.96,0,6.07);
@@ -3839,17 +3849,52 @@ function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
    ctx.fillStyle='#23151340';ctx.beginPath();ctx.ellipse(view?8:-9,-13,47,18,view?-.22:.22,0,7);ctx.fill();
    const ox=i%3*418-a[0],oy=Math.floor(i/3)*418-a[1];
    if(i===6||i===7){
-     // Project the barrel toward the mound, then across to third for a
-     // right-handed swing. The outer transform mirrors this for lefties.
-     const u=Math.max(0,Math.min(1,i===6?(clock-.195)/.07:(clock-.265)/.095));
-     const length=i===6?-143+148*u:12+124*u, rise=i===6?-14+29*u:22+16*u;
-     const x=ox+(i===6?(view?180:306):(view?287:136)), y=oy+(i===6?(view?157:142):(view?70:65));
-     const ex=x+(view?length:-length),ey=y-rise,bat=batOf(lk);
-     const inFront=view?i===7||length>-30:i===6;
-     if(inFront)ctx.drawImage(img,ox,oy);
+     // Rotate the inked forearm about the sleeve. Carry the grip and bat
+     // together through the foreshortened part of the swing.
+     const extend=i===6, side=view?1:-1;
+     const u=limit(extend?(clock-.19)/.082:(clock-.272)/.128,0,1);
+     const ease=t=>t*t*(3-2*t);
+     const [cx,cy,hx,hy]=extend?(view?[266,142,180,157]:[238,140,306,142]):
+                                 (view?[246,125,287,70]:[168,120,136,65]);
+     const angle=side*(extend?1.36*ease(u):-1.10*(1-ease(Math.min(1,u*2.3))));
+     const cs=Math.cos(angle),sn=Math.sin(angle);
+     const x=ox+cx+(hx-cx)*cs-(hy-cy)*sn,y=oy+cy+(hx-cx)*sn+(hy-cy)*cs;
+     const path=extend?(view?'M158 143L208 130L257 121Q292 142 268 161L226 175H158Z':
+                              'M234 114L321 112V172H242Q258 138 234 114Z'):
+                      (view?'M226 111L247 91L246 46H311V153H229Z':
+                            'M112 33H174L195 88L157 78L144 121H113Z');
+     const arm=new Path2D(path);
+     // Reconstruct the shirt hidden under the forearms before rotating them.
+     ctx.save();ctx.translate(ox,oy);
+     ctx.fillStyle=K.jer;ctx.strokeStyle='#17233a';ctx.lineWidth=2;
+     const seam=new Path2D(view?(extend?
+       'M221 185 Q203 164 210 137 Q218 108 262 116 L273 158 L264 186Z':
+       'M205 152 L222 110 Q258 97 265 126 L259 160Z'):
+       (extend?'M220 124 Q249 116 249 143 L242 154 L223 153Z':
+       'M152 102 Q167 87 197 112 L188 153 L151 144Z'));
+     ctx.fill(seam);ctx.stroke(seam);
+     if(view&&extend){
+       ctx.fillStyle='#13274a36';ctx.fill(new Path2D('M210 147L238 160L217 157L231 164L217 170Z'));
+     }
+     ctx.restore();
+     function layer(fore){
+       ctx.save();ctx.translate(ox,oy);
+       if(fore){ctx.translate(cx,cy);ctx.rotate(angle);ctx.translate(-cx,-cy);ctx.clip(arm)}
+       else{const mask=new Path2D(arm);mask.rect(0,0,418,418);ctx.clip(mask,'evenodd')}
+       ctx.drawImage(img,0,0);ctx.restore();
+     }
+     // Continue the arc over the shoulder into the baked finish pose.
+     const arc=.28+3.24*ease(limit((u-.26)/.74,0,1));
+     const radius=36+96*ease(limit(u/.34,0,1));
+     const length=extend?-147+148*u:radius*Math.cos(arc);
+     const rise=extend?-13+29*u:radius*Math.sin(arc);
+     const ex=x+side*length,ey=y-rise,bat=batOf(lk);
+     const inFront=view?length>-30:extend;
+     if(inFront)layer(false);
+     if(view&&extend&&u>.55)drawGaze(ctx,view,lk,K,sg,a,clock,load,sample);
      batBetween(ctx,bat,x,y,ex,ey,view?14:10);
-     if(view){
-       const depth=Math.sqrt(Math.max(.05,1-(length/147)**2));
+     if(view&&(extend||u<.54)){
+       const depth=Math.sqrt(Math.max(.05,1-(length*length+rise*rise)/24000));
        ctx.save();ctx.translate(ex,ey);ctx.rotate(Math.atan2(-rise,length));
        ctx.beginPath();ctx.ellipse(0,0,13*depth,14,0,0,2*Math.PI);
        ctx.fillStyle=bat.c[bat.c.length-1];ctx.fill();ctx.strokeStyle='#101729';ctx.lineWidth=2;ctx.stroke();
@@ -3857,7 +3902,12 @@ function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
        ctx.fillStyle='#243045';ctx.fill();ctx.beginPath();ctx.arc(0,0,7,3.6,5.5);
        ctx.strokeStyle='#a3bad0';ctx.stroke();ctx.restore();
      }
-     if(!inFront)ctx.drawImage(img,ox,oy);
+     if(!inFront)layer(false);
+     layer(true);
+     if(!view&&extend){
+       const finish=sprite(0,7,lk,K,num,sg,name),lift=ease(limit((clock-.19)/.082,0,1));
+       if(lift>.03)ctx.drawImage(finish,173,357,52,52,-22,-8-40*lift,52,8+40*lift);
+     }
    }else ctx.drawImage(img,ox,oy);
    if(!view&&i===5){
       const hx=1101-a[0],hy=574-a[1];
@@ -3866,12 +3916,12 @@ function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
       const len=Math.max(94,Math.min(230,Math.hypot(dx,dy)+30)),theta=Math.atan2(dy,Math.max(50,dx));
       batBetween(ctx,batOf(lk),hx-4,hy,hx+len*Math.cos(theta),hy+len*Math.sin(theta),12);
    }
-   drawGaze(ctx,view,lk,K,sg,a,clock,load,sample);ctx.restore();return true;
+   if(!(view&&i===6&&clock>.2351))drawGaze(ctx,view,lk,K,sg,a,clock,load,sample);ctx.restore();return true;
  }
  const panel=document.createElement('dialog');
 panel.id='rrReview';
 panel.style.cssText='width:min(94vw,950px);padding:14px;border:1px solid #39516a;border-radius:14px;background:#102038;color:#fff';
-panel.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>RR / SWING TEST</strong><select aria-label="Camera"><option>打击视角</option><option>投球视角</option></select><button type="button">暂停</button><input aria-label="帧" type="range" min="0" max="7" value="0"><output></output><button type="button">关闭 ×</button></div><canvas width="1140" height="490" style="width:100%;height:auto;display:block;margin-top:10px"></canvas>';
+panel.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>RR / SWING TEST</strong><select aria-label="Camera"><option>打击视角</option><option>投球视角</option></select><button type="button">暂停</button><input aria-label="帧" type="range" min="0" max="15" value="0"><output></output><button type="button">关闭 ×</button></div><canvas width="1140" height="490" style="width:100%;height:auto;display:block;margin-top:10px"></canvas>';
 document.body.appendChild(panel);
 const camera=panel.querySelector('select'),[play,close]=panel.querySelectorAll('button'),bar=panel.querySelector('input'),out=panel.querySelector('output'),gc=panel.querySelector('canvas').getContext('2d');
 let playing=true,at=0,last=0;
@@ -3880,9 +3930,9 @@ const blue={jer:'#3fa9e8',num:'#16181c',pants:'#b9bdc4',sock:'#d8344a',helm:'#16
 function review(ms){
  if(!panel.open)return;
  requestAnimationFrame(review);
- if(playing&&ms-last>210){last=ms;at=(at+1)%8}
+ if(playing&&ms-last>110){last=ms;at=(at+1)%16}
  const v=camera.selectedIndex;
- bar.value=at;out.textContent=(at+1)+' / 8';
+ bar.value=at;out.textContent=(at+1)+' / 16';
  gc.fillStyle='#132841';gc.fillRect(0,0,1140,490);
  samples.forEach(([label,n],j)=>{
    gc.save();gc.translate(380*j,0);
@@ -3890,7 +3940,7 @@ function review(ms){
    gc.fillStyle='#233750';gc.font='bold 21px Arial';gc.fillText(label+'   #'+n,25,39);
    const look=batterLook(j===2?'Mustang Marlins#2':'us#'+n);
    gc.translate(v?258:114,440);
-   draw(v,look,j===2?blue:PAL.us,n,1,[-1,-1,-1,.095,.16,.22,.31,.42][at],[0,.4,1][at]||0,gc,j===2?'':ROSTER.find(p=>p[2]===n)[1]);
+   draw(v,look,j===2?blue:PAL.us,n,1,[-1,-1,-1,-1,.095,.16,.197,.221,.242,.262,.277,.304,.33,.36,.385,.42][at],[0,.3,.55,.79][at]||0,gc,j===2?'':ROSTER.find(p=>p[2]===n)[1]);
    gc.restore()
  })
 }
@@ -3903,7 +3953,7 @@ document.getElementById('rrShow').onclick=()=>{panel.showModal();at=0;last=perfo
  return {draw,sheets};
 })();
 function drawBatter3D(lk,num,wk){
- if(!wk&&rrCel.draw(0,lk,pal(mode==="bat"),num,batSg(),mode==="bat"&&B.impact&&C.bat>=0?C.bat+.14:C.bat,C.phase==="windup"?(1-C.timer/1.25)*.65:C.phase==="fly"?1:0))return;
+ if(!wk&&rrCel.draw(0,lk,pal(mode==="bat"),num,batSg(),mode==="bat"&&B.impact&&C.bat>=0?C.bat+.14:C.bat,C.phase==="windup"?(1-C.timer/1.25)*.28:C.phase==="fly"? .28+.72*Math.min(1,C.p.t/C.p.T):0))return;
   wk=wk||null;const SKIN=lk.skin,SKIN2=lk.skin2,HAIR=lk.hair,WS=lk.w,A0=wk?wk.alpha:1,OX=wk?wk.ox:0,OD=wk?wk.od:0;
   const sg=batSg(),D=8.6,K=pal(mode==='bat'),us=K===PAL.us;
   const t3=sw3Time();let J=SW3.pose(t3);
@@ -5881,7 +5931,7 @@ function drawOppPortrait(c,lk){
 function drawOppBatter(o){
   o=o||{};const bi=o.idx!=null?o.idx:((PM.batIdx-1)%9+9)%9,lk=batterLook(OPP_LOOK[bi]||OPP_TEAM+'#'+bi),HK=KID*(lk.h||1),WS=lk.w||1,SKN=lk.skin;
   const sg=o.sg||PM.bh,ox=o.ox||0,oz=o.oz||0,walking=o.wph!=null,K=pal(false),z=0,Q=(x,y)=>pp(sg*x+ox,y*HK+(walking?Math.abs(Math.sin(o.wph))*.12:0),z+oz),k=Q(0,0).k,t=walking?-1:PM.swingT,sw=t<0?0:Math.min(1,t/.16);
-  if(!walking&&rrCel.draw(1,lk,K,o.num??OPP_NUM[bi],sg,t,PM.phase==="fly"?1:PM.phase==="windup"?.5:0))return;
+  if(!walking&&rrCel.draw(1,lk,K,o.num??OPP_NUM[bi],sg,t,PM.phase==="fly"? .28+.72*Math.min(1,PM.p.t/PM.p.T):PM.phase==="windup"?.26:0))return;
   const leg=(a,b,c,f)=>{const s3=Q(c[0],c[1]),s2=Q(b[0],b[1]),sk=Q(L(a[0],f[0],.75),L(a[1],f[1],.75)),fp=Q(f[0],f[1]);tLimb([s3,s2,sk],.5*k,K.pants);tLimb([sk,fp],.38*k,K.sock);tShoe(fp.X,fp.Y,.38*k,.14*k,walking?(o.dir||1)*-sg*-1:-sg);};
   if(walking){const a=Math.sin(o.wph)*.45*sg*(o.dir||1);leg([3.1+a,.5],[3.0+a*.6,1.3+Math.max(0,Math.sin(o.wph))*.25],[2.95,2.6],[3.1+a,.1]);leg([2.6-a,.5],[2.6-a*.6,1.3+Math.max(0,-Math.sin(o.wph))*.25],[2.55,2.6],[2.6-a,.1]);}
   else{leg([3.6,.5],[3.35,1.3],[3.1,2.6],[3.62,.1]);leg([2.0,.5],[2.3-sw*.3,1.3],[2.45,2.6],[1.98,.1]);}
