@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Riders • 动作检验 01</title>
+<style>*{box-sizing:border-box}body{background:#101e34;color:#eef5ff;font:16px system-ui;margin:0}main{max-width:1200px;margin:auto;padding:3vw}h1{font-size:clamp(20px,3vw,34px)}b{color:#b1fa42}canvas{width:100%;border-radius:16px;display:block}section{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0;align-items:center}button,select{border:none;background:#2c415e;color:white;padding:10px 16px;border-radius:9px;font:inherit;cursor:pointer}button.on{background:#b1fa42;color:#13213a;font-weight:bold}input{accent-color:#b1fa42}#bar{min-width:130px;flex:1}p{color:#b8c9df;font-size:14px}</style>
+<main><b>ROUGH RIDERS　/　ART REVIEW　01</b><h1>共享骨架与分层动作</h1>
+<section><button class=on>冲刺</button><button>投球</button><button>挥棒</button><select id="rate"><option value="1">原速</option><option value=".5">半速</option><option value=".25">¼ 速度</option></select><label><input id="gear" type="checkbox" checked>手持装备</label><label><input id="face" type="checkbox" checked>头部</label><label><input id="variants" type="checkbox">三人体型对照</label></section>
+<canvas id="view" width="1440" height="640"></canvas>
+<section><button id="play">暂停</button><button id="prev">−1 帧</button><button id="next">+1 帧</button><input type="range" min="0" max="119" value="0" id="bar"><output id="read"></output></section>
+<p>空格播放或暂停，方向键逐帧检查。体型对照采用测试参数，服装、号码与身材可以独立替换。头部沿用现有侧脸。</p></main>
+<script src="./RidersRig.js"></script>
+<script>
+const $=s=>document.getElementById(s),c=$('view').getContext('2d'),acts=['run','pitch','hit'],titles=['冲刺','投球','挥棒'],period=[.74,1.85,1.38];
+let id=0,t=0,playing=true,then=0;
+const buttons=[...document.querySelectorAll('section:first-of-type button')];
+function paint(i,u){
+ const v=$('variants').checked;c.fillStyle='#e9eff2';c.fillRect(0,0,1440,640);
+ c.textAlign='left';c.font='bold 23px system-ui';c.fillStyle='#152744';
+ c.fillText('RR   /   01      '+titles[i]+'     ·     '+String(Math.round(u*119)+1).padStart(3,'0')+' / 120',30,43);
+ const phase=u;
+ for(let j=0;j<3;j++){
+  const x=240+j*480;
+  c.fillStyle=j===2&&!v?'#203754':'#fff';c.beginPath();c.roundRect(x-229,66,458,554,16);c.fill();
+  c.fillStyle=j===2&&!v?'#ade8ff':'#365272';c.font='bold 22px system-ui';
+  c.fillText((v?['02  ·  标准','15  ·  高瘦','03  ·  紧凑']:['角色预览','关节叠加','基础骨架'])[j],x-201,109);
+  c.save();c.beginPath();c.rect(x-228,115,456,495);c.clip();
+  const z=[2.12,2,1.41][i];c.translate(x-[9,49,39][i],i===2?502:555);c.scale(z,z);
+  c.fillStyle='#6c8c9b39';c.beginPath();c.ellipse(0,1,65,4,0,0,7);c.fill();
+  RidersRig.render(c,acts[i],phase,{bones:!v&&j===1,bonesOnly:!v&&j===2,gear:$('gear').checked,head:$('face').checked,...(v?[{}, {height:1.08,width:.91,number:15,skin:'#ca855b',skin2:'#a25e41'},{height:.93,width:1.09,number:3,acc:{sh:true}}][j]:{})});c.restore();
+ }
+ $('bar').value=Math.round(119*u);$('read').textContent=(Math.round(119*u)+1)+' / 120';
+}
+function toggle(on){playing=on;$('play').textContent=on?'暂停':'播放'}
+function step(d){toggle(false);t=((Math.round(t*119)+d+120)%120)/119;paint(id,t)}
+buttons.forEach((b,i)=>b.onclick=()=>{id=i;t=0;buttons.forEach(k=>k.classList.toggle('on',b===k));paint(id,t)});
+$('play').onclick=()=>toggle(!playing);$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('bar').oninput=()=>{toggle(false);t=+$('bar').value/119;paint(id,t)};
+document.onkeydown=e=>{if(['Space','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();if(e.code==='Space')toggle(!playing);else step(e.code==='ArrowLeft'?-1:1)}};
+function tick(now){if(playing)t=(t+Math.min(.05,(now-then)/1000)*+$('rate').value/period[id])%1;then=now;paint(id,t);requestAnimationFrame(tick)}
+requestAnimationFrame(tick)
+</script></html>
