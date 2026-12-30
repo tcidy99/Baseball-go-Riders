@@ -3525,19 +3525,25 @@ const batterBusy=()=>!!BW;
 const K_US=()=>mode==='bat';
 // 换打者：上一个三振的打者先走回休息区，新打者再从休息区走进打击区
 function drawBatter(){
-  if(mode!=='bat'&&PM&&PM.gone)return; // 投球 / 接球：三振的第三个出局，打者已经走了
+  if(mode!=='bat'&&gcOn()&&PM?.gone&&!WALK_OUT&&!SO)return; // 投球 / 接球：三振的第三个出局，打者已经走了
   const key=batterKey(),now=performance.now()/1000;
-  if(mode==='bat'&&sideOut()&&BW_key!==null&&key!==BW_key){ // 我方打击三出局：打完的这位走回休息区，下一棒不上场
+  if(sideOut()&&BW_key!==null&&(key!==BW_key||WALK_OUT||SO||gcOn()&&PM?.gone)){ // 我方打击三出局：打完的这位走回休息区，下一棒不上场
     if(!SO||SO.k!==BW_key){SO={k:BW_key,t:0,lt:now,old:WALK_OUT?BW_last:null};WALK_OUT=false;}SO.t+=Math.min(.05,Math.max(0,now-SO.lt));SO.lt=now;
-    if(SO.old&&SO.t<.95){const u=SO.t/.95;drawBatterBody(SO.old.look,SO.old.num,{dir:-1,ox:-u*6,od:-u*.9,walk:SO.t,alpha:1-Math.max(0,(u-.75)/.25)});}
+    if(SO.old&&SO.t<.95){const u=SO.t/.95;drawBatterBody(SO.old.look,SO.old.num,{u,old:SO.old,dir:-1,ox:-u*6,od:-u*.9,walk:SO.t,alpha:1-Math.max(0,(u-.75)/.25)});}
     return;}
-  if(BW_key!==key){if(BW_key!==null){BW={t:0,lt:now,old:WALK_OUT&&BW_last?BW_last:null};BW.dur=BW.old?2.0:1.1;}WALK_OUT=false;BW_key=key;}
+  if(BW_key!==key){
+    if(BW_key!==null||C.phase==='wait'){
+      BW={t:0,lt:now,old:WALK_OUT?BW_last:null};
+      BW.dur=BW.old?2.45:1.35;C.bat=-1;
+    }
+    WALK_OUT=false;BW_key=key;
+  }
   const look=batterLook(key),num=batterNum();
-  if(BW){BW.t+=Math.min(.05,Math.max(0,now-BW.lt));BW.lt=now;const outD=BW.old?.95:0;
-    if(BW.t<outD){const u=BW.t/outD;drawBatterBody(BW.old.look,BW.old.num,{dir:-1,ox:-u*6,od:-u*.9,walk:BW.t,alpha:1-Math.max(0,(u-.75)/.25)});BW_last={look,num};return;}
-    if(BW.t<BW.dur){const u=Math.min(1,(BW.t-outD)/(BW.dur-outD)),e=1-Math.pow(1-u,2);drawBatterBody(look,num,{ox:-(1-e)*6.5,od:(1-e)*.6,walk:BW.t,alpha:Math.min(1,u*4),stop:u>.92});BW_last={look,num};return;}
+  if(BW){BW.t+=Math.min(.05,Math.max(0,now-BW.lt));BW.lt=now;const outD=BW.old?1.1:0;
+    if(BW.t<outD){const u=BW.t/outD;drawBatterBody(BW.old.look,BW.old.num,{u,old:BW.old,dir:-1,ox:-u*6,od:-u*.9,walk:BW.t,alpha:1-Math.max(0,(u-.75)/.25)});BW_last={look,num,sg:batSg(),swing:C.bat};return;}
+    if(BW.t<BW.dur){const u=Math.min(1,(BW.t-outD)/(BW.dur-outD)),e=1-Math.pow(1-u,2);drawBatterBody(look,num,{u,ox:-(1-e)*6.5,od:(1-e)*.6,walk:BW.t,alpha:Math.min(1,u*4),stop:u>.92});BW_last={look,num,sg:batSg(),swing:C.bat};return;}
     BW=null;}
-  BW_last={look,num};
+  BW_last={look,num,sg:batSg(),swing:C.bat};
   // 球打进场：挥完棒扔下球棒，往一垒跑（镜头拉远前能看到他起跑）
   if(mode==='bat'&&B.toField&&B.hitFly&&B.hitFly.t>.32){const u=B.hitFly.t-.32,sg=batSg();
     {const D0=8.6,a=prj(sg*-1.3,.12,D0+.2),b=prj(sg*(-1.3+2.4),.12,D0-.7),lk=look,BT=batOf(lk),kk=F/D0;
@@ -3843,6 +3849,7 @@ function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
       :'M233 107L248 95L265 81L325 101V166L246 143Z'));
      g.clearRect(0,0,418,418);g.restore();
    }
+   if(!view&&i===8)g.clearRect(196,94,95,58);
    if(!view&&i===5)g.clearRect(1103-x0,540-y0,130,60);
    if(view&&i===5)g.clearRect(0,138,125,51);
    if(view&&i===4)g.clearRect(400,0,18,418);
@@ -3868,7 +3875,11 @@ function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
      shadow.addColorStop(0,lk.skin2||lk.skin);shadow.addColorStop(1,lk.skin);
      g.fillStyle=shadow;
    }g.fill();g.restore();
-   if((i<5||i>=9)&&(view||i!==4)){g.save();g.globalCompositeOperation="destination-over";g.lineCap="round";g.strokeStyle="#142033";g.lineWidth=15;g.beginPath();g.moveTo(cx+(view?(i===4?-56:-50):50),cy+27);g.lineTo(cx+(view?(i===4?-10:-22):22),cy-44);g.stroke();g.restore()}
+   if(!view&&(i<5||i>=9)){
+     const [gx,gy,bx,by]=[[189,105,152,16],[174,98,130,16],[172,106,126,20],[210,109,157,16],[196,119,141,22],null,null,null,null,[176,94,130,16],[168,91,121,17],[174,77,121,15]][i];
+     g.save();g.globalCompositeOperation='destination-over';
+     batBetween(g,batOf(lk),x0+80+gx,y0+gy,x0+80+bx,y0+by,9);g.restore();
+   }else if(view&&i<5){g.save();g.globalCompositeOperation="destination-over";g.lineCap="round";g.strokeStyle="#142033";g.lineWidth=15;g.beginPath();g.moveTo(cx+(view?(i===4?-56:-50):50),cy+27);g.lineTo(cx+(view?(i===4?-10:-22):22),cy-44);g.stroke();g.restore()}
    if(cache.size>=32)cache.delete(cache.keys().next().value);
    cache.set(key,canvas);return canvas
  }
@@ -4016,9 +4027,9 @@ function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
      const length=extend?-147+148*u:radius*Math.cos(arc);
      const rise=extend?-13+29*u:radius*Math.sin(arc);
      const ex=x+side*length,ey=y-rise,bat=batOf(lk);
-     const inFront=view?length>-30:extend;
+     const inFront=view?length>-30:true;
      if(inFront)layer(false);
-     if(view&&extend&&u>.55)drawGaze(ctx,view,lk,K,sg,a,clock,load,sample);
+     if((!view&&!extend)||(view&&extend&&u>.55))drawGaze(ctx,view,lk,K,sg,a,clock,load,sample);
      batBetween(ctx,bat,x,y,ex,ey,view?14:10);
      if(view&&(extend||u<.54)){
        const depth=Math.sqrt(Math.max(.05,1-(length*length+rise*rise)/24000));
@@ -4048,43 +4059,115 @@ function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
       const len=Math.max(94,Math.min(230,Math.hypot(dx,dy)+30)),theta=Math.atan2(dy,Math.max(50,dx));
       batBetween(ctx,batOf(lk),hx-4,hy,hx+len*Math.cos(theta),hy+len*Math.sin(theta),12);
    }
-   if(!(view&&i===6&&clock>.2351))drawGaze(ctx,view,lk,K,sg,a,clock,load,sample);ctx.restore();return true;
+   if(!(!view&&i===7)&&!(view&&i===6&&clock>.2351))drawGaze(ctx,view,lk,K,sg,a,clock,load,sample);
+   if(!view&&i===8){
+     batBetween(ctx,batOf(lk),ox+123,oy+73,ox+244,oy+134,10);
+     ctx.drawImage(img,94,49,48,42,ox+94,oy+49,48,42);
+   }
+   ctx.restore();return true;
+ }
+ // One gait for both cameras. The belt, uniform, gloves and cleats
+ // come from the batter's own cels. Phase follows distance, not frame rate.
+ function walk(v,lk,K,num,sg,u,out,c=ctx,label=null,swing=-1){
+   if((label===null&&!on)||!faces.naturalWidth||!legs.naturalWidth||!sheets.every(im=>im.naturalWidth))return false;
+   const preview=label!==null,clamp=x=>limit(x,0,1),smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
+   u=clamp(u);
+   if(out&&swing>=0&&u<.32)return draw(v,lk,K,num,sg,Math.min(.51,swing+u*1.55),0,c,label);
+   const t=out&&swing>=0?(u-.32)/.68:u;
+   const travel=out?t:1-t,weight=smooth(travel/.26);
+   if(!out&&travel<.001)return draw(v,lk,K,num,sg,-1,0,c,label);
+   const h=(preview?278:v?188:310)*(lk.h||1),w=h*(1+((lk.w||1)-1)*.65);
+   const base=preview?{X:0,Y:0}:v?pp(sg*(BOX_IN+.61),0,1.1):prj(-sg*1.96,0,6.07);
+   const d=travel<.2?travel*travel*2.5:travel-.1;
+   const distance=d*(preview?255:v?520:395);
+   const sign=v?-1:1,turn=out&&weight>.4,dir=turn?-sign:sign,hand=turn?-sg:sg;
+   const phase=distance*Math.PI/75,step=Math.sin(phase),bob=weight*Math.abs(Math.cos(phase))*6;
+   const name=preview?label:K===PAL.us?ROSTER.find(r=>r[2]===num)?.[1]:'';
+   const body=sprite(v,0,lk,K,num,hand,name),pants=sprite(1,0,lk,K,num,sg,name);
+   c.save();c.globalAlpha*=smooth((1-travel)/.16);
+   c.translate(base.X,base.Y);c.scale(sg*w/350,h/350);c.translate(-sign*distance,travel*(out?9:-10));
+   c.fillStyle='#23151340';c.beginPath();c.ellipse(0,-10,48,12,0,0,7);c.fill();
+   const hip=(v?16:-9)+step*3*weight,hy=-181-bob;
+   function leg(side){
+     const p=phase+(side<0?Math.PI:0),lift=Math.max(0,-Math.cos(p));
+     const ax=hip+side*9+sign*Math.sin(p)*39*weight,ay=-26-15*lift*weight-(side<0?8:0);
+     const kx=(hip+ax)/2+dir*(4+17*lift)*weight,ky=(hy+ay)/2-3;
+     c.save();
+     if(dir>0)c.scale(-1,1);
+     const flip=dir>0?-1:1;
+     // Rotate each painted section about its joint.
+     function part(x,y,X,Y,a,b,A,B,area){
+       x*=flip;X*=flip;c.save();c.translate(x,y);c.rotate(Math.atan2(Y-y,X-x)-Math.atan2(B-b,A-a));
+       c.scale(1,Math.hypot(X-x,Y-y)/Math.hypot(A-a,B-b));c.translate(-a,-b);
+       c.clip(new Path2D(area));c.drawImage(pants,0,0);c.restore();
+     }
+     part(kx,ky,ax,ay,232,294,245,370,'M205 280Q230 270 255 285L264 329L254 336L254 367L234 373L224 328Z');
+     part(hip+side*8,hy,kx,ky,258,230,232,294,'M226 223Q250 208 284 218L284 267L253 291Q242 304 213 300L204 292Z');
+     c.translate(ax*flip,ay);c.rotate(.32*lift*weight);
+     c.clip(new Path2D('M-47 18L-26 8L-11 -5Q-3 -11 12 -1L21 1L21 35H-47Z'));
+     c.drawImage(pants,198,358,70,49,-47,-12,70,49);c.restore();
+   }
+   const a=(v?front:rear)[0],ox=-a[0],oy=-a[1];
+   if(weight>.4){leg(-1);leg(1)}
+   if(weight<=.4){
+     c.save();c.drawImage(body,0,218,418,200,ox,oy+218,418,200);c.restore();
+   }
+   c.save();c.translate(hip,hy);if(turn)c.scale(-1,1);c.rotate(weight*(sign*(out?.105:.045)+step*.036));c.translate(-(v?16:-9),181);
+   c.translate(ox,oy);
+   const arm=new Path2D(v?'M140 0H260L210 129L222 142L230 168L217 186H140Z':'M215 0H318V190H241L229 146L243 128Z');
+   const rest=new Path2D(arm);rest.rect(0,0,418,weight>.4?229:236);
+   if(weight>.01){c.fillStyle=K.jer;c.beginPath();c.ellipse(v?239:229,151,18,20,0,0,Math.PI*2);c.fill();}
+   c.save();c.clip(rest,'evenodd');c.drawImage(body,0,0);c.restore();
+   c.save();const sx=v?236:239,sy=148;c.translate(sx,sy);
+   c.rotate(sign*weight*((out?1.32:.9)+.09*step));c.translate(-sx,-sy);
+   c.clip(arm);
+   if(swing!==-2)batBetween(c,batOf(lk),v?177:271,111,v?226:231,15,9,c.globalAlpha);
+   c.beginPath();c.rect(v?140:215,101,180,120);c.clip();c.drawImage(body,0,0);c.restore();
+   c.translate(-ox,-oy);
+   c.save();c.translate(0,-277);c.rotate(sign*weight*(out?.16:.045));c.translate(0,277);
+   drawGaze(c,v,lk,K,hand,a,-1,0,true);
+   c.restore();c.restore();c.restore();return true;
  }
  const panel=document.createElement('dialog');
 panel.id='rrReview';
 panel.style.cssText='width:min(94vw,950px);padding:14px;border:1px solid #39516a;border-radius:14px;background:#102038;color:#fff';
-panel.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>RR / SWING TEST</strong><select aria-label="Camera"><option>打击视角</option><option>投球视角</option></select><button type="button">暂停</button><input aria-label="帧" type="range" min="0" max="120" value="0"><output></output><button type="button">关闭 ×</button></div><canvas width="1140" height="490" style="width:100%;height:auto;display:block;margin-top:10px"></canvas>';
+panel.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>RR / SWING TEST</strong><select aria-label="Camera"><option>打击视角</option><option>投球视角</option></select><select aria-label="动作"><option>上场 → 挥棒 → 出局离场</option><option>只看挥棒</option></select><button type="button">暂停</button><input aria-label="帧" type="range" min="0" max="120" value="0"><output></output><button type="button">关闭 ×</button></div><canvas width="1140" height="490" style="width:100%;height:auto;display:block;margin-top:10px"></canvas>';
 document.body.appendChild(panel);
-const camera=panel.querySelector('select'),[play,close]=panel.querySelectorAll('button'),bar=panel.querySelector('input'),out=panel.querySelector('output'),gc=panel.querySelector('canvas').getContext('2d');
+const [camera,sequence]=panel.querySelectorAll('select'),[play,close]=panel.querySelectorAll('button'),bar=panel.querySelector('input'),out=panel.querySelector('output'),gc=panel.querySelector('canvas').getContext('2d');
 let playing=true,at=0,last=0;
 const samples=[['Hudson',2],['JaysonKyle',72],['Marlins',2]];
 const blue={jer:'#3fa9e8',num:'#16181c',pants:'#b9bdc4',sock:'#d8344a',helm:'#16181c',logo:'#4fc3f0',ltr:'M'};
 function review(ms){
  if(!panel.open)return;
  requestAnimationFrame(review);
- if(playing){at=(at+Math.min(80,ms-last)*.06)%121}last=ms;
+ const full=sequence.selectedIndex===0,total=full?275:121;bar.max=total-1;
+ if(playing){at=(at+Math.min(80,ms-last)*.06)%total}last=ms;
  const v=camera.selectedIndex;
- bar.value=Math.floor(at);out.textContent=(Math.floor(at)+1)+' / 121';
+ bar.value=Math.floor(at);out.textContent=(Math.floor(at)+1)+' / '+total;
  gc.fillStyle='#132841';gc.fillRect(0,0,1140,490);
  samples.forEach(([label,n],j)=>{
-   gc.save();gc.translate(380*j,0);
+   gc.save();gc.translate(380*j,0);gc.beginPath();gc.rect(4,0,372,488);gc.clip();
    gc.fillStyle='#f5f6f2';gc.fillRect(4,0,372,488);
    gc.fillStyle='#233750';gc.font='bold 21px Arial';gc.fillText(label+'   #'+n,25,39);
    const look=batterLook(j===2?'Mustang Marlins#2':'us#'+n);
    gc.translate(v?258:114,440);
-   draw(v,look,j===2?blue:PAL.us,n,1,(at-42)/144,Math.min(1,at/42),gc,j===2?'':ROSTER.find(p=>p[2]===n)[1]);
+   const kit=j===2?blue:PAL.us,name=j===2?'':ROSTER.find(p=>p[2]===n)[1],t=full?at-81:at;
+   if(t<0)walk(v,look,kit,n,1,at/81,false,gc,name);
+   else if(t>=121)walk(v,look,kit,n,1,(t-121)/73,true,gc,name,.5);
+   else draw(v,look,kit,n,1,(t-42)/144,Math.min(1,t/42),gc,name);
    gc.restore()
  })
 }
 function pauseReview(b){playing=!b;play.textContent=b?'播放':'暂停'}
-bar.oninput=()=>{pauseReview(true);at=+bar.value};
+sequence.onchange=()=>{at=0};bar.oninput=()=>{pauseReview(true);at=+bar.value};
 play.onclick=()=>pauseReview(playing);close.onclick=()=>panel.close();
 panel.onkeydown=panel.onpointerdown=e=>e.stopPropagation();
 document.getElementById('rrShow').onclick=()=>{panel.showModal();at=0;last=performance.now();pauseReview(false);requestAnimationFrame(review)};
 
- return {draw,sheets,canReach};
+ return {draw,sheets,canReach,walk};
 })();
 function drawBatter3D(lk,num,wk){
+ if(wk&&wk.u!=null&&rrCel.walk(0,lk,pal(mode==='bat'),num,wk.old?.sg||batSg(),wk.u,!!wk.old,ctx,null,wk.old?.swing??-1))return;
  if(!wk&&rrCel.draw(0,lk,pal(mode==="bat"),num,batSg(),mode==="bat"&&B.impact&&C.bat>=0?C.bat+.14:C.bat,C.phase==="windup"?(1-C.timer/1.25)*.28:C.phase==="fly"? .28+.72*Math.min(1,C.p.t/C.p.T):0))return;
   wk=wk||null;const SKIN=lk.skin,SKIN2=lk.skin2,HAIR=lk.hair,WS=lk.w,A0=wk?wk.alpha:1,OX=wk?wk.ox:0,OD=wk?wk.od:0;
   const sg=batSg(),D=8.6,K=pal(mode==='bat'),us=K===PAL.us;
@@ -4664,7 +4747,7 @@ function newCount(){B.guess=null;B.gm=1;C.b=0;C.s=0;B.ab++;boxOf(curBatter()).pa
 function mvpLine(){const bx=GAME?GAME.box:B&&B.box;if(!bx)return '';let best=null,bs=-1;for(const k in bx){const v=bx[k],sc=v.h*2+v.hr*2+v.rbi;if(sc>bs){bs=sc;best=v;}}
   return best&&bs>0?' · MVP：#'+best.p[2]+' '+pName(best.p)+'（'+best.h+' 安打 '+best.rbi+' 打点）':'';}
 function bOut(txt){
-  WALK_OUT=true;
+  WALK_OUT=true;if(BW_last)BW_last.swing=C.bat;
   D.outs++;combo=0;setCall(txt,'#ff9b8f');newCount();
   if(GAME&&D.outs>=3){C.phase='halt';hud();scheduleHalf(1000);return;}
   if(D.outs>=3){D.inning++;level=D.inning;D.outs=0;D.runners=[];
@@ -4879,6 +4962,7 @@ function bResult(){
   if(pts){pts=Math.round(pts*bMult());score+=pts;lab+='  +'+pts;}
   if(lab)banner(lab,col,B.stats?'初速 '+mphOf(B.stats.ev)+' mph · 仰角 '+B.stats.la+'°'+(B.stats.dist&&r!=='hr'?' · 落点 '+ftOf(B.stats.dist)+' 英尺':''):'');
   D.runners.forEach(x=>x.me=false);
+  if(r==='out'&&BW_last){WALK_OUT=true;BW_last.swing=-2;}
   if(r!=='foul')newCount();
   hud();
 }
@@ -5599,10 +5683,10 @@ function pmInningStart(){if(pmPC()>=PC_LIMIT||PM.stam<40){pmPick(true);if(pmPC()
 const BTYPE={patient:{n:'选球型',sw:.82,ch:.6,c:1.02,pw:1},aggressive:{n:'积极型',sw:1.18,ch:1.35,c:.97,pw:1},power:{n:'力量型',sw:1.05,ch:1.1,c:.9,pw:1.25},contact:{n:'巧打型',sw:1,ch:.9,c:1.12,pw:.85}};
 const OPP_T=['contact','patient','power','power','aggressive','contact','patient','aggressive','contact'];
 function pmNewBatter(leave){
-  if(GAME&&D&&D.outs>=3){if(leave&&PM.batIdx&&state==='play')PM.walk={t:0,dur:2.1,leave:true,only:true,pbh:PM.bh,pnum:OPP_NUM[(PM.batIdx-1)%9],pidx:PM.batIdx};PM.gone=true;return;} // 三出局：这个半局结束
+  if(GAME&&D&&D.outs>=3){if(leave&&PM.batIdx&&state==='play')PM.walk={t:0,dur:1.2,swing:PM.swingT,leave:true,only:true,pbh:PM.bh,pnum:OPP_NUM[(PM.batIdx-1)%9],pidx:PM.batIdx};PM.gone=true;return;} // 三出局：这个半局结束
   PM.gone=false;
   // 上一棒下场（被三振/出局才走回休息区；上垒的就不画了），下一棒从休息区走到打击区，走到位才能投
-  if(PM.batIdx&&state==='play')PM.walk={t:0,dur:leave?2.1:1.6,leave:!!leave,pbh:PM.bh,pnum:OPP_NUM[(PM.batIdx-1)%9],pidx:PM.batIdx};
+  if(mode==='pitch')PM.walk={t:0,dur:leave?2.5:1.45,swing:PM.swingT,leave:!!leave,pbh:PM.bh,pnum:OPP_NUM[(PM.batIdx-1)%9],pidx:PM.batIdx};
   PM.fresh=true;PM.b=0;PM.s=0;PM.batIdx=(PM.batIdx%9)+1;PM.bh=OPP_BH[(PM.batIdx-1)%9];PM.lastMph=0;PM.seen=[];{const b=BTYPE[OPP_T[(PM.batIdx-1)%9]];const rt=OPP_RAT[(PM.batIdx-1)%9]||{};PM.bt=Object.assign({},b,{c:b.c*OPP_STR*(1+.25*rf(rt.con)),pw:b.pw*OPP_STR*(1+.25*rf(rt.pow)),sw:b.sw*(1-.15*rf(rt.eye)),ch:b.ch*(1-.4*rf(rt.eye))});}PM.steal=null;if(PM.batIdx>1||PM.pitches)oppIntro();}
 // 变化球更难投：力量条 / 准度条跑得更快（变化越大越快）
 const METER_SPD={fast:1,change:1.12,slider:1.2,sweeper:1.32,knuckle:1.15};
@@ -5866,6 +5950,7 @@ function pmTrace(p){const pts=[];for(let i=0;i<=24;i++){const q=pvPos(p,i/24);pt
 
 /* ---- 更新 ---- */
 function pmUpdate(dt){
+  if(PM.walk&&PM.phase!=='pick'&&PM.view==='mound'&&(PM.walk.t+=dt)>=PM.walk.dur){PM.walk=null;PM.swingT=-1;}
   if(PM?.ump&&(PM.ump.t+=dt)>1.05)PM.ump=null;
   if(PM?.fist>0)PM.fist=Math.max(0,PM.fist-dt);
   if(PM&&PM.pickDelay>0)PM.pickDelay-=dt;
@@ -5875,13 +5960,13 @@ function pmUpdate(dt){
     if(D.phase==='pre'){ // 这一球打完
       if(gcOn()){gcBack();return;}
       if(!GAME&&D.inning>INN_P){gameOver();return;}
-      PM.view='mound';PM.phase='ready';PM.p=null;PM.trace=null;pmNewBatter(!D.runners.some(r=>r.from===0));$('diveBtn').textContent='投球';
+      PM.view='mound';PM.phase='ready';PM.p=null;PM.trace=null;pmNewBatter(!D.runners.some(r=>r.from===0));if(PM.walk&&PM.walk.leave)PM.walk.swing=-2;$('diveBtn').textContent='投球';
       if(D.inning!==PM.inn){PM.inn=D.inning;pmInningStart();}
     }
     return;
   }
   if(PM.flash>0)PM.flash-=dt;
-  if(PM.walk){PM.walk.t+=dt;if(PM.walk.t>=PM.walk.dur)PM.walk=null;}
+
   PM.relT+=dt;if(PM.call){PM.call.life-=dt;if(PM.call.life<=0)PM.call=null;}if(PM.trace){PM.trace.life-=dt;if(PM.trace.life<=0)PM.trace=null;}
   let kx=0,ky=0;if(keys.ArrowLeft||keys.KeyA)kx--;if(keys.ArrowRight||keys.KeyD)kx++;if(keys.ArrowUp||keys.KeyW)ky++;if(keys.ArrowDown||keys.KeyS)ky--;
   if(PM.phase==='ready'){PM.aim.x=Math.max(-1.8,Math.min(1.8,PM.aim.x+kx*3*dt));PM.aim.y=Math.max(.6,Math.min(4.3,PM.aim.y+ky*3*dt));PM.glove={...PM.aim};}
@@ -6032,6 +6117,10 @@ function drawUmpCatcher(){
 const OPP_DUG={x:19,z:7};
 function drawOppBatters(){
   const W_=PM.walk;if(!W_){if(!PM.gone)drawOppBatter();return;}
+  const split=W_.leave?(W_.only?W_.dur:1.05):0;
+  const old=W_.t<split,idx=((old?W_.pidx:PM.batIdx)+8)%9;
+  if(rrCel.walk(1,batterLook(OPP_LOOK[idx]||OPP_TEAM+'#'+idx),pal(false),old?W_.pnum:OPP_NUM[idx],old?W_.pbh:PM.bh,
+      old?W_.t/split:(W_.t-split)/(W_.dur-split),old,ctx,null,old?W_.swing:-1))return;
   const e=u=>u<0?0:u>1?1:u*u*(3-2*u),d=W_.dur;
   // 下场的上一棒：从打击区走回休息区，边走边淡出
   if(W_.leave&&W_.t<d*.75){const u=e(W_.t/(d*.7)),bx=W_.pbh*2.75;
