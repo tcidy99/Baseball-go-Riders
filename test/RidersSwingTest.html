@@ -3464,7 +3464,18 @@ function drawPitcher(){
   leg(-.3,P.bk,P.bf);leg(.3,P.fk,P.ff);
   // 躯干（正面：胸前队名 + 号码）
   const hl=J([P.hip[0]-.42,P.hip[1],P.hip[2]]),hr=J([P.hip[0]+.42,P.hip[1],P.hip[2]]),sl=J([P.sh[0]-.62,P.sh[1],P.sh[2]]),sr=J([P.sh[0]+.62,P.sh[1],P.sh[2]]);
+  // Project the neck with the head and shoulders, including the duck pose.
+  const h=J(P.head),hr_=w(P.head,.54),shoulder=J(P.sh),nw=hr_*.38;
+  const jawY=h.Y+hr_*.47, collarY=shoulder.Y+hr_*.18;
+  ctx.save();ctx.lineJoin='round';ctx.lineWidth=Math.max(.8,hr_*.095);
+  ctx.beginPath();ctx.moveTo(h.X-nw,jawY);ctx.lineTo(h.X+nw,jawY);
+  ctx.lineTo(shoulder.X+nw*1.14,collarY);ctx.lineTo(shoulder.X-nw*1.14,collarY);ctx.closePath();
+  ctx.fillStyle=SKIN2;ctx.fill();ctx.strokeStyle=OL;ctx.stroke();
+  ctx.restore();
   const torso=[hl,hr,sr,sl];tPoly(torso,K.jer,Math.max(1.5,w(P.hip,.07)));
+  ctx.save();ctx.beginPath();ctx.moveTo(shoulder.X-nw,shoulder.Y);
+  ctx.quadraticCurveTo(shoulder.X,shoulder.Y+hr_*.48,shoulder.X+nw,shoulder.Y);
+  ctx.fillStyle=SKIN2;ctx.fill();ctx.strokeStyle=K.trim;ctx.lineWidth=Math.max(1,hr_*.15);ctx.stroke();ctx.restore();
   tShadeClip(torso,()=>{ctx.fillStyle=shd(K.jer);ctx.beginPath();ctx.moveTo(L(hl.X,hr.X,.62),hl.Y);ctx.lineTo(hr.X,hr.Y);ctx.lineTo(sr.X,sr.Y);ctx.lineTo(L(sl.X,sr.X,.7),sr.Y);ctx.fill();});
   ctx.strokeStyle=K.trim;ctx.lineWidth=w(P.hip,.13);ctx.beginPath();ctx.moveTo(hl.X,hl.Y);ctx.lineTo(hr.X,hr.Y);ctx.stroke();
   const mid=J([L(P.hip[0],P.sh[0],.55),L(P.hip[1],P.sh[1],.55),L(P.hip[2],P.sh[2],.55)]),kk=kz(P.sh);
@@ -3474,7 +3485,7 @@ function drawPitcher(){
   tLimb([sr,J(P.ge),J(P.gh)],w(P.ge,.3),K.jer);
   const gh=J(P.gh);if(us)tGlove(gh.X,gh.Y,w(P.gh,.38),false);else tCircle(gh.X,gh.Y,w(P.gh,.38),'#7a4318');
   // 头：正脸 + 球帽
-  const h=J([P.head[0],P.head[1]+.1,P.head[2]]),hr_=w(P.head,.54);
+
   if(!us&&GIRL.has(OPP_TEAM+'#ace')){const hc=batterLook(OPP_TEAM+'#ace').hair;ctx.fillStyle=hc;ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1,hr_*.1); // 女生投手：两条辫子
     for(const d of[-1,1]){ctx.beginPath();ctx.moveTo(h.X+d*hr_*.55,h.Y-hr_*.5);ctx.quadraticCurveTo(h.X+d*hr_*1.9,h.Y-hr_*.2,h.X+d*hr_*1.45,h.Y+hr_*1.3);ctx.quadraticCurveTo(h.X+d*hr_*1.25,h.Y+hr_*.5,h.X+d*hr_*.6,h.Y+hr_*.1);ctx.closePath();ctx.fill();ctx.stroke();}}
   tFace(h.X,h.Y,hr_,0,us);tCap(h.X,h.Y,hr_,K,0);
