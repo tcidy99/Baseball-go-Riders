@@ -3868,7 +3868,7 @@ function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
      shadow.addColorStop(0,lk.skin2||lk.skin);shadow.addColorStop(1,lk.skin);
      g.fillStyle=shadow;
    }g.fill();g.restore();
-   if(i<5||i>=9){g.save();g.globalCompositeOperation="destination-over";g.lineCap="round";g.strokeStyle="#142033";g.lineWidth=15;g.beginPath();g.moveTo(cx+(view?(i===4?-56:-50):50),cy+27);g.lineTo(cx+(view?(i===4?-10:-22):22),cy-44);g.stroke();g.restore()}
+   if((i<5||i>=9)&&(view||i!==4)){g.save();g.globalCompositeOperation="destination-over";g.lineCap="round";g.strokeStyle="#142033";g.lineWidth=15;g.beginPath();g.moveTo(cx+(view?(i===4?-56:-50):50),cy+27);g.lineTo(cx+(view?(i===4?-10:-22):22),cy-44);g.stroke();g.restore()}
    if(cache.size>=32)cache.delete(cache.keys().next().value);
    cache.set(key,canvas);return canvas
  }
@@ -3889,30 +3889,85 @@ function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
    const anchor=pp(sg*(BOX_IN+.61),0,1.1),q=pp(p.fx,p.fy,0);
    return frontGrip((q.X-anchor.X)*sg*350/w+212,(q.Y-anchor.Y)*350/h+405,w).reachable;
  }
+ // [time, shoulder X/Y, belt X/Y, knee X]. Local coordinates relative
+ // to the planted cleat. A negative time is the normalized load minus 1.
+ const tracks=[
+ [[-1,-1,-282,-9,-180,0],[-.7,5,-279,-12,-177,1],[-.45,16,-277,-17,-174,6],[-.22,6,-271,-21,-173,9],[0,0,-266,-23,-174,10],[.08,-6,-263,-24,-176,9],[.15,-7,-280,-20,-178,6],[.217,-16,-291,-23,-190,2],[.258,-4,-293,-17,-195,-1],[.32,19,-296,-9,-199,-3],[.39,25,-298,-6,-201,-2],[.49,19,-293,-8,-197,0]],
+ [[-1,-3,-280,18,-184,0],[-.65,-10,-277,24,-181,-5],[-.38,-6,-270,28,-177,-7],[0,1,-264,22,-180,-5],[.08,0,-267,16,-184,-2],[.15,7,-277,12,-187,0],[.22,16,-282,18,-187,5],[.27,6,-286,14,-190,8],[.33,-12,-290,7,-193,9],[.4,-18,-292,4,-195,7],[.49,-12,-288,6,-192,5]]
+ ];
+ // Landmarks measured on the source cels, including the knee-lift sequence.
+ const joints=[
+ [[-1,-282,-9,-180,0],[3,-282,-12,-180,2],[0,-280,-15,-177,5],[-1,-277,-18,-175,8],[-1,-278,-23,-176,9],[-7,-280,-20,-178,6],[-16,-290,-24,-189,2],[19,-296,-10,-199,-3],[20,-293,-8,-197,0],[-5,-286,-9,-180,0],[4,-284,-17,-176,6],[2,-285,-17,-176,6]],
+ [[-4,-280,18,-184,0],[-10,-280,22,-181,-5],[-7,-275,27,-177,-7],[-3,-273,19,-180,-5],[-6,-275,18,-184,-2],[7,-277,12,-187,0],[16,-282,18,-187,5],[-15,-290,7,-193,9],[-15,-288,6,-192,5]]
+ ];
+ function swingJoints(v,t){
+   const keys=tracks[v];
+   let k=0;while(k<keys.length-2&&t>keys[k+1][0])k++;
+   const a=keys[Math.max(0,k-1)],b=keys[k],c=keys[k+1],d=keys[Math.min(keys.length-1,k+2)];
+   const span=c[0]-b[0],u=limit((t-b[0])/span,0,1);
+   return b.slice(1).map((x,j)=>{
+     const n=j+1,y=c[n],m=span*(y-a[n])/(c[0]-a[0]),p=span*(d[n]-x)/(d[0]-b[0]);
+     return x+(y-x)*u*u*(3-2*u)+u*(1-u)*((1-u)*m-u*p);
+   });
+ }
+ const upperBodies=new WeakMap();
+ function articulate(ctx,img,v,i,t,ox,oy){
+   const [sx,sy,bx,by,kx]=joints[v][i];
+   // Keep the bat in plate coordinates across the impact window.
+   const [S,H,B,Y,K]=swingJoints(v,t);
+   const dx=B-bx,dy=Y-by,lean=(S-sx-dx)/(sy-by),stretch=(H-Y)/(sy-by);
+   // Lower segments meet exactly at the knee and at the belt. Keep the
+   // cleat grounded while the rear knee drives through the swing.
+   const knee=-99,k=K-kx,rise=dy*.36;
+   function segment(top,bottom,x1,y1,x2,y2){
+     ctx.save();ctx.translate(x1,top+y1);
+     ctx.transform(1,0,(x2-x1)/(bottom-top),1+(y2-y1)/(bottom-top),0,0);
+     ctx.drawImage(img,0,top-oy,418,bottom-top+1,ox,0,418,bottom-top+1);
+     ctx.restore();
+   }
+   segment(knee,-34,k,rise,0,0);
+   ctx.drawImage(img,0,-34-oy,418,452+oy,ox,-34,418,452+oy);
+   segment(by,knee,dx,dy,k,rise);
+   let top=upperBodies.get(img);
+   if(!top){
+     top=document.createElement('canvas');top.width=top.height=418;
+     top.getContext('2d').drawImage(img,0,0,418,by-oy+1,0,0,418,by-oy+1);
+     upperBodies.set(img,top);
+   }
+   ctx.translate(dx,Y);ctx.transform(1,0,lean,stretch,0,0);ctx.translate(0,-by);
+   return {img:top,local(x,y){
+     const h=(y-Y)/stretch;
+     return [x-dx-lean*h,by+h];
+   }};
+ }
  function draw(view,lk,K,num,sg,clock,load,ctx=cv.getContext("2d"),sampleName=null){
    const sample=sampleName!==null;
    if((!sample&&!on)||!faces.naturalWidth||!sheets[view].naturalWidth)return false;
    // Keep the rear cleat planted. Load into the back leg before striding.
-   const coil=limit((load-.16)/.43,0,1)*limit((.88-load)/.29,0,1);
+   
    const preparing=clock<0&&!view&&legs.naturalWidth;
    const i=preparing?(load<.23?9:load<.36?1:load<.51?10:load<.66?11:load<.74?10:load<.82?2:load<.94?3:4):
       clock<0?(load>.92?4:load>.70?3:load>.46?2:load>.22?1:0):clock<.055&&load<.91?3:clock<.134?4:clock<.19?5:clock<.272?6:clock<.40?7:8;
    const a=(view?front:rear)[i],name=sample?sampleName:K===PAL.us?ROSTER.find(v=>v[2]===num)?.[1]:OPP_NAMES[(view?(PM.batIdx+8)%9:cBatIx())]?.split(' ').pop();
-   const img=sprite(view,i,lk,K,num,sg,name);
+   const cel=sprite(view,i,lk,K,num,sg,name);
    const anchor=sample?{X:0,Y:0}:view?pp(sg*(BOX_IN+.61),0,1.1):prj(-sg*1.96,0,6.07);
    const h=(sample?278:view?188:310)*(lk.h||1),w=h*(1+((lk.w||1)-1)*.65);
    ctx.save();ctx.translate(anchor.X,anchor.Y);
    ctx.scale(sg*w/350,h/350);
    ctx.fillStyle='#23151340';ctx.beginPath();ctx.ellipse(view?8:-9,-13,47,18,view?-.22:.22,0,7);ctx.fill();
-   if(preparing)ctx.rotate(-.057*coil);
+   
    const ox=i%3*418-a[0],oy=(i>=9?0:Math.floor(i/3)*418)-a[1];
+   const time=clock<0?load-1:clock;
+   const ground=!view&&i===6?ctx.getTransform():null;
+   const {img,local}=articulate(ctx,cel,view,i,time,ox,oy);
    if(view&&i===5){
      // Aim the whole bat from the gloves through the same point used by pvPos.
      // Rotate the forearms around the lead shoulder, including for low pitches.
      const p=sample?null:PM.p;
      const hit=p?.contact;
      const q=sample?{X:-88,Y:-124}:pp(hit?p.fx:0,hit?p.fy:2.45,0);
-     const tx=(q.X-anchor.X)*sg*350/w-ox,ty=(q.Y-anchor.Y)*350/h-oy;
+     const [qx,qy]=local((q.X-anchor.X)*sg*350/w,(q.Y-anchor.Y)*350/h);
+     const tx=qx-ox,ty=qy-oy;
      const {angle,hx,hy,reach,dir,length}=frontGrip(tx,ty,w);
      const arm=new Path2D('M110 143L146 140L178 120L221 123Q244 133 236 159L182 185H110Z');
      ctx.save();ctx.translate(ox,oy);
@@ -3978,13 +4033,18 @@ function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
      layer(true);
      if(!view&&extend){
        const finish=sprite(0,7,lk,K,num,sg,name),lift=ease(limit((clock-.19)/.082,0,1));
-       if(lift>.03)ctx.drawImage(finish,173,357,52,52,-22,-8-40*lift,52,8+40*lift);
+       // The pivot shoe stays in ground coordinates, independent of torso lean.
+       if(lift>.03){
+         ctx.save();ctx.setTransform(ground);
+         ctx.drawImage(finish,173,357,52,52,-22,-8-40*lift,52,8+40*lift);ctx.restore();
+       }
      }
    }else ctx.drawImage(img,ox,oy);
    if(!view&&i===5){
       const hx=1101-a[0],hy=574-a[1];
       const aim=sample?{X:170,Y:-184}:mode==='bat'?prj(B.aim.x,B.aim.y,ZD):{X:450,Y:232};
-      const dx=(aim.X-anchor.X)*sg*350/w-hx,dy=(aim.Y-anchor.Y)*350/h-hy;
+      const [ax,ay]=local((aim.X-anchor.X)*sg*350/w,(aim.Y-anchor.Y)*350/h);
+      const dx=ax-hx,dy=ay-hy;
       const len=Math.max(94,Math.min(230,Math.hypot(dx,dy)+30)),theta=Math.atan2(dy,Math.max(50,dx));
       batBetween(ctx,batOf(lk),hx-4,hy,hx+len*Math.cos(theta),hy+len*Math.sin(theta),12);
    }
@@ -3993,7 +4053,7 @@ function drawGaze(ctx,view,lk,K,sg,a,clock,load,sample){
  const panel=document.createElement('dialog');
 panel.id='rrReview';
 panel.style.cssText='width:min(94vw,950px);padding:14px;border:1px solid #39516a;border-radius:14px;background:#102038;color:#fff';
-panel.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>RR / SWING TEST</strong><select aria-label="Camera"><option>打击视角</option><option>投球视角</option></select><button type="button">暂停</button><input aria-label="帧" type="range" min="0" max="15" value="0"><output></output><button type="button">关闭 ×</button></div><canvas width="1140" height="490" style="width:100%;height:auto;display:block;margin-top:10px"></canvas>';
+panel.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>RR / SWING TEST</strong><select aria-label="Camera"><option>打击视角</option><option>投球视角</option></select><button type="button">暂停</button><input aria-label="帧" type="range" min="0" max="120" value="0"><output></output><button type="button">关闭 ×</button></div><canvas width="1140" height="490" style="width:100%;height:auto;display:block;margin-top:10px"></canvas>';
 document.body.appendChild(panel);
 const camera=panel.querySelector('select'),[play,close]=panel.querySelectorAll('button'),bar=panel.querySelector('input'),out=panel.querySelector('output'),gc=panel.querySelector('canvas').getContext('2d');
 let playing=true,at=0,last=0;
@@ -4002,9 +4062,9 @@ const blue={jer:'#3fa9e8',num:'#16181c',pants:'#b9bdc4',sock:'#d8344a',helm:'#16
 function review(ms){
  if(!panel.open)return;
  requestAnimationFrame(review);
- if(playing&&ms-last>110){last=ms;at=(at+1)%16}
+ if(playing){at=(at+Math.min(80,ms-last)*.06)%121}last=ms;
  const v=camera.selectedIndex;
- bar.value=at;out.textContent=(at+1)+' / 16';
+ bar.value=Math.floor(at);out.textContent=(Math.floor(at)+1)+' / 121';
  gc.fillStyle='#132841';gc.fillRect(0,0,1140,490);
  samples.forEach(([label,n],j)=>{
    gc.save();gc.translate(380*j,0);
@@ -4012,7 +4072,7 @@ function review(ms){
    gc.fillStyle='#233750';gc.font='bold 21px Arial';gc.fillText(label+'   #'+n,25,39);
    const look=batterLook(j===2?'Mustang Marlins#2':'us#'+n);
    gc.translate(v?258:114,440);
-   draw(v,look,j===2?blue:PAL.us,n,1,[-1,-1,-1,-1,.095,.16,.197,.221,.242,.262,.277,.304,.33,.36,.385,.42][at],[0,.38,.58,.78][at]||0,gc,j===2?'':ROSTER.find(p=>p[2]===n)[1]);
+   draw(v,look,j===2?blue:PAL.us,n,1,(at-42)/144,Math.min(1,at/42),gc,j===2?'':ROSTER.find(p=>p[2]===n)[1]);
    gc.restore()
  })
 }
