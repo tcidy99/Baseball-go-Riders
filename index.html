@@ -1251,9 +1251,12 @@ m.dx=dx;m.dy=dy;
 function partyDraw(p){
   const t=p.t,center=fs(p.x,p.y),group=[];
   if(t>=0){
-    const v=1-Math.pow(1-Math.min(1,t/.94),1.6);
+    const arrival=.94,v=1-Math.pow(1-Math.min(1,t/arrival),1.6);
+    // Face the tangent of the curved path, then pivot by the shortest arc after stopping.
+    const heading=Math.atan2(p.x,p.y-2*Math.PI*Math.cos(v*Math.PI));
+    const turn=Math.atan2(Math.sin(Math.PI-heading),Math.cos(Math.PI-heading));
     group.push({hero:true,x:p.x*v,y:p.y*v-2*Math.sin(v*Math.PI),num:p.hero[2],
-      dx:p.x,dy:p.y,run:68*v,moving:t<.92,fall:0,hand:partyEase((t-partyCue+.31)/.31)*(1-partyEase((t-partyCue-.14)/.37))});
+      yaw:heading+turn*partyEase((t-arrival)/.36),plant:partyEase((t-arrival+.16)/.16),run:68*v,moving:t<arrival,fall:0,hand:partyEase((t-partyCue+.31)/.31)*(1-partyEase((t-partyCue-.14)/.37))});
   }
   for(const m of p.members){
     const fall=partyEase((t-partyCue-m.delay)/m.duration);
@@ -1373,6 +1376,8 @@ function runnerXY(r){if(r.state!=='run'&&r.state!=='back'){if(r.lead>0&&r.base<4
 function throwTo(tg,quick){
   if(D.phase!=='live'||!D.holder||!D.ball||D.ball.st!=='held')return;
   {const h=D.fl[D.holder];if(h&&(h.dive>0||h.rec>0||h.xfer>0)){if(!D.ai)exitBullet();if(h.rec>0)h.rec=Math.min(h.rec,.25); /* 已经选好传哪：赶紧爬起来传 */if(!D.pendThrow&&!D.ai){const q=fs(h.x,h.y);say(q.X,q.Y-30,h.dive>0||h.rec>0?'起身中…':'换手中…','#bfeaff',16);}D.pendThrow=[tg,quick];return;}} // 飞扑后要先站起来
+  // Recheck at release, including fallback, queued and relay throws.
+  if(D.ai&&tg===1&&(!aiFirstPlay()||!aiFirstThrowOK()))return;
   if(!D.firstThrow){D.firstThrow=tg;D.firstArm=D.holder;}
   if(drill&&mode==='fly'&&drill.first==null)drill.first=tg;
   D.relayPend=null;
@@ -1745,7 +1750,24 @@ function nextBatter(){
   for(const k in D.fl){const f=D.fl[k];[f.x,f.y]=mode==='pitch'?alignPos(k):FPOS[k];f.vx=f.vy=0;f.tx=f.ty=null;f.dive=f.rec=f.xfer=0;}
   D.ball=null;D.ctrl=null;D.holder=null;D.cover={};D.bullet=false;D.phase='pre';D.timer=.9;D.batterNo++;
 }
-function aiTarget(f){const b=D.ball;if(!b||D.holder===f.k)return null;
+// A coverage assignment alone does not put the receiver on the bag.
+function aiFirstPlay(){
+  return D.runners.some(r=>(r.state==='run'&&r.target===1&&(r.forced||r.batter))||
+    (r.state==='back'&&r.base===1&&r.mustTouch&&r.prog>0));
+}
+function aiFirstThrowOK(){
+  const k=D.cover[1],f=D.fl[k],h=D.fl[D.holder],[x,y]=BASE[1];
+  if(!f||k===D.holder||f.dive>0||f.rec>0||Math.hypot(f.x-x,f.y-y)>5)return false;
+  // On a short play the first baseman can beat even a clean transfer and throw.
+  const d=Math.hypot(h.x-x,h.y-y);
+  return D.holder!=='1B'||(d-5)/spd('1B')>REL_T+thrT(d);
+}
+function aiTarget(f){
+  const b=D.ball;if(!b)return null;
+  if(D.holder===f.k){
+    if(f.k==='1B'&&b.st==='held'&&!D.dead&&aiFirstPlay()&&!aiFirstThrowOK())return BASE[1];
+    return null;
+  }
   if(b.st==='air')return[b.lx,b.ly];
   if(b.st==='ground'){const pts=groundPath(b);for(const q of pts)if(Math.hypot(f.x-q[0],f.y-q[1])/spd(f.k)+.15<=q[2])return[q[0],q[1]];const e=pts[pts.length-1];return[e[0],e[1]];}
   return null;}
@@ -6798,6 +6820,9 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-30 · V12',['修复自动守备和对手 AI 往无人接应的一垒传球的问题。一垒手能更快踩垒或队友尚未补位时，会自己持球跑回一垒。'],['Autoplay and opposing fielders now check that first base is covered before throwing. The first baseman takes the ball to the bag when that is faster or a teammate is still on the way.']],
+  ['2026-12-30 · V11',['修复 RR 全垒打庆祝时跑者横着跑的问题。跑者踩过本垒后沿弧线正向跑进人群，站稳后再转身庆祝。'],['Fixed sideways running during RR home run celebrations. The runner follows the curve from home plate to the team, plants both feet, then turns to celebrate.']],
+  ['2026-12-30 · V10',['打者上场时自然低头看本垒，站定后抬眼看向投手。'],['Batters look down at home plate on the way in, then lift their gaze toward the pitcher once set.']],
   ['2026-12-28',['新增“自动游戏”按钮（快捷键 T）：电脑替你打击、投球、接球和守备，随时可以关掉接手。自动游戏打出的分数不记最高分。'],['New Autoplay button (shortcut T): the computer bats, pitches, catches and fields for you. Switch it off any time to take over. Autoplay games do not set a best score.']],
   ['2026-12-28',['Hart Mustang Field 改为草皮内场，投手丘前方保留跨步落脚的泥土带。','RR 主场有一半机会在 Hart Mustang Field 比赛，锦标赛决赛仍在专业球场举行。'],['Hart Mustang Field now has a grass infield and a short dirt landing strip in front of the mound.','RR home games have a 50% chance of playing at Hart Mustang Field. Tournament finals stay at the stadium.']],
   ['2026-12-28',['近距离判罚回放：冲刺、滑垒与触杀连贯衔接，接近触垒时镜头推近并减速'],['Close plays: tracked sprints, continuous slides and sweeping tags, with a slow push-in at contact.']],
@@ -7656,14 +7681,18 @@ function defense4(f,b,x,y,K,num,size){
  return true
 }
 function celebrate4(m,sc){
- const fall=m.fall||0,t=fall*Math.PI*.5,theta=m.hero?Math.PI:m.moving?Math.atan2(m.dx||0,m.dy||1):Math.PI*1.5-m.a-m.tilt;
+ const fall=m.fall||0,t=fall*Math.PI*.5,theta=m.hero?m.yaw:m.moving?Math.atan2(m.dx||0,m.dy||1):Math.PI*1.5-m.a-m.tilt;
  const p=orient(fs3,m.x,m.y,0,theta,sc),j=pose4(m.moving,m.run*.48,true);
  const at=p([0,0,-1.95*fall]);shadow(ctx,at,sc*at.k*(1.25+fall),sc*at.k*.51);
- if(!m.moving)for(let i of [-1,1]){
-  let a=i>0?'l':'r',v=m.hand*(m.hero&&i>0?.14:1),r=m.hero?0:m.lean*i;
-  j[a+'El']=[i*(.68+fall*.33),2.66+v*.73,.26+.47*v];
-  j[a+'Hand']=[i*(.72+fall*.72),2.04+v*(m.hero?1.62:2.6)+fall*(.6+r),.28+v*.83];
-  if(fall){j[a+'Kn'][2]+=fall*(.13+.13*m.bend*i);j[a+'Ank'][0]+=i*fall*(m.reach*.19)}
+ if(!m.moving||m.plant>0){
+  const rest=m.moving?pose4(false,0,true):j;
+  for(let i of [-1,1]){
+   let a=i>0?'l':'r',v=m.hand*(m.hero&&i>0?.14:1),r=m.hero?0:m.lean*i;
+   rest[a+'El']=[i*(.68+fall*.33),2.66+v*.73,.26+.47*v];
+   rest[a+'Hand']=[i*(.72+fall*.72),2.04+v*(m.hero?1.62:2.6)+fall*(.6+r),.28+v*.83];
+   if(fall){rest[a+'Kn'][2]+=fall*(.13+.13*m.bend*i);rest[a+'Ank'][0]+=i*fall*(m.reach*.19)}
+  }
+  if(m.moving)blend4(j,rest,m.plant);
  }
  const project=([a,b,d])=>p([a,b*Math.cos(t)+d*Math.sin(t)+.46*fall,d*Math.cos(t)-b*Math.sin(t)]);
  model(ctx,j,project,pal(true),batterLook('us#'+m.num),m.num,'',Z,{small:true,helmet:!!m.hero})
