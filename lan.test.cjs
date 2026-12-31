@@ -36,13 +36,20 @@ test('Two LAN seats, alternating innings, extras and walk-off',{timeout:8000},as
  for(let half=0;half<=7;half++){
   const [bat,pit]=half%2?[b,a]:[a,b]
   await pit.post(half,'end',{runs:1,order:1},409)
-  await bat.post(half,'ready')
+  const count={balls:0,strikes:0,outs:0,order:0,name:'Test',num:2,bh:1,bases:[]}
+  await bat.post(half,'ready',count)
   const {seq}=await pit.next('ready')
-  const pitch={type:'curve',x:.2,y:2.2,seq}
-  await pit.post(half,'pitch',{...pitch,x:4},409)
+  await pit.post(half,'wind',{seq,h:1,num:3,name:'Rey'})
+  await bat.next('wind')
+  const pitch={type:'slider',vx:3,vy:2,vz:-90,h:1,mph:83,ms:1,seq}
+  await pit.post(half,'pitch',{...pitch,vz:4},409)
   await pit.post(half,'pitch',pitch)
   await pit.post(half,'pitch',pitch,409)
-  assert.equal((await bat.next('pitch')).type,'curve')
+  assert.deepEqual(await bat.next('pitch'),{event:'pitch',half,...pitch})
+  await bat.post(half,'swing')
+  await pit.next('swing')
+  await bat.post(half,'result',{...count,strikes:1})
+  assert.equal((await pit.next('result')).strikes,1)
   await bat.post(half,'frame',{img:'data:image/jpeg;base64,AAAA'})
   await pit.next('frame')
   if(half===7){await bat.post(half,'score',{runs:1,order:13});await check(7,[1,2],true);break}

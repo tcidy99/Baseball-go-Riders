@@ -22,15 +22,15 @@ Settings and progress are saved in each player's own browser, so one player's ch
 
 The page loads a font from Google Fonts. Offline, it falls back to a system font and the game still works.
 
-## V35 · 局域网双人比赛
+## V36 · 局域网双人比赛
 
 在可信家庭局域网内使用，不要做公网端口转发。房主需要 Node.js 22 或更新版本，无需 npm install。
 
 1. Windows 双击 Start-LAN.cmd，或在仓库根目录运行 `node lan.cjs`。保持终端打开。若防火墙提示，只允许专用网络。
 2. 房主在浏览器打开 http://localhost:8787 ，创建房间，控制 Rough Riders。
 3. 第二台设备连同一局域网，打开终端打印的 LAN 地址，输入六位房间号，控制 101 Nation。不要在第二台设备输入 localhost。
-4. 投手在打者视角的投球板点选落点，虚线框是好球带。选择球种后点投球。打者照常瞄准和挥棒。守备由 AI 接管。双方三出局换边，三局平分继续加赛。
+4. 防守方选择投手，在投手视角选球种和落点。点击开始投球，再点击锁定力度和控球。打者照常瞄准和挥棒。守备由 AI 接管。双方三出局换边，三局平分继续加赛。
 5. 退出、刷新或断线会结束房间，不能续局。结束后在终端按 Ctrl+C 停止服务。
 
-投打判定在当前打者的浏览器执行，投手看到压缩后的共享画面。请保持打者页面前台运行。联机使用普通难度，适合可信玩家。GitHub Pages 只提供静态单机页面。
+投手端计算出手参数，打者端按相同物理模型判定击球。仅自动守备阶段共享画面。每半局重新选择投手，暂不支持牵制。请保持打者页面前台运行。联机使用普通难度，适合可信玩家。GitHub Pages 只提供静态单机页面。
 运行 `node --test lan.test.cjs` 检查联机协议。
