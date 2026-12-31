@@ -310,6 +310,7 @@ button{font:inherit;cursor:pointer}
         <div class="card wide">
           <h2>Go Riders · 3D <button id="open3" class="lang" style="background:#1d3954;color:#b8ff49">360° 动作台</button></h2>
           <div class="modes">
+            <button class="mode feat" id="mLan"><svg class="pic" viewBox="0 0 200 92" aria-hidden="true"><path fill="#18523f" d="M100 8 176 46 100 84 24 46Z"/><path fill="none" stroke="#fff" stroke-width="2" d="M100 20 144 46 100 72 56 46Z"/><circle cx="55" cy="46" r="18" fill="#adfa40"/><circle cx="145" cy="46" r="18" fill="#ffab85"/><g font-size="17" fill="#081631" font-weight="bold" text-anchor="middle"><text x="55" y="52">1P</text><text x="145" y="52">2P</text><text x="100" y="52" fill="white">VS</text></g></svg><b>LAN · 局域网</b><small>2P · 投打对抗 · 自动守备</small></button>
             <button class="mode feat" id="mGame"><svg class="pic" viewBox="-60 0 280 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="-60" width="280" height="96" fill="#1d3b78"/><g fill="#ffffff22"><circle cx="-40" cy="52" r="1.4"/><circle cx="-20" cy="46" r="1.4"/><circle cx="0" cy="42" r="1.4"/><circle cx="12" cy="40" r="1.4"/><circle cx="24" cy="36" r="1.4"/><circle cx="36" cy="33" r="1.4"/><circle cx="124" cy="33" r="1.4"/><circle cx="136" cy="36" r="1.4"/><circle cx="148" cy="40" r="1.4"/><circle cx="160" cy="42" r="1.4"/><circle cx="180" cy="46" r="1.4"/><circle cx="200" cy="52" r="1.4"/></g><path d="M-60 66 Q80 24 220 66 V96 H-60Z" fill="#2f8f3a"/><path d="M80 94 L114 72 L80 52 L46 72Z" fill="#c98b54"/><path d="M80 88 L106 72 L80 58 L54 72Z" fill="#3aa346"/><circle cx="80" cy="73" r="3.5" fill="#c98b54"/><g fill="#fff"><rect x="103" y="69" width="5" height="5" transform="rotate(45 105.5 71.5)"/><rect x="77.5" y="55" width="5" height="5" transform="rotate(45 80 57.5)"/><rect x="52" y="69" width="5" height="5" transform="rotate(45 54.5 71.5)"/><path d="M77 87 H83 V89 L80 91 L77 89Z"/></g><g stroke="#0b1530" stroke-width="1"><circle cx="80" cy="70" r="3" fill="#8ef02b"/><circle cx="98" cy="64" r="3" fill="#8ef02b"/><circle cx="62" cy="64" r="3" fill="#8ef02b"/><circle cx="86" cy="86" r="3" fill="#ff6b6b"/></g><rect x="44" y="7" width="72" height="24" rx="5" fill="#0b1530" stroke="#8ef02b" stroke-width="1.5"/><text x="80" y="24" text-anchor="middle" font-family="ZCOOL KuaiLe,system-ui" font-size="14" fill="#d2ff8f">RR 3 : 2</text></svg><b>快速比赛</b><span>随机匹配一支 10U 对手，打 3 局完整比赛。只要选当投手还是捕手就马上开打：上半局投球或接球并守备，下半局打击。</span><small>投球、守备和击球的操作同下面几种模式</small></button>
             <button class="mode feat" id="mTour"><svg class="pic" viewBox="-60 0 280 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="-60" width="280" height="96" fill="#1a2d55"/><g stroke="#9fb3cc" stroke-width="2" fill="none" opacity=".8"><path d="M8 18 H26 V38 H8 M26 28 H42 M8 58 H26 V78 H8 M26 68 H42 M42 28 V68 M42 48 H56"/><path d="M152 18 H134 V38 H152 M134 28 H118 M152 58 H134 V78 H152 M134 68 H118 M118 28 V68 M118 48 H104"/></g><g transform="translate(80 0)"><path d="M-12 26 Q-24 26 -22 36 Q-20 44 -11 45" stroke="#ffd23f" stroke-width="3.5" fill="none"/><path d="M12 26 Q24 26 22 36 Q20 44 11 45" stroke="#ffd23f" stroke-width="3.5" fill="none"/><path d="M-15 20 H15 V34 Q15 54 0 56 Q-15 54 -15 34Z" fill="#ffd23f"/><path d="M-9 22 V36 Q-9 48 -2 52" stroke="#fff6" stroke-width="3" fill="none"/><rect x="-3" y="55" width="6" height="11" fill="#e0a91f"/><rect x="-13" y="66" width="26" height="8" rx="2" fill="#e0a91f"/><text y="42" text-anchor="middle" font-size="14" fill="#b07a10">★</text></g><g fill="#8ef02b"><circle cx="20" cy="88" r="2"/><circle cx="80" cy="88" r="2"/><circle cx="140" cy="88" r="2"/></g></svg><b>锦标赛模式</b><span>参照 USSSA 赛制打一届 10U 锦标赛（每届随机起名、随机抽 21 支对手）：先打 2 场 pool play，按战绩排种子分进金、银、铜牌组，再打单败淘汰赛争冠军。其他球队的比赛电脑模拟。</span><small>进度自动保存，可以随时回来接着打</small></button>
             <div id="trialNav"><button class="go" id="mTrials">★ Clutch challenges</button><button class="go" id="mSeason">Riders season</button></div><p class="modeSec">单项练习 · 选一个位置</p>
@@ -404,6 +405,7 @@ button{font:inherit;cursor:pointer}
  <section><button id="play3">暂停</button><input id="frame3" type="range" min="0" max="1000" value="0" style="flex:1;min-width:80px"><select id="rate3"><option value=".25">0.25×</option><option value=".5" selected>0.5×</option><option value="1">1×</option></select><label><input type="checkbox" id="spin3" checked> 环绕</label></section></dialog>
  <script>
 {
+let lan=null;
 const W=900,H=600,WALL=92,FMINY=104;
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),field=document.getElementById('field');
 const $=id=>document.getElementById(id);
@@ -859,7 +861,7 @@ let autoPlay=false,autoUsed=false,AUTO={};
 const autoRnd=(a,b)=>a+Math.random()*(b-a);
 function syncAutoBtn(){const b=$('autoBtn');if(!b)return;const t=lang==='en'?(autoPlay?'🤖 Autoplay: on':'🤖 Autoplay: off'):(autoPlay?'🤖 自动游戏：开':'🤖 自动游戏：关');if(b.textContent!==t)b.textContent=t;
   b.setAttribute('aria-pressed',autoPlay);}
-function setAuto(on){autoPlay=!!on;AUTO={};if(autoPlay){if(state==='play')autoUsed=true;if(D&&D.bullet)exitBullet();}
+function setAuto(on){autoPlay=!lan&&!!on;AUTO={};if(autoPlay){if(state==='play')autoUsed=true;if(D&&D.bullet)exitBullet();}
   else if(D&&(mode==='pitch'||mode==='fly')&&!drill)D.ai=false; // 守备交还给玩家
   syncAutoBtn();}
 function autoStep(dt){
@@ -1070,7 +1072,7 @@ function throwTime(d,mph,long){
 // 难度：新手（长子弹时间、显示来得及/来不及）/ 普通 / 专家（没有子弹时间、球员和真人一样快、传球会失误）
 const DIFF={easy:{n:'新手',flight:1.10,cj:[.05,.1,.16],ctl:.8,bullet:8,hints:true,terr:0,bat:1.12,meter:.85,fs:1},normal:{n:'普通',flight:.78,cj:[.03,.065,.11],ctl:1,bullet:2,hints:false,terr:.03,bat:1,meter:1,fs:.9},hard:{n:'专家',flight:.57,cj:[.02,.045,.08],ctl:1.2,noRing:true,bullet:0,hints:false,terr:.06,bat:.9,meter:1.15,fs:.84}};
 let diffK='normal';try{diffK=localStorage.getItem('bb-diff')||'normal';}catch(e){}if(!DIFF[diffK])diffK='normal';
-const DF=()=>DIFF[diffK];
+const DF=()=>lan?DIFF.normal:DIFF[diffK];
 const BSTOP=24; // 本垒后挡网离本垒的距离（英尺）
 const MAXTHR=180; // 一次传球的最远距离（u，约 120 英尺），再远就要靠中继（打结）
 function thrT(d,from){
@@ -3193,7 +3195,8 @@ function newPitch(){C.boxTarget=null;C.rec=C.bat>=.5?.45:0;C.bat=-1;
   else if(r<.86){if(Math.random()<.5){ax=(Math.random()<.5?-1:1)*rnd(.74,1.0);ay=rnd(1.7,3.3);}else{ax=rnd(-.6,.6);ay=Math.random()<.6?rnd(1.28,1.56):rnd(3.44,3.7);}}
   else{ax=rnd(-1.5,1.5);ay=rnd(.9,4.1);}
   let wildP=false;if(mode==='catch'&&r>=.86){ax=rnd(-.9,.9);ay=rnd(1.4,3.6);wildP=true;} // 捕手要的位置正常，但这一球投手失控
-  const dirt=['curve','split','change','knuckle'].includes(type)&&Math.random()<Math.min(.4,(ahead?.3:behind?.03:.13)+C.inning*.025);
+  if(lan){type=shown=lan.pitch.type;ax=lan.pitch.x;ay=lan.pitch.y;}
+  const dirt=!lan&&['curve','split','change','knuckle'].includes(type)&&Math.random()<Math.min(.4,(ahead?.3:behind?.03:.13)+C.inning*.025);
   const err=type==='knuckle'?.28:.13;
   let ex0=gauss()*err*.5,ey0=gauss()*err*.5;
   if(mode==='catch'){ // 10U 投手的控球误差：越投越累越散；投手看错暗号时球按两种球的变化差偏离
@@ -3203,7 +3206,7 @@ function newPitch(){C.boxTarget=null;C.rec=C.bat>=.5?.45:0;C.bat=-1;
   else if(bat&&GAME){const sg=.36*(1-.6*rf((OPP_ACE.rat||{}).ctl));ex0=gauss()*sg;ey0=gauss()*sg*.85;} // 10U 投手控球没那么准：有时塞进好球带，有时四坏
   let tx=dirt?ax*.6+rnd(-.4,.4):ax+ex0,ty=dirt?rnd(-1,-.35):Math.max(.4,ay+ey0);
   // 打击模式：10U 投手偶尔会失控投到打者身上（约 2%）
-  if(bat&&!dirt&&!(C.b===3&&C.s===0)&&Math.random()<.02){tx=-batSg()*rnd(1.45,2.7);ty=rnd(1,3.9);p_wild=true;}
+  if(!lan&&bat&&!dirt&&!(C.b===3&&C.s===0)&&Math.random()<.02){tx=-batSg()*rnd(1.45,2.7);ty=rnd(1,3.9);p_wild=true;}
   const q=PT[type],mph=Math.round((rnd(q.mph[0],q.mph[1])+Math.min(4,(C.inning-1)*.6))*(mode==='bat'&&(GAME||drill)?(.87+(OPP_STR-.9)*.5)*(1+.06*rf((OPP_ACE.rat||{}).vel)):mode==='catch'&&(GAME||drill)?.87:1)); // 比赛 / 挑战里是 10U 投手的球速
   // Sample the level once per pitch. Rendering and swing timing share T.
   // Limit the extra-inning speedup so hard mode stays playable.
@@ -3943,7 +3946,7 @@ function batArm(sh,hd,pole,dz,Pj,P3,K,near,SKIN=SKIN0,ws=1){
 // ---- 每个打者长得不一样：肤色、发色、发型、高矮胖瘦（按球员固定，不会每球变） ----
 let BW=null,BW_key=null,BW_last=null,WALK_OUT=false,SO=null;
 const sideOut=()=>!!(GAME&&D&&D.outs>=3); // 比赛里三出局了：这个半局结束，下一棒不上场
-const batterKey=()=>mode==='bat'&&B?'us#'+curBatter()[2]:(OPP_LOOK[cBatIx()]||OPP_TEAM+'#'+cBatIx());
+const batterKey=()=>mode==='bat'&&B?(lan?.lineup?OPP_LOOK[(B.order||0)%9]:'us#'+curBatter()[2]):(OPP_LOOK[cBatIx()]||OPP_TEAM+'#'+cBatIx());
 const batterNum=()=>mode==='bat'&&B?curBatter()[2]:OPP_NUM[cBatIx()];
 function batterLook(key){let h=2166136261;for(const c of key)h=Math.imul(h^c.charCodeAt(0),16777619);const R=seeded(h);
   const skins=[['#f6d7bd','#dcae8c'],['#f0c39b','#d69a70'],['#dfa877','#bf8556'],['#c28a5c','#a06c40'],['#9a6640','#7c4e2c'],['#6e4527','#55331b']];
@@ -5121,11 +5124,11 @@ function bReset(){
   C.timer=1.5;level=1;
 }
 function bMult(){return 1+Math.min(combo,8)*.25;}
-function bRun(n,rbi=true){if(!n)return;B.runs+=n;if(rbi)boxOf(curBatter()).rbi+=n;if(GAME)gameRun('us',n);const pts=Math.round(150*n*bMult());score+=pts;const s=fs(0,0);
+function bRun(n,rbi=true){if(!n)return;B.runs+=n;if(lan)lan.report('score');if(rbi)boxOf(curBatter()).rbi+=n;if(GAME)gameRun('us',n);const pts=Math.round(150*n*bMult());score+=pts;const s=fs(0,0);
   say(s.X,s.Y-46,'得 '+n+' 分！ +'+pts,'#ffd23f',24);sfx.cheer(n>1);hud();}
 function bSync(){C.inning=D.inning;C.o=D.outs;const on=[0,0,0,0];D.runners.forEach(r=>{if(r.state!=='run')on[r.base]=1;});C.bases=[on[1],on[2],on[3]];}
 function bUnprj(X,Y){const k=F/ZD;return{x:(X-450)/k,y:CAMH-(Y-HOR)/k};}
-const LINEUP=()=>GAME&&GAME.lo||ROSTER; // 比赛里每场随机打击顺序
+const LINEUP=()=>lan?.lineup||GAME&&GAME.lo||ROSTER; // 比赛里每场随机打击顺序
 function curBatter(){const o=GAME?GAME.order||0:B.order||0,L=LINEUP();return L[o%L.length];}
 function onDeck(){const o=(GAME?GAME.order||0:B.order||0)+1,L=LINEUP();return L[o%L.length];}
 function boxOf(p){const bx=GAME?(GAME.box=GAME.box||{}):(B.box=B.box||{});return bx[p[2]]=bx[p[2]]||{p,pa:0,r:0,h:0,hr:0,rbi:0,bb:0};}
@@ -5378,6 +5381,10 @@ function leadUpdate(dt){
     const cur=r.lead||0,sp=tgt>cur?(act?11:7):9;r.lead=cur+Math.sign(tgt-cur)*Math.min(Math.abs(tgt-cur),sp*dt);leadStep(r,cur,r.lead,tgt);r.shuffle=cur!==r.lead;}
 }
 function bUpdate(dt){
+  if(lan&&D.inning>1){
+    if(!lan.done){lan.done=true;setTimeout(()=>lan.report('end'),850)}
+    return;
+  }
   if(B.feedback)B.feedback.age+=dt;
   if(B.impact){B.impact.t+=dt;if(B.impact.t<(B.impact.perfect?.18:B.impact.big?.12:.06))dt*=.05;} // 顿帧：击中的一瞬间画面几乎停住
   if(B.flash>0)B.flash-=dt;leadUpdate(dt);if(B.hitFly)B.hitFly.t+=dt;bHitCam(dt);
@@ -5397,7 +5404,13 @@ function bUpdate(dt){
   if(C.bat>=0){C.bat=Math.min(diamond.on?1.01:.55,C.bat+dt);}if(C.rec>0)C.rec=Math.max(0,C.rec-dt); // 挥完停在收尾姿势，下一球开始时再站回预备
   if(C.call){C.call.life-=dt;if(C.call.life<=0)C.call=null;}
   if(C.trace){C.trace.life-=dt;if(C.trace.life<=0)C.trace=null;}
-  if(C.phase==='wait'&&C.timer<=0&&!batterBusy()){if(!GAME&&D.inning>INNINGS)return;newPitch();C.run=null;B.swing=null;}
+  if(C.phase==='wait'&&C.timer<=0&&!batterBusy()){if(!GAME&&D.inning>INNINGS)return;
+    if(lan&&!lan.pitch){
+      if(!lan.waiting){lan.waiting=true;lan.send({event:'ready'})}
+      return;
+    }
+    newPitch();if(lan){lan.pitch=null;lan.waiting=false}
+    C.run=null;B.swing=null;}
   else if(C.phase==='windup'&&C.timer<=0){C.phase='fly';C.relT=0;sfx.whoosh();C.radar={mph:C.p.mph,type:C.p.type,show:false};}
   else if(C.phase==='fly'){
     const p=C.p;p.t+=dt;C.lastGaze=cPos(p,Math.min(1,p.t/p.T));
@@ -5447,7 +5460,7 @@ function bHUD(){
    ctx.fillStyle='#ffffffaa';ctx.font='12px system-ui';ctx.fillText('下一位 #'+nd[2]+' '+pName(nd),22,H-16);
    if(sk(cb,'contact',0)||sk(cb,'power',0)||sk(cb,'line',0)||cb[1]==='Rey'){ctx.font='12px system-ui';const t='★ '+skT(cb),w=ctx.measureText(t).width+16;ctx.fillStyle='#0b1530e6';ctx.beginPath();ctx.roundRect(10,H-92,w,22,8);ctx.fill();ctx.fillStyle='#ffd23f';ctx.fillText(t,18,H-77);}}
   ctx.fillStyle='#0b1530e6';ctx.beginPath();ctx.roundRect(10,10,200,96,10);ctx.fill();
-  ctx.textAlign='left';ctx.font='14px system-ui';ctx.fillStyle='#d2ff8f';ctx.fillText('第 '+Math.min(D.inning,INNINGS)+' / '+INNINGS+' 局 · 得 '+B.runs+' 分',20,32);
+  ctx.textAlign='left';ctx.font='14px system-ui';ctx.fillStyle='#d2ff8f';ctx.fillText(lan?'LAN · '+(1+(lan.half>>1))+' 局'+(lan.half%2?'下':'上')+' · 本局 '+B.runs+' 分':'第 '+Math.min(D.inning,INNINGS)+' / '+INNINGS+' 局 · 得 '+B.runs+' 分',20,32);
   const row=(lab,n,max,col,y)=>{ctx.fillStyle='#fff';ctx.fillText(lab,20,y+5);for(let i=0;i<max;i++){ctx.fillStyle=i<n?col:'#2a3d66';ctx.beginPath();ctx.arc((lang==='en'?78:64)+i*17,y,5.5,0,7);ctx.fill();}};
   row('坏球',C.b,3,'#5ed37a',52);row('好球',C.s,2,'#ffd23f',72);row('出局',D.outs,2,'#e2412f',92);
   if(GAME){ctx.fillStyle='#0b1530e6';ctx.fillRect(14,14,192,24);ctx.fillStyle='#d2ff8f';ctx.textAlign='left';ctx.fillText('第 '+GAME.inning+' 局'+(GAME.half==='top'?'上':'下')+' · 我 '+gSum('us')+' : '+gSum('them')+' '+oppShort(),20,32,180);}
@@ -7761,7 +7774,7 @@ $('tourRole').addEventListener('click',()=>{if(!TOUR)return;TOUR.role=TOUR.role=
 $('tourNewBtn').addEventListener('click',()=>{const b=$('tourNewBtn');if(b.dataset.arm){b.dataset.arm='';tourNew(TOUR?TOUR.role:gameRole);renderTour();b.textContent=lang==='en'?'Restart tournament':'重新开始锦标赛';}else{b.dataset.arm='1';b.textContent=lang==='en'?'Tap again to restart':'再点一次确认重开';setTimeout(()=>{b.dataset.arm='';b.textContent=lang==='en'?'Restart tournament':'重新开始锦标赛';},3000);}});
 $('tourMenu').addEventListener('click',toMenu);$('rCat').addEventListener('click',()=>pickRole('catcher'));
 function homeReset(){const b=$('homeBtn');b.dataset.arm='';b.classList.remove('warn');b.textContent='🏠 主菜单';relangDOM();}
-function toMenu(){leaguePlaying=false;$('seasonPanel').hidden=true;playSession++;practicePlay=null;$('redoPlay').hidden=true;drill=null;$('moreTrials').hidden=true;$('trials').hidden=true;QUICK=false;document.querySelector('.stats').style.visibility='hidden';homeReset();tourCur=null;tourJust=false;$('tourPanel').hidden=true;state='menu';GAME=null;CLUTCH=0;$('pickP').hidden=true;$('pickRole').hidden=true;try{speechSynthesis.cancel()}catch(e){}CAP=null;$('over').hidden=true;$('menu').hidden=false;$('homeBtn').hidden=true;
+function toMenu(){if(lan){parent.location.reload();return}leaguePlaying=false;$('seasonPanel').hidden=true;playSession++;practicePlay=null;$('redoPlay').hidden=true;drill=null;$('moreTrials').hidden=true;$('trials').hidden=true;QUICK=false;document.querySelector('.stats').style.visibility='hidden';homeReset();tourCur=null;tourJust=false;$('tourPanel').hidden=true;state='menu';GAME=null;CLUTCH=0;$('pickP').hidden=true;$('pickRole').hidden=true;try{speechSynthesis.cancel()}catch(e){}CAP=null;$('over').hidden=true;$('menu').hidden=false;$('homeBtn').hidden=true;
   if(typeof hud==='function')hud();}
 $('menuBtn').addEventListener('click',toMenu);
 // 随时回主菜单（游戏中显示在标题栏；按 Esc 也可以）
@@ -7782,6 +7795,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-31 · V35',['新增局域网双人比赛：房间号加入、双方轮流投打、自动守备，三局平分加赛。房主运行 node lan.cjs。'],['LAN multiplayer: join by code, alternate pitching and batting, automatic defense, three innings plus extras. Host with node lan.cjs.']],
   ['2026-12-31 · V34',['修复投球准备卡面的脸、耳朵和前臂染色。去除卡图白底，按需解码，限制缓存数量。','投手视角的 3D 捕手手套使用掌面贴图，上下合拢包住来球。比赛近景同步发型、镜片、脸贴、项链和泡泡糖。'],['Fixed skin tint on set-position faces, ears and arms. Removed white card backgrounds. Card art now decodes on demand with bounded caches.','The 3D pitching view uses a textured mitt that folds over the catch. Close-ups show selected hair, lenses, cheek decals, chains and gum.']],
   ['2026-12-31 · V33',['投手模式捕手手套真正合上：上下合紧只留一条缝，球在口袋深处隐约可见，保持约 1.1 秒。'],['Pitching-mode catcher mitt truly closes top-to-bottom, tight with only a slit showing the ball inside.']],
 ['2026-12-31 · V32',['投手模式手套改为朝镜头方向合上，球包在口袋里面，不再露在背面。'],['Pitching-mode mitt now closes toward the camera with the ball inside the pocket.']],
@@ -8911,6 +8925,35 @@ function replayFielder4(c,G,K,num,R,g,hx,hy,sx,sy,feet,gx,gy){
  return {get on(){return on},stage,fieldPitchBall,umpire,receive4,celebrate4,distant4,replayRunner4,replayFielder4,align,walk,swing,thrower,ready,field,rotate,park};
 })();
 hud();
+$('mLan').onclick=()=>{
+ if(location.pathname==='/game')location.href='/';
+ else alert('局域网比赛需要房主在游戏目录运行 node lan.cjs，再用终端显示的地址创建房间。另一台设备在同一网络打开 LAN 地址并输入房间号。');
+};
+if(parent!==window&&location.pathname==='/game'&&new URLSearchParams(location.search).has('lan')&&typeof parent.lanSend==='function'){
+ const params=new URLSearchParams(location.search),half=Number(params.get('lan'));
+ const send=m=>parent.lanSend(half,m);
+ lan={half,send,report:event=>send({event,runs:B.runs,order:B.order||0})};
+ setOpponent(0,false);
+ if(half%2){
+   lan.lineup=OPP_NAMES.map((name,i)=>[name.split(' ')[0],name.split(' ').slice(1).join(' '),OPP_NUM[i],'R',OPP_BH[i]<0?'L':'R']);
+   [PAL.us,PAL.them]=[PAL.them,PAL.us];
+   OPP_TEAM='Rough Riders';OPP_ACE.num=ROSTER[0][2];OPP_ACE.name=ROSTER[0][0]+' '+ROSTER[0][1];
+ }
+ OPP_ACE.arsenal='LAN · 6 pitches';
+ window.lanPitch=m=>{if(lan.waiting&&!lan.pitch)lan.pitch=m};
+ $('autoBtn').disabled=$('diffBtn').disabled=true;
+ start('bat');B.order=Number(params.get('order'))||0;resize();
+ const preview=document.createElement('canvas');preview.width=720;preview.height=480;
+ const render=preview.getContext('2d');let pending=false;
+ setInterval(async()=>{
+  if(pending||!cv.width||!cv.height)return;
+  pending=true;
+  try{
+   render.drawImage(cv,0,0,720,480);
+   await send({event:'frame',img:preview.toDataURL('image/jpeg',.65)});
+  }finally{pending=false}
+ },66);
+}
 }
 </script>
 </body>

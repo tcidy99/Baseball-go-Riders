@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Riders · LAN</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081631;color:#ecf6ff;text-align:center;font:16px system-ui}button,input,select{font:inherit;padding:.65em;border:0;border-radius:9px;margin:4px;max-width:100%}button{font-weight:bold;background:#adfa40;color:#112448;cursor:pointer}button:disabled{opacity:.48}main{margin:12vh auto;max-width:470px;background:#14294c;border-radius:18px;padding:24px}h1,b{color:#afff43}header{display:flex;align-items:center;justify-content:space-evenly;min-height:56px;gap:5px;flex-wrap:wrap}iframe{border:0;width:100%;height:calc(100dvh - 65px)}section{display:flex;justify-content:center;align-items:center;flex-wrap:wrap}img{width:min(72vw,115vh);aspect-ratio:3/2;background:#102340}aside{width:240px}#pad{margin:10px auto;width:150px;height:200px;position:relative;background:#254766;touch-action:none;cursor:crosshair;border-radius:8px}#pad:before{content:'';position:absolute;inset:27.5% 26.33%;border:2px dashed white}i{position:absolute;left:50%;top:50%;background:#ffbf29;border-radius:50%;width:16px;height:16px;transform:translate(-50%,-50%)}[hidden]{display:none!important}@media(max-width:870px){img{width:95vw}aside{width:100%;display:flex;align-items:center}#pad{width:120px;height:160px}aside div{width:50%}}
+</style>
+<main id="lobby"><b>ROUGH RIDERS · LAN</b><h1>局域网对决</h1><p>三局比赛 · 平局加赛 · 自动守备</p>
+<button id="host">创建房间 · RR 先打</button><hr><input id="code" inputmode="numeric" maxlength="6" placeholder="六位房间号"><button id="join">加入 · 101 Nation 先投</button><p id="note">两台设备请连接同一局域网</p><a style="color:white" href="/game">单机游戏</a></main>
+<header hidden><b id="score"></b><span id="role"></span><button onclick="location.reload()">退出</button></header>
+<iframe hidden title="打击与守备"></iframe>
+<section hidden><img alt="等待打者画面"><aside><div>瞄准落点<br>同打者视角<div id="pad"><i></i></div></div><div><select id="type"><option value="fast">四缝直球</option><option value="slider">滑球</option><option value="curve">曲球</option><option value="change">变速球</option><option value="sinker">伸卡球</option><option value="split">指叉球</option></select><button id="pitch" disabled>等待打者</button></div></aside></section>
+<script>
+const $=s=>document.querySelector(s),view=$('iframe'),pitch=$('#pitch')
+let room,key,id,half=-1,seq,stream,x=0,y=2.5,closed=false
+function stop(msg){
+ closed=true;stream.close();view.remove();$('section').hidden=true;$('header').hidden=false;$('#role').textContent=msg;$('#lobby').hidden=true
+}
+async function post(data){
+ if(closed)return
+ const turn=half
+ try{
+ const res=await fetch('/act?room='+room,{method:'POST',headers:{'X-Seat':key},body:JSON.stringify({...data,half:turn})})
+ if(!res.ok&&res.status!==409&&turn===half)stop('连接已断开')
+ }catch{stop('网络中断，请重新开局')}
+}
+function connect(create){
+ room=create?String(100000+Math.floor(Math.random()*900000)):$('#code').value.trim()
+ if(!/^\d{6}$/.test(room))return $('#note').textContent='请输入六位房间号'
+ $('#host').disabled=$('#join').disabled=true
+ stream=new EventSource('/events?room='+room+'&create='+Number(create))
+ stream.onerror=()=>{if(!closed)stop('网络中断，请重新开局')}
+ stream.onmessage=e=>{
+ const m=JSON.parse(e.data)
+ if(m.event==='invalid'||m.event==='left')return stop(m.event==='left'?'对方已退出':'房间不存在或已满')
+ if(m.event==='seat'){id=m.id;key=m.key;$('#note').textContent='房间号 '+room+' · 等待对方加入';return}
+ if(m.event==='state'){
+ $('#lobby').hidden=true;$('header').hidden=false
+ $('#score').textContent='RR '+m.score[0]+' : '+m.score[1]+' 101 Nation · '+(1+(m.half>>1))+' 局'+(m.half%2?'下':'上')
+ if(m.over)return stop(m.score[id]>m.score[1-id]?'比赛结束 · 你赢了！':'比赛结束 · 你输了')
+ if(half===m.half)return
+ half=m.half;const bat=id===half%2
+ $('#role').textContent=(id?'主队':'客队')+(bat?' · 打击':' · 投球')
+ view.hidden=!bat;$('section').hidden=bat;pitch.disabled=true;pitch.textContent='等待打者'
+ $('img').removeAttribute('src')
+ view.src=bat?'/game?lan='+half+'&order='+m.order[id]:'about:blank'
+ if(bat)view.focus()
+ }
+ if(m.event==='ready'){seq=m.seq;pitch.disabled=false;pitch.textContent='投球'}
+ if(m.event==='pitch')view.contentWindow.lanPitch(m)
+ if(m.event==='frame')$('img').src=m.img
+ }
+}
+window.lanSend=(turn,m)=>{if(turn===half&&id===half%2)return post(m)}
+$('#host').onclick=()=>connect(true);$('#join').onclick=()=>connect(false)
+pitch.onclick=()=>{pitch.disabled=true;pitch.textContent='比赛中';post({event:'pitch',seq,type:$('#type').value,x,y})}
+$('#pad').onpointerdown=e=>{
+ const r=e.currentTarget.getBoundingClientRect(),u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height
+ x=3*u-1.5;y=4.5-4*v;$('i').style.left=u*100+'%';$('i').style.top=v*100+'%'
+}
+</script></html>
