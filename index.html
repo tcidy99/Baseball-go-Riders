@@ -6718,13 +6718,15 @@ function drawUmpCatcher(){
   // 3D 捕手手套（复用捕手模式的 receiveMitt）：球到手套时合上抓住球，停顿后张开
   {const ez=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
    let close=0,impact=0;
-   if(PM.catchT!=null&&PM.phase==='result'){const dt=time-PM.catchT;
-     close=ez(dt/.09)*(1-ez((dt-.55)/.3));impact=dt<.3?Math.sin(Math.PI*Math.sqrt(dt/.3))**2:0;}
+   if(PM.catchT!=null&&(PM.phase==='result'||PM.phase==='ready')){const dt=time-PM.catchT;
+     close=ez(dt/.16)*(1-ez((dt-1.15)/.35));impact=dt<.3?Math.sin(Math.PI*Math.sqrt(dt/.3))**2:0;}
    const low=ez((2.08-PM.glove.y)/1.42),reach=Math.tanh(PM.glove.x*.84);
    receiveMitt.render(-(.17+.76*reach+low*(2.53-.57*reach)+.09*close+.055*impact),
      .34*reach-.055-.10*close,.17*(PM.glove.y-2.36)-.13*impact,close,true); // 投手视角：手心朝镜头
-   const r=.5*gv.k*(1+.07*impact);
-   ctx.drawImage(receiveMitt.cv,gv.X-r,gv.Y-r+3*impact,2*r,2*r);} // 手指朝镜头合上，球包在口袋里面
+   const r=.62*gv.k*(1+.07*impact);
+   ctx.drawImage(receiveMitt.cv,gv.X-r,gv.Y-r+3*impact,2*r,2*r);
+   if(close>.05){ctx.save();ctx.beginPath();ctx.ellipse(gv.X,gv.Y-.02*r+3*impact,.34*r,.4*r,0,0,7);ctx.clip();
+     sphere15(ctx,gv.X,gv.Y-.02*r+3*impact,Math.max(3,.2*gv.k*(1-.35*close)),{axis:[0,0,1],w:0},0);ctx.restore();}} // 球在口袋里被包住
 }
 // 打者上场 / 下场：休息区在三垒侧本垒前方
 const OPP_DUG={x:19,z:7};
@@ -7704,7 +7706,8 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
-  ['2026-12-31 · V32',['投手模式手套改为朝镜头方向合上，球包在口袋里面，不再露在背面。'],['Pitching-mode mitt now closes toward the camera with the ball inside the pocket.']],
+  ['2026-12-31 · V33',['投手模式捕手手套真正合上：上下合紧只留一条缝，球在口袋深处隐约可见，保持约 1.1 秒。'],['Pitching-mode catcher mitt truly closes top-to-bottom, tight with only a slit showing the ball inside.']],
+['2026-12-31 · V32',['投手模式手套改为朝镜头方向合上，球包在口袋里面，不再露在背面。'],['Pitching-mode mitt now closes toward the camera with the ball inside the pocket.']],
 ['2026-12-31 · V31',['投手模式手套手心面换成参考图纹理：棕色滚边、深口袋、黑色绑带，合上抓球。'],['Pitching-mode mitt palm now uses the reference mitt texture with tan binding and deep pocket.']],
 ['2026-12-31 · V30',['投手模式捕手手套改手心朝镜头：口袋、指槽、拇指垫、网带的手心面纹理，球合进口袋里。'],['Pitching-mode mitt now shows its palm side to the mound camera, with pocket, finger stalls, thumb pad and web; the ball settles into the pocket.']],
 ['2026-12-31 · V29',['投手模式捕手手套 3D 化：复用捕手模式的立体手套，球进手套时合上抓住球，停顿后张开；暴投和捕逸不合手套。'],['Pitching-mode catcher mitt is now 3D: it closes around the ball on the catch, holds, then reopens; wild pitches and passed balls do not close it.']],
@@ -8173,11 +8176,15 @@ const diamond=(()=>{
    pad(0,-.214,-.135,.216,.103,.091,ink);
    link(wrist,at(0,-.149,-.086),.122,leather);
    if(catcher){
-    pad(0,0,.028,.318,.317,.096,'#ad6634');
-    pad(0,.01,.052,.254,.249,.078,'#623620');
+    const mc=options.mittClose||0,ms=options.mittScale||1;
+    pad(0,0,.028,.318*ms,.317*ms*(1-.5*mc),.096,'#c98d55');
+    pad(0,.01,.052,.254*ms,.249*ms*(1-.62*mc),.078,'#241f2c');
+    if(mc>.03){oval(at(0,.01,.1),.105,.105,.105,'#fffaf4'); // 球在口袋深处，只从缝里隐约看到
+     for(let n=-1;n<=1;n++)wrap([-.07,n*.028,.19],[.07,n*.028,.19],.007,'#c03737');}
     const edge=(a,r,z)=>{
      const web=Math.max(0,-Math.cos(a)*Math.sin(a)*2);
-     return at(r*Math.cos(a)*(1.07-.27*web),r*Math.sin(a)*(1.04-.12*web),z+.06*web)
+     // 合上：手指和拇指朝镜头(+z)包，口袋收拢
+     return at(r*ms*Math.cos(a)*(1.07-.27*web)*(1-.14*mc),r*ms*Math.sin(a)*(1.04-.12*web)*(1-.58*mc),z+.06*web+.26*mc*Math.abs(Math.sin(a))) // 上下合：指尖向下、掌跟向上朝镜头包紧
     };
     const N=small?10:24;
     for(let i=0;i<N;i++){
@@ -8335,7 +8342,8 @@ if(!c)return J;
     breathe(J,time*3.57+1.7,PM?.phase==='ready'||PM?.phase==='meter'?1.55:.45);
     J.lHand=original;
   }
-  model(c,J,p,K,batterLook(K===PAL.us?'us#'+num:OPP_TEAM+'#'+num),num,nm,Z,{helmet,catcher:gear,crouched:catcher,mitt:!helmet,small})
+  model(c,J,p,K,batterLook(K===PAL.us?'us#'+num:OPP_TEAM+'#'+num),num,nm,Z,{helmet,catcher:gear,crouched:catcher,mitt:!helmet,small,
+    mittScale:target?1.35:1,mittClose:target&&PM?.catchT!=null?(()=>{const dt=time-PM.catchT,ez=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};return ez(dt/.16)*(1-ez((dt-1.15)/.35))})():0})
  }
  function umpire(lift,punch){
    const kit={cap:'#101c32',bill:'#101c32',jer:'#283f5e',trim:'#111a2b',pants:'#596275',sock:'#596275',shoe:'#111725'};
