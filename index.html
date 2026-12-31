@@ -3149,9 +3149,9 @@ function pmSolve(type,h,mph,ms,tx,ty,r0=REL_P(h)){
  }
  return {r0,acc,v,vx,vy,vz,T}
 }
-function pitchSample(path,t,T){
- const n=path.length-1,i=Math.max(0,Math.min(n-1,Math.floor(t/SIMDT))),a=path[i],b=path[i+1];
- const u=Math.max(0,Math.min(1,(t-i*SIMDT)/(i===n-1?T-i*SIMDT:SIMDT)));
+function pitchSample(path,t,T,step=SIMDT){
+ const n=path.length-1,i=Math.max(0,Math.min(n-1,Math.floor(t/step))),a=path[i],b=path[i+1];
+ const u=Math.max(0,Math.min(1,(t-i*step)/(i===n-1?T-i*step:step)));
  return {x:L(a.x,b.x,u),y:L(a.y,b.y,u),z:L(a.z,b.z,u)}
 }
 const pitchCache15=new WeakMap();
@@ -3170,7 +3170,11 @@ function pitch15(p){
  pitchCache15.set(p,f);return f
 }
 function cPos(p,s){
- const f=pitch15(p),q=pitchSample(f.path,s*f.t,f.t);
+ const f=pitch15(p),q=pitchSample(f.path,s*f.t,f.t,f.step);
+ if(p.live){ // LAN 出手点对齐打击视角投手的手，偏移随飞行衰减到本垒为零
+  const k=(1-s)*(1-s);
+  return {x:-q.x-1.12*(p.h||1)*k,y:q.y+3.57*k,d:PD+q.z}
+ }
  return {x:-q.x,y:q.y,d:PD+q.z}
 }
 
@@ -5266,12 +5270,12 @@ function bSwing(){
     burst(ps.X,ps.Y,'#ffdb54',24);
     sfx.cheer(false);
   }
-  sfx.crack();C.p=null;C.phase='result';C.timer=.75;if(lan)lan.result(true);B.res=null;B.meScored=false;
+  sfx.crack();C.p=null;C.phase='result';C.timer=.75;B.res=null;B.meScored=false;
   burst(ps.X,ps.Y,'#ffffff',q>.8?30:14);
   if(B.impact.perfect){B.flash=.16;say(450,180,'完美击球！','#ffd23f',36);shake=.25;}
   const v=ev*1.467,a=dir*Math.PI/180;
   if(Math.abs(dir)>46||la>66){if(B.steal){B.steal.steal=false;B.steal=null;}setCall('界外球');if(C.s<2)C.s++;B.stats=null;C.timer=.95;
-    B.hitFly=makeHitFly(B.aim.x,B.aim.y,la<8?{type:'ground',a,v:v*.8}:{type:'fly',a,d:Math.max(60,v*v/32*Math.sin(2*la*Math.PI/180)*.6),T:Math.max(1,2*v*Math.sin(la*Math.PI/180)/32*.85),h:Math.max(6,Math.pow(v*Math.sin(la*Math.PI/180),2)/64*.8)},true);return;}
+    if(lan)lan.result(false);B.hitFly=makeHitFly(B.aim.x,B.aim.y,la<8?{type:'ground',a,v:v*.8}:{type:'fly',a,d:Math.max(60,v*v/32*Math.sin(2*la*Math.PI/180)*.6),T:Math.max(1,2*v*Math.sin(la*Math.PI/180)/32*.85),h:Math.max(6,Math.pow(v*Math.sin(la*Math.PI/180),2)/64*.8)},true);return;}
   if(la<8){B.spec={type:'ground',a,v:v*Math.max(.6,.8+la*.006)};}
   else{const th=la*Math.PI/180;let d=v*v/32*Math.sin(2*th)*(.72+Math.max(0,25-la)*.009)*(1-Math.max(0,la-28)*.018)*.7; /* 10U：小朋友打得没那么远，按场地比例缩到约 70% */ // 按 Statcast 校准：100 mph/28°≈400、105/26°≈420、95/30°≈375 英尺 // 空气阻力：100 mph/30° 约 400 英尺，117 mph 约 480
     if(q>=.65)d*=1.25; // 扎实的飞球多飞 25%：平均每场约 1 支全垒打
@@ -5280,7 +5284,7 @@ function bSwing(){
     {const wd=wallD(a);if(la<=50&&d>wd&&d-wd<HR_OVER&&isFair(Math.sin(a)*d,Math.cos(a)*d)){d=wd-rnd(3,9);wall=true;}}
     const T=Math.max(.9,2*v*Math.sin(th)/32*.85),h=Math.max(6,Math.pow(v*Math.sin(th),2)/64*.8);
     B.spec=wall?{type:'line',a,d,T:Math.min(T,d/130+.25),h:Math.min(h,16),wall}:{type:la<20?'line':la>50?'pop':'fly',a,d,T,h};B.stats.dist=Math.round(d);}
-  B.toField=true;B.hitFly=makeHitFly(B.aim.x,B.aim.y,B.spec,false);C.timer=B.hitFly.dur;
+  B.toField=true;B.hitFly=makeHitFly(B.aim.x,B.aim.y,B.spec,false);C.timer=B.hitFly.dur;if(lan)lan.result(true,B.spec);
 }
 // 击球后在打击/捕手画面里先看一小段飞行，再切到全场接着播。
 // 画面时间略慢于真实飞行（转播式示踪），但全程匀速推进：不 ease-out、不停在半路，
@@ -5388,15 +5392,13 @@ function leadUpdate(dt){
 }
 function bUpdate(dt){
   if(lan&&lan.wind&&C.phase==='windup'){
-    if(lan.pitch){
-      const m=lan.pitch,v={x:m.vx,y:m.vy,z:m.vz},r=REL_P(m.h);
-      const live=pmFly(r,v,{spin:spin15(m.type,m.h,m.ms),fl:m.fl},true);
-      live.ref=pmFly(r,v,{},true);
-      const x=-live.x,y=live.y;
+    if(lan.pitch&&C.timer<=dt){
+      // 等投手动作做完、手到出手点再放球；轨迹已在收到投球数据时算好，这里不卡帧
+      const m=lan.pitch,live=m.live,x=-live.x,y=live.y;
       C.p={type:m.type,shown:m.type,h:m.h,mph:m.mph,T:live.t*PSLOW*simV,t:0,ph:0,live,
        ax:x,ay:y,tx:x,ty:y,fx:x,fy:y,dirt:live.bounce,inZ:x>ZL-.1&&x<ZR+.1&&y>ZB-.1&&y<ZT+.1};
       C.timer=0;lan.wind=lan.pitch=null;lan.waiting=false;
-    }else C.timer=Math.max(C.timer,dt+.02);
+    }else if(!lan.pitch)C.timer=Math.max(C.timer,dt+.02); // 数据没到：停在出手前等
   }
   if(lan&&D.inning>1){
     if(!lan.done){lan.done=true;setTimeout(()=>lan.report('end'),850)}
@@ -6433,7 +6435,9 @@ function pmLaunch(){PM.fresh=false;
   const plate=Math.round(Math.hypot(f.vx,f.vy,f.vz)/1.4667);
   const p={type,path:f.path,Tsim:f.t,spin:f.spin,T:f.t*PSLOW*simV,t:0,ph:rnd(0,6),h,mph,pw,ms,hang,acc:e,dirt:f.bounce,fx:f.x,fy:f.y,brkH,brkV,plate,dance,flut,knuck:K_};
   if(lan){
-    lan.send({event:'pitch',seq:lan.seq,type,vx,vy,vz,h,mph,ms,fl:acc.fl||null});
+    lan.send({event:'pitch',seq:lan.seq,type,vx,vy,vz,h,mph,ms,fl:acc.fl||null,
+      ft:f.t,fx:f.x,fy:f.y,bounce:f.bounce,
+      path:f.path.filter((_,i)=>i%6===0||i===f.path.length-1).map(q=>[+q.x.toFixed(3),+q.y.toFixed(3),+q.z.toFixed(3)])});
     lan.seq=0;
   }else pmBatterDecide(p);
   PM.p=p;PM.phase='fly';PM.relT=0;PM.pitches++;PM.pickTries=0;if(!lan)pmStealTry();PM.pick=Math.max(0,(PM.pick||0)-.5);{const press=D.runners.some(r=>r.base>=2)||(PM.b===3&&PM.s===2)?.4:0;PM.stam=Math.max(0,PM.stam-(1.1+pw*.5+press));} // 约 35–45 球开始累；关键球更耗体力
@@ -6660,6 +6664,7 @@ function pmUpdate(dt){
     dUpdate(dt);
     if(D.phase==='pre'){ // 这一球打完
       if(gcOn()){gcBack();return;}
+      if(lan){PM.view='mound';PM.phase='ready';PM.p=null;PM.trace=null;pmCall('等待打者准备','#ffe08a');return;}
       if(!GAME&&D.inning>INN_P){gameOver();return;}
       PM.view='mound';PM.phase='ready';PM.p=null;PM.trace=null;pmNewBatter();$('diveBtn').textContent='投球';
       if(D.inning!==PM.inn){PM.inn=D.inning;pmInningStart();}
@@ -6692,7 +6697,7 @@ function pmUpdate(dt){
     }
   }}
   else if(PM.phase==='result'){if(PM.hitFly)PM.hitFly.t+=dt;PM.timer-=dt;if(PM.ballAnim)PM.timer=Math.max(PM.timer,.08);if(PM.timer<=0){
-    if(PM.toField){const spec=PM.toField;PM.toField=null;spec.startT=PM.hitFly?PM.hitFly.flight:0;PM.hitFly=null;PM.view='field';D.phase='live';hitBall(spec,true);if(!D.ai){$('diveBtn').textContent='飞扑';}}
+    if(PM.toField){const spec=PM.toField;PM.toField=null;spec.startT=PM.hitFly?PM.hitFly.flight:0;PM.hitFly=null;PM.view='field';D.phase='live';if(lan)D.ai=true;hitBall(spec,true);if(!D.ai){$('diveBtn').textContent='飞扑';}}
     else{PM.phase='ready';PM.p=null;PM.hitFly=null;}}}
 
 }
@@ -7825,6 +7830,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-31 · V37',['局域网打击视角出手不再卡顿：投球轨迹由投球方算好传来，动作连贯、球从投手手里出来。球打进场后投球方本地播自动守备动画，不再看卡顿的串流画面。'],['LAN batting no longer stutters at release: the pitching side sends the precomputed trajectory, the motion stays smooth and the ball leaves the pitcher hand. After contact the pitching side plays local automatic fielding instead of a choppy stream.']],
   ['2026-12-31 · V36',['联机投手使用投手视角，选择投手、球种、落点、力度和控球时机。双方共享实际出手参数，球进场后自动守备。'],['LAN pitchers now use the mound camera, pitcher selection, pitch menu, aim and power/accuracy meter. Both views use the same release physics. Fielding stays automatic.']],
   ['2026-12-31 · V35',['新增局域网双人比赛：房间号加入、双方轮流投打、自动守备，三局平分加赛。房主运行 node lan.cjs。'],['LAN multiplayer: join by code, alternate pitching and batting, automatic defense, three innings plus extras. Host with node lan.cjs.']],
   ['2026-12-31 · V34',['修复投球准备卡面的脸、耳朵和前臂染色。去除卡图白底，按需解码，限制缓存数量。','投手视角的 3D 捕手手套使用掌面贴图，上下合拢包住来球。比赛近景同步发型、镜片、脸贴、项链和泡泡糖。'],['Fixed skin tint on set-position faces, ears and arms. Removed white card backgrounds. Card art now decodes on demand with bounded caches.','The 3D pitching view uses a textured mitt that folds over the catch. Close-ups show selected hair, lenses, cheek decals, chains and gum.']],
@@ -8967,7 +8973,7 @@ if(parent!==window&&location.pathname==='/game'&&new URLSearchParams(location.se
  lan={half,send,pitching,report:event=>send({event,runs:B.runs,order:B.order||0}),
    count:()=>({balls:C.b,strikes:C.s,outs:D.outs,bases:D.runners.map(r=>r.base),order:B.order||0,
      name:pName(curBatter()),num:curBatter()[2],bh:batSg()}),
-   result:hit=>send({event:'result',hit:!!hit,call:hit?'球进场':C.call?.t||'',...lan.count()})};
+   result:(hit,spec)=>send({event:'result',hit:!!hit,spec:spec||null,call:hit?'球进场':C.call?.t||'',...lan.count()})};
  setOpponent(0,false);
  const nation=OPP_NAMES.map((name,i)=>[name.split(' ')[0],name.split(' ').slice(1).join(' '),OPP_NUM[i],'R',OPP_BH[i]<0?'L':'R']);
  if(!!(half%2)!==pitching){
@@ -8989,7 +8995,10 @@ if(parent!==window&&location.pathname==='/game'&&new URLSearchParams(location.se
       PM.batIdx=i;pmNewBatter(false);lan.order=m.order;
      }
     }else{
-     if(m.hit){PM.catchT=null;sfx.crack()}else sfx.mitt(true);
+     if(m.hit&&m.spec){PM.catchT=null;sfx.crack();
+      PM.hitFly=makeHitFly(PM.p?PM.p.fx:0,PM.p?PM.p.fy:2.5,m.spec,false);
+      PM.toField=m.spec;PM.phase='result';PM.timer=PM.hitFly.dur+.3; // 本地播守备，整体延迟无妨
+     }else if(m.hit){PM.catchT=null;sfx.crack()}else sfx.mitt(true);
      if(m.strikes>PM.s||m.outs>PM.lanOuts)PM.ump={t:0,out:m.outs>PM.lanOuts,labelX:PM.bh<0?730:305};
      pmCall(m.call||'等待下一球','#d2ff8f');
     }
@@ -8999,25 +9008,17 @@ if(parent!==window&&location.pathname==='/game'&&new URLSearchParams(location.se
   }else if(m.event==='wind'||m.event==='pitch'){
    if(!lan.waiting)return;
    if(!lan.wind){
-    lan.wind=true;C.bat=-1;C.run=null;B.swing=null;C.phase='windup';C.timer=WU;
+    lan.wind=true;C.bat=-1;C.run=null;B.swing=null;C.phase='windup';C.timer=WU+.4; // 整体延迟换连贯：数据先到，动作一气呵成
     C.p={type:'fast',shown:'fast',h:m.h,t:0,T:1,mph:94,tx:0,ty:2.5,ph:0};C.trace=C.radar=null;
    }
    if(m.event==='wind'){OPP_ACE.name=m.name;OPP_ACE.num=m.num}
-   else lan.pitch=m;
+   else{const path=m.path.map(q=>({x:q[0],y:q[1],z:q[2]}));
+    m.live={path,step:m.ft/(path.length-1),t:m.ft,x:m.fx,y:m.fy,bounce:m.bounce,spin:spin15(m.type,m.h,m.ms),ref:{path,step:m.ft/(path.length-1),t:m.ft}};
+    lan.pitch=m}
   }
  };
  start(pitching?'pitch':'bat');resize();
- if(!pitching){
-  B.order=order;
-  const preview=document.createElement('canvas');preview.width=720;preview.height=480;
-  const render=preview.getContext('2d');let pending=false;
-  setInterval(async()=>{
-   if(pending||B.view!=='field'||!cv.width||!cv.height)return;
-   pending=true;
-   try{render.drawImage(cv,0,0,720,480);await send({event:'frame',img:preview.toDataURL('image/jpeg',.65)})}
-   finally{pending=false}
-  },66);
- }
+ if(!pitching)B.order=order;
  parent.lanLoaded(half);
 }
 }

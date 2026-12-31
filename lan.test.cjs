@@ -41,7 +41,7 @@ test('Two LAN seats, alternating innings, extras and walk-off',{timeout:8000},as
   const {seq}=await pit.next('ready')
   await pit.post(half,'wind',{seq,h:1,num:3,name:'Rey'})
   await bat.next('wind')
-  const pitch={type:'slider',vx:3,vy:2,vz:-90,h:1,mph:83,ms:1,seq}
+  const pitch={type:'slider',vx:3,vy:2,vz:-90,h:1,mph:83,ms:1,seq,ft:.5,fx:0,fy:2.5,bounce:false,path:[[1.6,5.9,56.5],[0,2.5,0]]}
   await pit.post(half,'pitch',{...pitch,vz:4},409)
   await pit.post(half,'pitch',pitch)
   await pit.post(half,'pitch',pitch,409)
@@ -50,8 +50,8 @@ test('Two LAN seats, alternating innings, extras and walk-off',{timeout:8000},as
   await pit.next('swing')
   await bat.post(half,'result',{...count,strikes:1})
   assert.equal((await pit.next('result')).strikes,1)
-  await bat.post(half,'frame',{img:'data:image/jpeg;base64,AAAA'})
-  await pit.next('frame')
+  await bat.post(half,'result',{...count,hit:true,spec:{type:'fly',a:.2,d:180,T:3,h:40}})
+  assert.equal((await pit.next('result')).spec.d,180)
   if(half===7){await bat.post(half,'score',{runs:1,order:13});await check(7,[1,2],true);break}
   await bat.post(half,'end',{runs:half<2?1:0,order:3})
   await check(half+1,[1,half?1:0])

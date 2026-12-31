@@ -1,15 +1,14 @@
 <!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Riders · LAN</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#081631;color:#ecf6ff;text-align:center;font:16px system-ui}button,input,select{font:inherit;padding:.65em;border:0;border-radius:9px;margin:4px;max-width:100%}button{font-weight:bold;background:#adfa40;color:#112448;cursor:pointer}button:disabled{opacity:.48}main{margin:12vh auto;max-width:470px;background:#14294c;border-radius:18px;padding:24px}h1,b{color:#afff43}header{display:flex;align-items:center;justify-content:space-evenly;min-height:56px;gap:5px;flex-wrap:wrap}iframe{border:0;width:100%;height:calc(100dvh - 65px)}#fieldFeed{position:fixed;top:62px;left:0;width:100%;height:calc(100dvh - 62px);object-fit:contain;background:#081631} [hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;background:#081631;color:#ecf6ff;text-align:center;font:16px system-ui}button,input,select{font:inherit;padding:.65em;border:0;border-radius:9px;margin:4px;max-width:100%}button{font-weight:bold;background:#adfa40;color:#112448;cursor:pointer}button:disabled{opacity:.48}main{margin:12vh auto;max-width:470px;background:#14294c;border-radius:18px;padding:24px}h1,b{color:#afff43}header{display:flex;align-items:center;justify-content:space-evenly;min-height:56px;gap:5px;flex-wrap:wrap}iframe{border:0;width:100%;height:calc(100dvh - 65px)}[hidden]{display:none!important}
 </style>
 <main id="lobby"><b>ROUGH RIDERS · LAN</b><h1>局域网对决</h1><p>三局比赛 · 平局加赛 · 自动守备</p>
 <button id="host">创建房间 · RR 先打</button><hr><input id="code" inputmode="numeric" maxlength="6" placeholder="六位房间号"><button id="join">加入 · 101 Nation 先投</button><p id="note">两台设备请连接同一局域网</p><a style="color:white" href="/game">单机游戏</a></main>
 <header hidden><b id="score"></b><span id="role"></span><button onclick="location.reload()">退出</button></header>
 <iframe hidden title="LAN · 投打对决"></iframe>
-<img hidden id="fieldFeed" alt="自动守备">
 <script>
-const $=s=>document.querySelector(s),view=$('iframe'),feed=$('#fieldFeed')
+const $=s=>document.querySelector(s),view=$('iframe')
 let room,key,id,half=-1,stream,ended=false,loaded=false,queue=[]
 window.lanLoaded=turn=>{
  if(turn!==half)return
@@ -18,7 +17,7 @@ window.lanLoaded=turn=>{
  queue=[]
 }
 function stop(msg){
- ended=true;stream.close();view.remove();feed.hidden=true;$('header').hidden=false;$('#role').textContent=msg;$('#lobby').hidden=true
+ ended=true;stream.close();view.remove();$('header').hidden=false;$('#role').textContent=msg;$('#lobby').hidden=true
 }
 async function post(data){
  if(ended)return
@@ -45,13 +44,12 @@ function connect(create){
  if(half===m.half)return
  half=m.half;const bat=id===half%2
  $('#role').textContent=(id?'主队':'客队')+(bat?' · 打击':' · 投球')
- loaded=false;queue=[];view.hidden=false;feed.hidden=true
+ loaded=false;queue=[];view.hidden=false
  view.src='/game?lan='+half+'&order='+m.order[half%2]+(bat?'':'&pitch=1')
  view.focus()
  return
  }
- if(m.event==='frame'){feed.hidden=false;feed.src=m.img;return}
- if(m.event==='ready'){feed.hidden=true;view.focus()}
+ if(m.event==='ready')view.focus()
  if(loaded)view.contentWindow.lanEvent(m)
  else queue.push(m)
  }

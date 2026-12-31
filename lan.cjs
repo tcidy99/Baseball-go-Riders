@@ -21,20 +21,22 @@ function act(r,id,m){
    ![m.vx,m.vy,m.vz,m.ms,m.mph].every(Number.isFinite)||m.vz>=0||m.ms<0||m.ms>2||
    Math.max(Math.abs(m.vx),Math.abs(m.vy),Math.abs(m.vz),Math.abs(m.mph))>250)return false
   if(m.fl&&!['A','f1','f2','f3','f4','p1','p2','p3','p4'].every(k=>Number.isFinite(m.fl[k])&&Math.abs(m.fl[k])<100))return false
+  if(!Array.isArray(m.path)||m.path.length<2||m.path.length>160||!m.path.every(q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite)))return false
   r.ready=r.wind=false
   send(other,m)
   return true
  }
- if(m.event==='frame'){
-  if(typeof m.img!=='string'||!m.img.startsWith('data:image/jpeg;base64,'))return false
-  if(!other.res.writableNeedDrain)send(other,{event:'frame',img:m.img})
- }else if(m.event==='swing'){
+ if(m.event==='swing'){
   if(!r.ready)send(other,{event:'swing'})
  }else if(m.event==='ready'||m.event==='result'){
   if(![m.balls,m.strikes,m.outs,m.order,m.num].every(Number.isInteger)||!Array.isArray(m.bases)||
      m.bases.length>3||!m.bases.every(b=>[1,2,3].includes(b))||typeof m.name!=='string'||
      typeof (m.call??'')!=='string'||![1,-1].includes(m.bh))return false
-  if(m.event==='result')send(other,m)
+  if(m.event==='result'){
+   if(m.spec&&(!['ground','fly','line','pop'].includes(m.spec.type)||
+    ![m.spec.a,m.spec.v,m.spec.d,m.spec.T,m.spec.h].every(v=>v===undefined||Number.isFinite(v))))return false
+   send(other,m)
+  }
   else if(!r.ready){r.ready=true;send(other,{...m,seq:++r.seq})}
  }else if(m.event==='score'||m.event==='end'){
   if(!Number.isSafeInteger(m.runs)||m.runs<r.runs||m.runs>r.runs+4||!Number.isSafeInteger(m.order)||m.order<0)return false
