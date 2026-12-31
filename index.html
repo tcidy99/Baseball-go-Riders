@@ -4780,7 +4780,7 @@ const receiveMitt=(()=>{
   ctx.fillStyle='#d1cabe';ctx.fillRect(.24,-.37,.064,.74);ctx.restore();
   ctx.drawImage(cv,-mid/S,-mid/S,N/S,N/S);ctx.restore()
  }
- return {draw,pose}
+ return {draw,pose,render,cv,mid,S}
 })();
 
 function drawGlove(){
@@ -6408,7 +6408,8 @@ function pmResolve(){
     pmAnim('wild',[p.fx,Math.max(.4,p.fy),0],[p.fx*1.8,.4,-16],.65,{advance:D.runners.length>0});}
   else if(passed){pmCall('捕逸！蝴蝶球太飘','#ff9b8f');
     pmAnim('wild',[p.fx,p.fy,0],[p.fx*1.8,.4,-16],.65,{advance:true});}
-  else{sfx.mitt(Math.hypot(p.fx-PM.glove.x,p.fy-PM.glove.y)<.25);}
+  else{sfx.mitt(Math.hypot(p.fx-PM.glove.x,p.fy-PM.glove.y)<.25);PM.catchT=time;} // 接住：手套合上抓球
+  if((p.dirt&&!blocked)||passed)PM.catchT=null;
   PM.glove={x:p.fx,y:Math.max(.5,p.fy)};
   if(PM.steal&&!p.swing&&!p.inZ&&PM.b===3)PM.steal=null;            // 四坏球：一垒跑者被保送推上二垒，不用判盗垒
   if(PM.steal&&(p.swing||p.inZ)&&PM.s===2&&D.outs===2)PM.steal=null;  // 两出局三振已经是第三个出局
@@ -6681,7 +6682,17 @@ function drawUmpCatcher(){
   ctx.restore();
   // 手套目标（黑棕捕手手套）
   const gv=pp(PM.glove.x,PM.glove.y,-1.4),sh=Q(-.55,2.8),em={X:L(sh.X,gv.X,.35),Y:L(sh.Y,gv.Y,.35)};tLimb([sh,em],.3*kc,K.jer);tLimb([em,gv],.2*kc,SKIN);
-  tGlove(gv.X,gv.Y,.44*gv.k,true,true);
+  // 3D 捕手手套（复用捕手模式的 receiveMitt）：球到手套时合上抓住球，停顿后张开
+  {const ez=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+   let close=0,impact=0;
+   if(PM.catchT!=null&&PM.phase==='result'){const dt=time-PM.catchT;
+     close=ez(dt/.09)*(1-ez((dt-.55)/.3));impact=dt<.3?Math.sin(Math.PI*Math.sqrt(dt/.3))**2:0;}
+   const low=ez((2.08-PM.glove.y)/1.42),reach=Math.tanh(PM.glove.x*.84);
+   receiveMitt.render(.17+.76*reach+low*(2.53-.57*reach)+.09*close+.055*impact,
+     -.34*reach+.055+.10*close,.17*(PM.glove.y-2.36)-.13*impact,close);
+   const r=.5*gv.k*(1+.07*impact);
+   if(close>.02)sphere15(ctx,gv.X,gv.Y-.34*r,Math.max(3,.17*gv.k*(1-.3*close)),{axis:[0,0,1],w:0},0); // 球陷进手套口
+   ctx.drawImage(receiveMitt.cv,gv.X-r,gv.Y-r+3*impact,2*r,2*r);}
 }
 // 打者上场 / 下场：休息区在三垒侧本垒前方
 const OPP_DUG={x:19,z:7};
@@ -7661,7 +7672,8 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
-  ['2026-12-31 · V28',['球员卡皮肤和头发分层：63 张人物图各有精确的皮肤层和头发层掩码，customize 染色只动对应层，不再串到手套、帽子和球衣。'],['Player card skin and hair layers: all 63 portraits carry precise skin and hair masks, so customize tinting only touches its own layer.']],
+  ['2026-12-31 · V29',['投手模式捕手手套 3D 化：复用捕手模式的立体手套，球进手套时合上抓住球，停顿后张开；暴投和捕逸不合手套。'],['Pitching-mode catcher mitt is now 3D: it closes around the ball on the catch, holds, then reopens; wild pitches and passed balls do not close it.']],
+['2026-12-31 · V28',['球员卡皮肤和头发分层：63 张人物图各有精确的皮肤层和头发层掩码，customize 染色只动对应层，不再串到手套、帽子和球衣。'],['Player card skin and hair layers: all 63 portraits carry precise skin and hair masks, so customize tinting only touches its own layer.']],
 ['2026-12-31 · V27',['球员卡发型重做：短发、寸头、刘海、半长发、卷发、披肩大波浪、双麻花辫 7 种发型各配 9 个姿势，编辑模式选发型整图切换，不再是代码画的简单形状。'],['Player card hairstyles redone: 7 styles (short, buzz, bangs, flow, curly, long waves, twin braids) across all 9 poses, switched as full illustrations in edit mode.']],
 ['2026-12-30 · V26',['球员卡和外观预览回归 2D，RR 球员可选九种插画姿势。新增 7 款球棒、9 种手套配色和 6 种卡面配饰。比赛保留 3D。'],['Player cards and editor previews return to 2D with nine illustrated RR poses. Added seven bats, nine glove colorways and six card accessories. Games remain in 3D.']],
   ['2026-12-30 · V25',['全垒打越墙后，镜头跟随打者跑垒，回到本垒后衔接庆祝。守备球员停止追球并慢跑归位。'],['Once a home run clears the fence, the camera follows the hitter around the bases and into the celebration. Fielders stop chasing the ball and jog back to position.']],
