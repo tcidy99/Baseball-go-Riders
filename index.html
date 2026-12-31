@@ -3915,37 +3915,37 @@ function drawBatter(){
 // ===== 打者挥棒：3D 关节动画（和“打者挥棒 3D 动作稿”同一套关键帧数据），投影到画面后按远近顺序画 =====
 const SW3=(()=>{
 const KEYS=[
- {n:'预备',  t:0.00, pelX:-2.55,pelZ:0.0, hipYaw:-5,  shYaw:-12, lean:14, eL:65, eR:100, kL:28, hw:.35,
-  hand:[-2.85,3.42,-0.85], bat:[-0.55,0.78,0.3], /* 手离开头和身体，肘自然下垂，不夹进胸口 */
-  lF:[-2.5,0,0.85], rF:[-2.65,0,-0.95], lK:[1,0,0.3], rK:[1,0,-0.2], lE:[0.5,-1,0.3], rE:[-0.4,-1,-0.5], heel:0},
+ {n:'预备',  t:0.00, pelX:-2.55,pelZ:0.0, hipYaw:-5,  shYaw:-12, lean:14, eL:80, eR:135, kL:28,
+  hand:[-2.3,3.7,-0.5], bat:[0.12,0.85,0.5],
+  lF:[-2.5,0,0.85], rF:[-2.65,0,-0.95], lK:[1,0,0.3], rK:[1,0,-0.2], lE:[1,-0.55,0.35], rE:[-0.1,-0.15,-1], heel:0},
  {n:'预备',  t:0.15, same:1},
- {n:'抬腿蓄力', t:0.25, pelX:-2.6,pelZ:-0.05, hipYaw:-19, shYaw:-18, lean:13, eL:68, eR:105, kL:51, hw:.35,
-  hand:[-2.9,3.42,-1.0], bat:[-0.42,0.88,0.12], /* 抬腿时手往后带、离开身体，棒头慢慢立直 */
-  lF:[-2.48,0.1,0.75], rF:[-2.65,0,-0.95], lK:[1,0.2,0.5], rK:[1,0,-0.2], lE:[0.5,-1,0.3], rE:[-0.4,-1,-0.5], heel:0},
- {n:'抬腿蓄力', t:0.40, pelX:-2.62,pelZ:-0.12, hipYaw:-24, shYaw:-28, lean:12, eL:65, eR:108, kL:null, pelY:2.0, hw:.35,
-  hand:[-2.92,3.42,-1.05], bat:[-0.4,0.9,0.02],
-  lF:[-2.4,0.65,0.45], rF:[-2.65,0,-0.95], lK:[1,0.3,0.6], rK:[1,0,-0.2], lE:[0.5,-1,0.3], rE:[-0.4,-1,-0.5], heel:0},
- {n:'踏步',  t:0.54, pelX:-2.55,pelZ:0.15, hipYaw:-12, shYaw:-25, lean:15, eL:60, eR:105, kL:34, hw:.3,
-  hand:[-2.95,3.45,-1.05], bat:[-0.45,0.85,-0.25], vs:3, /* 踏步：手留在身后、离开身体，棒头慢慢往捕手方向倒 */
-  lF:[-2.45,0,1.55], rF:[-2.65,0,-0.95], lK:[1,0,0.3], rK:[1,0,-0.2], lE:[0.5,-1,0.25], rE:[-0.35,-1,-0.5], heel:0},
- {n:'启动',  t:0.64, pelX:-2.52,pelZ:0.2, hipYaw:-16, shYaw:-27, lean:16, eL:65, eR:110, kL:47, hw:.3,
-  hand:[-2.9,3.35,-0.9], bat:[-0.55,0.6,-0.6], vs:10, /* 手开始往前：棒子倒向捕手、平放在后肩上方，手仍离开身体 */
-  lF:[-2.45,0,1.55], rF:[-2.63,0.03,-0.93], lK:[0.9,0,0.5], rK:[1,-0.1,0.1], lE:[0.4,-1,0.25], rE:[-0.2,-1,-0.5], heel:0.2},
+ {n:'抬腿蓄力', t:0.25, pelX:-2.6,pelZ:-0.05, hipYaw:-19, shYaw:-18, lean:13, eL:77, eR:140, kL:51, hw:.3,
+  hand:[-2.28,3.55,-0.7], bat:[-0.05,0.95,0.3], /* 抬腿时手往后带，棒头慢慢立直（参考视频：棒子接近垂直） */
+  lF:[-2.48,0.1,0.75], rF:[-2.65,0,-0.95], lK:[1,0.2,0.5], rK:[1,0,-0.2], lE:[1,-0.55,0.35], rE:[-0.1,0,-1], heel:0},
+ {n:'抬腿蓄力', t:0.40, pelX:-2.62,pelZ:-0.12, hipYaw:-24, shYaw:-28, lean:12, eL:72, eR:140, kL:null, pelY:2.0, hw:.3,
+  hand:[-2.32,3.5,-0.8], bat:[-0.15,1,0.05],
+  lF:[-2.4,0.65,0.45], rF:[-2.65,0,-0.95], lK:[1,0.3,0.6], rK:[1,0,-0.2], lE:[1,-0.55,0.35], rE:[-0.1,0,-1], heel:0},
+ {n:'踏步',  t:0.54, pelX:-2.55,pelZ:0.15, hipYaw:-12, shYaw:-25, lean:15, eL:61, eR:135, kL:34, hw:.06,
+  hand:[-2.4,3.6,-0.7], bat:[-0.3,0.9,-0.3], vs:3, /* 踏步：手往下、往后沉，棒头跟着慢慢往捕手方向倒 */
+  lF:[-2.45,0,1.55], rF:[-2.65,0,-0.95], lK:[1,0,0.3], rK:[1,0,-0.2], lE:[1,-0.35,0.15], rE:[-0.1,0.25,-1], heel:0},
+ {n:'启动',  t:0.64, pelX:-2.52,pelZ:0.2, hipYaw:-16, shYaw:-27, lean:16, eL:67, eR:138, kL:47,
+  hand:[-2.35,3.4,-0.55], bat:[-0.4,0.62,-0.68], vs:10, /* 手开始往前：棒子已经倒向捕手、接近平放在后肩上方（参考视频） */
+  lF:[-2.45,0,1.55], rF:[-2.63,0.03,-0.93], lK:[0.9,0,0.5], rK:[1,-0.1,0.1], lE:[1,-0.4,0.25], rE:[0.1,-0.5,-1], heel:0.2},
  {n:'进入击球面', t:0.70, pelX:-2.47,pelZ:0.22, hipYaw:38, shYaw:5, lean:17, eL:null, eR:null, kL:30, /* 研究里没有这一刻的数据：取“手开始往前”和“击球”之间的过渡值，前臂逐渐伸直、后手肘贴近身体 */
-  hand:[-1.6,2.85,-0.45], bat:[-0.35,-0.15,-0.92], vs:20, /* 棒头留在后面、放平；后肘进槽贴肋但不穿过身体 */
-  lF:[-2.45,0,1.55], rF:[-2.6,0.08,-0.9], lK:[0.8,0,0.8], rK:[1,-0.2,0.3], lE:[0.2,-1,0.5], rE:[0.2,-1,-0.2], heel:0.5},
- {n:'击球',  t:0.76, pelX:-2.42,pelZ:0.25, hipYaw:81, shYaw:58, lean:17, eL:10, eR:55, kL:15, hw:.25,
-  hand:[-1.35,2.65,0.85], bat:[1,-0.12,0.2], vs:28, /* 击球：前臂伸直、后肘弯曲在肋侧，手在身体前方 */
-  lF:[-2.45,0,1.55], rF:[-2.58,0.15,-0.85], lK:[0.6,0,1], rK:[1,-0.3,0.5], lE:[0.4,-0.9,0.7], rE:[0,-1,-0.4], heel:0.8},
- {n:'送棒',  t:0.82, pelX:-2.42,pelZ:0.28, hipYaw:92, shYaw:92, lean:12, eL:20, eR:15, kL:10, hw:.25,
-  hand:[-1.9,3.1,1.65], bat:[0.4,-0.25,0.88], vs:16, /* 击球后两臂伸直往投手方向送棒，棒头略低 */
-  lF:[-2.45,0,1.55], rF:[-2.55,0.2,-0.75], lK:[0.3,0,1], rK:[1,-0.4,0.8], lE:[-0.1,-1,0.3], rE:[0.1,-1,0.6], heel:1},
- {n:'绕棒',  t:0.95, pelX:-2.47,pelZ:0.28, hipYaw:94, shYaw:118, lean:6, eL:null, eR:null, kL:10,
-  hand:[-3.0,3.55,0.55], bat:[-0.5,0.65,0.3], vs:16, /* 棒子从左肩上方翻过去，肘在手下方自然弯曲 */
-  lF:[-2.45,0,1.55], rF:[-2.5,0.25,-0.7], lK:[0.2,0,1], rK:[1,-0.4,0.9], lE:[-0.3,-1,0.3], rE:[0,-1,0.6], heel:1},
- {n:'收尾',  t:1.07, pelX:-2.48,pelZ:0.28, hipYaw:96, shYaw:122, lean:4, eL:null, eR:null, kL:10,
-  hand:[-3.05,3.5,-0.1], bat:[-0.65,0.3,-0.65], /* 收尾：两手高在左肩外侧，棒子斜搭左肩、棒头指向捕手后方，肘下垂 */
-  lF:[-2.45,0,1.55], rF:[-2.5,0.25,-0.7], lK:[0.2,0,1], rK:[1,-0.4,0.9], lE:[-0.4,-1,0.3], rE:[-0.1,-1,0.7], heel:1},
+  hand:[-1.33,2.76,-0.28], bat:[-0.3,-0.2,-0.93], vs:20, /* 棒头留在后面、放平；v＝这一刻球棒的转动速度（不在这里减速、停顿） */
+  lF:[-2.45,0,1.55], rF:[-2.6,0.08,-0.9], lK:[0.8,0,0.8], rK:[1,-0.2,0.3], lE:[0.3,-1,0.4], rE:[0.5,-1,0], heel:0.5},
+ {n:'击球',  t:0.76, pelX:-2.42,pelZ:0.25, hipYaw:81, shYaw:58, lean:17, eL:14, eR:64, kL:15,
+  hand:[-1.2,2.42,0.95], bat:[1,-0.22,0.15], vs:28,
+  lF:[-2.45,0,1.55], rF:[-2.58,0.15,-0.85], lK:[0.6,0,1], rK:[1,-0.3,0.5], lE:[0.6,-0.8,0.8], rE:[0.1,-1,-0.5], heel:0.8},
+ {n:'送棒',  t:0.82, pelX:-2.42,pelZ:0.28, hipYaw:92, shYaw:92, lean:12, eL:30, eR:18, kL:10,
+  hand:[-1.95,3.0,1.55], bat:[0.45,-0.33,0.83], vs:16, /* 击球后两手继续往投手方向送，棒头略低（参考视频） */
+  lF:[-2.45,0,1.55], rF:[-2.55,0.2,-0.75], lK:[0.3,0,1], rK:[1,-0.4,0.8], lE:[-0.2,-1,0.2], rE:[0.2,-1,0.6], heel:1},
+ {n:'绕棒',  t:0.95, pelX:-2.47,pelZ:0.28, hipYaw:99, shYaw:128, lean:6, eL:null, eR:null, kL:10,
+  hand:[-3.0,3.4,0.8], bat:[-0.55,0.75,0.35], vs:16, /* 棒子从左肩上方翻过去 */
+  lF:[-2.45,0,1.55], rF:[-2.5,0.25,-0.7], lK:[0.2,0,1], rK:[1,-0.4,0.9], lE:[-0.6,-0.8,0.2], rE:[0,-0.8,1], heel:1},
+ {n:'收尾',  t:1.07, pelX:-2.48,pelZ:0.28, hipYaw:101, shYaw:135, lean:4, eL:null, eR:null, kL:10,
+  hand:[-3.05,3.45,-0.05], bat:[-0.75,0.05,-0.65], /* 收尾：两手在左肩，棒子搭在左肩上、棒头水平指向捕手/三垒方向（参考视频） */
+  lF:[-2.45,0,1.55], rF:[-2.5,0.25,-0.7], lK:[0.2,0,1], rK:[1,-0.4,0.9], lE:[-0.7,-0.6,0.3], rE:[0,-0.6,1], heel:1},
  {n:'收尾',  t:1.25, same:1}
 ];
 for(let i=0;i<KEYS.length;i++)if(KEYS[i].same){Object.assign(KEYS[i],JSON.parse(JSON.stringify(KEYS[i-1])),{t:KEYS[i].t,same:0});}
@@ -7298,7 +7298,6 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
-  ['2026-12-30 · V20',['打者动作优化：准备时手离开头和身体、肘自然下垂不再夹进胸口穿模；挥棒时后肘进槽、击球前臂伸直；收尾两手高在左肩外侧、棒子斜搭肩上，不再竖在头后。'],['Batter animation pass: in the stance the hands sit away from the head and body with elbows hanging naturally instead of tucked into the chest; the back elbow slots during the swing and the front arm extends at contact; the finish has both hands high outside the front shoulder with the bat resting across it instead of sticking up behind the head.']],
   ['2026-12-30 · V19',['投手模式的球不再飘：飞行时间从 1.17 秒降到约 0.77 秒，和打击模式普通难度一致，显示的 50–54 mph 才对得上眼睛看到的速度。'],['Pitches in pitcher mode no longer float: flight time drops from 1.17s to about 0.77s, matching batting mode on normal, so the displayed 50–54 mph matches what your eyes see.']],
   ['2026-12-30 · V18',['投手模式下打者打中球不再冻住：球先在投手机位飞出一小段，切到全场接着那一刻走，界外球也往两侧飞出去淡出。','落地不再消失：打墙球反弹回场内、全垒打飞进看台弹滚、界外飞球落地弹滚，传球失误和漏接带着原来的速度和高度滚走，撞墙只反法向速度、沿墙滑。','投手模式的牵制、盗垒刺杀、暴投和捕逸都有球了：传一垒、捕手传二垒、漏球滚到挡网，结果等球到了再判定。'],['In pitcher mode a batted ball no longer freezes: it flies out in the mound view, then the field view picks up from that moment; foul balls fly off to the side and fade.','Landings continue: wall balls rebound into play, home runs bounce and roll in the stands, foul flies bounce and roll, and throwing errors keep their incoming speed and height. Wall bounces reflect only the normal component, so the ball slides along the wall.','Pickoffs, caught stealings, wild pitches and passed balls in pitcher mode now show the ball — the throw to first, the catcher’s throw to second, the ball rolling to the backstop — and the call waits until it arrives.']],
   ['2026-12-30 · V17',['传球改按每个人的 arm 能力出手（约 46–56 mph），用重力和空气阻力算飞行时间和弧线，不再贴地直飞；捕手传垒、中继转传和回传投手也统一到同一套速度。','击球后不再停在半路：打击和捕手视角只播一小段匀速飞行，切到全场时球、跑者和守备员接着那一刻走，不从本垒重播。界外球和漏接球也换成带缝线的三维球并淡出。'],['Throws now leave the hand at each fielder’s arm speed (about 46–56 mph) with gravity and drag setting the flight time and arc, instead of a flat laser. Catcher throws, relays and return throws share the same speeds.','Batted balls no longer stop mid-flight: the batting and catching views show a short even-paced flight, then the field view picks up the ball, runners and fielders from that same moment instead of replaying from home. Foul and missed balls are now seamed 3D balls that fade out.']],
