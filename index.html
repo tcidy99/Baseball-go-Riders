@@ -1464,13 +1464,14 @@ function touchBase(b){ // 持球者踩垒：封杀正跑向这里的跑者
 }
 function arriveThrow(){
   const b=D.ball,f=D.fl[b.recv];
-  if(b.tg!=='P'&&b.tg!=='R'&&Math.hypot(f.x-b.x1,f.y-b.y1)>7){ // 接球的人还没到垒包：球滚过去
-    const dx=b.x1-b.x0,dy=b.y1-b.y0,l=Math.hypot(dx,dy)||1;D.ball={type:'ground',st:'ground',x:b.x1,y:b.y1,z:0,vx:dx/l*22,vy:dy/l*22};D.holder=null;
+  if(b.tg!=='P'&&b.tg!=='R'&&Math.hypot(f.x-b.x1,f.y-b.y1)>7){ // 接球的人还没到垒包：球带着原来的速度滚过去
+    const dx=b.x1-b.x0,dy=b.y1-b.y0,l=Math.hypot(dx,dy)||1,sp=Math.min(58,l/Math.max(.2,b.T)*.9);
+    D.ball={type:'ground',st:'ground',x:b.x1,y:b.y1,z:b.z1??5,vx:dx/l*sp,vy:dy/l*sp,height15:b.z1??5,down15:Math.max(4,.5*(G_/FT)*b.T)};D.holder=null;
     const s=fs(b.x1,b.y1);say(s.X,s.Y-34,'没人补位！','#ff9b8f',22);sfx.miss();D.runners.forEach(r=>{if(r.state==='hold')r.cd=0;});selectCtrl();assignCover();return;}
   {const pe=b.long?Math.min(.6,.25+b.over/300):b.tg==='P'?0:D.ai?(mode==='bat'?.05:.02):DF().terr; // 滚地长传很容易漏接；普通传球也有小概率失误
    if(pe>0){
-    if(Math.random()<pe){const dx=b.x1-b.x0,dy=b.y1-b.y0,l=Math.hypot(dx,dy)||1;
-      D.ball={type:'ground',st:'ground',x:b.x1,y:b.y1,z:0,vx:dx/l*32,vy:dy/l*32};D.holder=null;
+    if(Math.random()<pe){const dx=b.x1-b.x0,dy=b.y1-b.y0,l=Math.hypot(dx,dy)||1,sp=Math.min(58,l/Math.max(.2,b.T)*.9)*(b.long?.55:1);
+      D.ball={type:'ground',st:'ground',x:b.x1,y:b.y1,z:b.z1??5,vx:dx/l*sp,vy:dy/l*sp,height15:b.z1??5,down15:Math.max(4,.5*(G_/FT)*b.T)};D.holder=null;
       const s=fs(b.x1,b.y1);say(s.X,s.Y-34,'接球失误！','#ff9b8f',22);sfx.miss();if(mode!=='bat')combo=0;
       D.runners.forEach(r=>{if(r.state==='hold')r.cd=0;});selectCtrl();assignCover();return;}}}
   f.x=b.x1;f.y=b.y1;f.vx=f.vy=0;f.xfer=b.tg==='RD'?XFER_RD:XFER;
@@ -1566,7 +1567,12 @@ function dUpdate(dtRaw){
   if(D.banner){D.banner.life-=dtRaw;if(D.banner.life<=0)D.banner=null;}
   if(D.phase==='pre'){D.timer-=dtRaw;if(D.timer<=0){D.phase='pitch';D.timer=1.1;}return;}
   if(D.phase==='pitch'){D.timer-=dtRaw;if(D.timer<=0){D.phase='live';hitBall(drill&&mode==='fly'?drillBall():undefined);D.fieldSwing=true;}moveFielders(dt);return;}
-  if(D.phase==='end'){D.timer-=dtRaw;if(D.timer<=0)nextBatter();return;}
+  if(D.phase==='end'){D.timer-=dtRaw;
+    const db=D.ball;if(db&&db.st==='ground'){const v=Math.hypot(db.vx,db.vy);
+      if(v>0){const nv=Math.max(0,v-26*dt);db.vx*=nv/v;db.vy*=nv/v;db.x+=db.vx*dt;db.y+=db.vy*dt;}
+      db.age15=(db.age15||0)+dt;db.roll15=(db.roll15||0)+v*dt/ballRad;
+      db.z=hop15(db.age15,db.height15??0,db.down15??0);}
+    if(D.timer<=0)nextBatter();return;}
   // live
   D.liveT+=dt;
   moveFielders(dt);
@@ -1585,10 +1591,12 @@ function dUpdate(dtRaw){
     b.age15=(b.age15||0)+dt;b.roll15=(b.roll15||0)+v*dt/ballRad;
     b.z=hop15(b.age15,b.height15??0,b.down15??(b.height15?18:0));
     if(b.y<-BSTOP){b.y=-BSTOP;b.vy=Math.abs(b.vy)*.3;b.vx*=.6;} // 本垒后面的挡网：球滚过去会弹回来（以前没有挡网，球滚到守备员到不了的地方，这一球就卡住）
-    const wd=wallD(Math.atan2(b.x,b.y));if(Math.hypot(b.x,b.y)>wd-2){const a=Math.atan2(b.x,b.y);b.x=Math.sin(a)*(wd-2);b.y=Math.cos(a)*(wd-2);b.vx*=-.45;b.vy*=-.45;} // 撞墙反弹回来
+    const wd=wallD(Math.atan2(b.x,b.y));if(!D.dead&&Math.hypot(b.x,b.y)>wd-2){const a=Math.atan2(b.x,b.y),nx=Math.sin(a),ny=Math.cos(a);
+      b.x=nx*(wd-2);b.y=ny*(wd-2);
+      const vn=b.vx*nx+b.vy*ny;if(vn>0){b.vx-=(1+.45)*vn*nx;b.vy-=(1+.45)*vn*ny;b.vx*=.88;b.vy*=.88;}} // 撞墙：只反法向分量，切向保留，球沿墙滑
     // 界外地滚球（还没过一三垒就滚出线）
-    if(!D.touched&&!isFair(b.x,b.y)&&Math.hypot(b.x,b.y)<95&&!D.foul){foulBall();return;}
-    if((D.fumbleT||0)>0)D.fumbleT-=dt;else for(const k in D.fl){const f=D.fl[k],c=k===D.ctrl,reach=(D.ai&&f.dive>0?7.5:c?(D.ai?(Math.hypot(b.vx,b.vy)>75?1.5:2.2):f.dive>0?9:GAME?3.2:4):(D.ai&&mode==='bat'?2.4:GAME&&mode==='pitch'?2.6:3))*fieldReach(f,b); // 10U 内野手：强劲地滚球常常穿过去
+    if(!D.dead&&!D.touched&&!isFair(b.x,b.y)&&Math.hypot(b.x,b.y)<95&&!D.foul){foulBall();return;}
+    if(D.dead){}else if((D.fumbleT||0)>0)D.fumbleT-=dt;else for(const k in D.fl){const f=D.fl[k],c=k===D.ctrl,reach=(D.ai&&f.dive>0?7.5:c?(D.ai?(Math.hypot(b.vx,b.vy)>75?1.5:2.2):f.dive>0?9:GAME?3.2:4):(D.ai&&mode==='bat'?2.4:GAME&&mode==='pitch'?2.6:3))*fieldReach(f,b); // 10U 内野手：强劲地滚球常常穿过去
       if(b.z<3.5&&Math.hypot(f.x-b.x,f.y-b.y)<reach){fieldBall(f,(c||D.ai)&&(f.dive>0||f.rec>0));break;}}
     // 球穿过当前操控的人：换最合适的人接
     if(D.ball.st==='ground'){const c=D.fl[D.ctrl];if(Math.hypot(b.x,b.y)>Math.hypot(c.x,c.y)+10&&Math.hypot(c.x-b.x,c.y-b.y)>12){const old=D.ctrl;selectCtrl();if(old!==D.ctrl)assignCover();}}
@@ -1629,7 +1637,7 @@ function kidFumble(f,msg){if(D.ball&&D.ball.st==='air'&&D.ball.lx!==undefined&&!
     const side=mode==='bat'?'them':'us';
     GAME.miscues??={us:0,them:0};GAME.miscues[side]++;
   }
-  const a=rnd(0,6.28),sp=rnd(10,18);D.ball={type:'ground',st:'ground',x:f.x,y:f.y,z:0,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp};D.holder=null;D.fumbleT=.7;
+  const a=rnd(0,6.28),sp=rnd(10,18);D.ball={type:'ground',st:'ground',x:f.x,y:f.y,z:3,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,height15:3,down15:7};D.holder=null;D.fumbleT=.7;
   const s=fs(f.x,f.y);say(s.X,s.Y-34,msg,'#ff9b8f',22);sfx.miss();
   // 没被迫进垒的跑者看情况：球就掉在守备员脚边时别硬冲（以前一律往前跑，二垒跑者常在三垒被触杀）；被迫的由 forceAdvanceOnDrop 推着跑
   D.runners.forEach(r=>{if(r.state==='wait'){if(D.ifr)r.forced=false;if(shouldGo(r,.95))go(r);else backToBag(r,'hold');}else if(r.state==='hold')r.cd=0;});revStopOnDrop(.95);forceAdvanceOnDrop();selectCtrl();assignCover();} // 内野高飞规则生效时跑者不是被迫进垒
@@ -1664,8 +1672,10 @@ diamond.receive4(f,D.ball);
 }
 function landFly(b){
   if(!isFair(b.lx,b.ly)){foulBall();return;}
-  if(b.hr){ // 全垒打：所有跑者（含打者）绕垒跑回本垒，逐个得分
-    const n=D.runners.length;D.dead=true;D.ball={st:'dead',x:b.lx,y:b.ly,z:0};
+  if(b.hr){ // 全垒打：所有跑者（含打者）绕垒跑回本垒，逐个得分；球继续飞进看台弹滚
+    const n=D.runners.length;D.dead=true;
+    const hvx=(b.lx-b.sx)/b.T*.55,hvy=(b.ly-b.sy)/b.T*.55;
+    D.ball={type:'ground',st:'ground',x:b.lx,y:b.ly,z:0,vx:hvx,vy:hvy,down15:Math.max(0,airPos(b,b.T-.01).z*100)};
     if(GAME)GAME.homerLeft=n;
     D.runners.forEach(r=>{r.hr=true;r.forced=false;if(r.state!=='run')go(r);});
     hrLineStart();
@@ -1673,7 +1683,9 @@ function landFly(b){
     else{combo=0;banner('全垒打…','#ff9b8f','失 '+n+' 分');sfx.miss();}
     return;}
   // 落地：变成弹跳的滚地球，跑者全部推进
-  const kv=b.type==='line'?.66:.55,vx=(b.lx-b.sx)/b.T*kv,vy=(b.ly-b.sy)/b.T*kv; // 落地后继续往前弹滚
+  const kv=b.type==='line'?.66:.55;let vx=(b.lx-b.sx)/b.T*kv,vy=(b.ly-b.sy)/b.T*kv; // 落地后继续往前弹滚
+  if(b.wall){const a=Math.atan2(b.lx,b.ly),nx=Math.sin(a),ny=Math.cos(a),vn=vx*nx+vy*ny;
+    if(vn>0){vx-=(1+.5)*vn*nx;vy-=(1+.5)*vn*ny;}} // 打到墙：法向反弹回场内
   D.ball={type:'ground',st:'ground',x:b.lx,y:b.ly,z:0,vx,vy,down15:Math.max(0,airPos(b,b.T-.01).z*100)};
   const s=fs(b.lx,b.ly);say(s.X,s.Y-30,b.wall?'打到墙上了！':'安打','#ff9b8f',22);burst(s.X,s.Y,PARK.clay,10);
   D.runners.forEach(r=>{if(r.state==='wait'){if(D.ifr)r.forced=false;if(r.forced||shouldGo(r,D.ai&&mode==='bat'?.76:.95))go(r);else backToBag(r,'hold');}});
@@ -1712,7 +1724,11 @@ function foulBall(){
   // 界外球：所有跑者回到打这一球之前的垒（长滞空的界外高飞时，打者可能已经跑上一垒、跑者已经推进甚至跑回本垒，都要回来，跑回来的分不算）
   if(D.pend&&D.pend.length){D.runners.push(...D.pend);D.pend=[];}
   D.runners=D.runners.filter(r=>!r.batter&&r.from!==0);D.runners.forEach(r=>{if(r.from!==undefined)r.base=r.from;r.state='hold';r.prog=0;r.lead=0;r.target=r.base;r.mustTouch=false;r.after=null;r.revT=undefined;r.revStop=undefined;});
-  D.ball={st:'dead',x:D.ball.x,y:D.ball.y,z:0};endPlay(false);
+  {const b=D.ball; // 界外球落地后继续弹滚，不凭空消失
+   if(b.st==='air'){const vx=(b.lx-b.sx)/b.T*.55,vy=(b.ly-b.sy)/b.T*.55;
+     D.ball={type:'ground',st:'ground',x:b.lx,y:b.ly,z:0,vx,vy,down15:Math.max(0,airPos(b,b.T-.01).z*100)};}
+   else if(b.st!=='ground')D.ball={st:'dead',x:b.x,y:b.y,z:0};}
+  endPlay(false);
 }
 function updateRunners(dt){
   hrLineUpd(dt);
@@ -5840,6 +5856,7 @@ function pmClick(){
   if(!PM||PM.view!=='mound')return;
   if(PM.walk&&PM.phase==='ready')return; // 打者还没走进打击区
   if(PM.phase==='ready'&&pmPC()>=PC_LIMIT){pmPick(true);pmCall('投球数到上限，必须换投手','#ff9b8f');return;}
+  if(PM.phase==='ready'&&PM.ballAnim)return;
   if(PM.phase==='ready'){PM.phase='meter';PM.motion=0;PM.meter={m:0,dir:1,power:null,acc:null};PM.relT=9;PM.glove={...PM.aim};return;}
   if(PM.phase!=='meter')return;const M=PM.meter;
   if(M.power===null){M.power=Math.min(1,M.m);sfx.tick(false);}
@@ -6020,16 +6037,21 @@ function pmSpec(p){
 function pmResolve(){
   const p=PM.p;PM.lastGaze={x:-p.fx,y:p.fy};PM.lastMph=p.mph;PM.trace=pmTrace(p);
   if(p.contact&&!p.foul){const spec=pmSpec(p);
-    if(spec){sfx.crack();PM.phase='result';PM.timer=.6;PM.toField=spec;pmCall('打出去了！','#d2ff8f');
+    if(spec){sfx.crack();PM.phase='result';PM.hitFly=makeHitFly(p.fx,p.fy,spec,false);PM.timer=PM.hitFly.dur;PM.toField=spec;pmCall('打出去了！','#d2ff8f');
       if(PM.steal&&D.runners.includes(PM.steal.r))PM.steal.r.steal=true; // 盗垒的跑者已经跑出去了：打成高飞被接杀就得跑回原垒
       PM.steal=null;return;}
     p.foul=true;}
-  if(p.contact&&p.foul){sfx.crack();if(PM.s<2)PM.s++;pmCall('界外球');PM.phase='result';PM.timer=.9;return;}
+  if(p.contact&&p.foul){sfx.crack();if(PM.s<2)PM.s++;pmCall('界外球');PM.phase='result';
+    const fs=pmSpec(p)||{type:'fly',a:(p.fx>=0?-1:1)*1.15,d:120,T:2.2,h:40};
+    if(Math.abs(fs.a)<.85)fs.a=(fs.a<0?-1:1)*rnd(.9,1.25); // 界外球往两侧飞
+    PM.hitFly=makeHitFly(p.fx,p.fy,fs,true);PM.timer=PM.hitFly.dur;return;}
   if(p.hbp){pmCall('触身球！保送上一垒','#ff9b8f');sfx.thud&&sfx.thud();combo=0;PM.steal=null;pmWalk();pmNewBatter();PM.phase='result';PM.timer=1;hud();return;}
   // 捕手接球（砸地球可能漏接）
   const blocked=!p.dirt||Math.random()<.55,passed=p.knuck&&!p.dirt&&!p.swing&&D.runners.length&&Math.random()<.18*p.dance;
-  if(p.dirt&&!blocked&&D.runners.length){pmCall('暴投！跑者推进','#ff9b8f');pmAdvanceAll();}
-  else if(passed){pmCall('捕逸！蝴蝶球太飘','#ff9b8f');pmAdvanceAll();}
+  if(p.dirt&&!blocked){if(D.runners.length)pmCall('暴投！跑者推进','#ff9b8f');
+    pmAnim('wild',[p.fx,Math.max(.4,p.fy),0],[p.fx*1.8,.4,-16],.65,{advance:D.runners.length>0});}
+  else if(passed){pmCall('捕逸！蝴蝶球太飘','#ff9b8f');
+    pmAnim('wild',[p.fx,p.fy,0],[p.fx*1.8,.4,-16],.65,{advance:true});}
   else{sfx.mitt(Math.hypot(p.fx-PM.glove.x,p.fy-PM.glove.y)<.25);}
   PM.glove={x:p.fx,y:Math.max(.5,p.fy)};
   if(PM.steal&&!p.swing&&!p.inZ&&PM.b===3)PM.steal=null;            // 四坏球：一垒跑者被保送推上二垒，不用判盗垒
@@ -6051,19 +6073,55 @@ function pmStealResolve(p){
   const st=PM.steal;PM.steal=null;if(!D.runners.includes(st.r)||st.r.base!==1)return;
   // 成功率：球速越快、越靠下（好接好传）越容易刺杀；蝴蝶球、变化球、砸地球都帮跑者
   let ps=.68-(p.mph-80)*.012+(p.type==='fast'?-.05:p.knuck?.18:.06)+(p.fy<1.2?.08:0)+(PM.hand<0?-.06:0);
-  if(Math.random()<Math.max(.2,Math.min(.92,ps))){st.r.base=2;st.r.target=2;pmCall('盗垒成功','#ff9b8f');}
-  else{D.runners=D.runners.filter(r=>r!==st.r);D.outs++;combo++;score+=Math.round(200*dMult());pmCall('盗垒刺杀！','#ffd23f');sfx.pop();if(D.outs>=3){setTimeout(()=>{if(mode==='pitch')pmSideRetired();},50);}}
+  const out=Math.random()>=Math.max(.2,Math.min(.92,ps));
+  // 捕手传二垒：本垒到二垒约 127u，用捕手 arm 速度
+  sfx.whoosh();
+  pmAnim('steal',[p.fx,Math.max(2,p.fy),0],[0,3.5,85],.18+throwTime(127,catcherMph()),{r:st.r,out});
 }
 // 牵制一垒：跑者离垒变小，下一球不太敢跑；偶尔牵制出局
+/* 投手机位里的传球/漏球动画：牵制、盗垒刺杀、暴投滚到挡网，结果等球到了再判定。
+   坐标用投手机位英尺：x 正三垒侧，z 离本垒往投手丘 */
+function pmAnim(kind,from,to,dur,data){
+  PM.ballAnim={kind,t:0,dur,x0:from[0],y0:from[1],z0:from[2],x1:to[0],y1:to[1],z1:to[2],data};
+}
+function pmAnimStep(dt){
+  const A=PM.ballAnim;if(!A)return;A.t+=dt;
+  if(A.t<A.dur)return;
+  PM.ballAnim=null;
+  if(A.kind==='pickoff'){
+    const r1=A.data.r;
+    if(A.data.out&&D.runners.includes(r1)){D.runners=D.runners.filter(r=>r!==r1);D.outs++;score+=Math.round(250*dMult());pmCall('牵制出局！','#ffd23f');sfx.pop();hud();if(D.outs>=3)pmSideRetired();}
+    else if(D.runners.includes(r1)){r1.lead=Math.min(r1.lead||0,3);pmCall('牵制一垒 · 跑者回垒','#fff');}
+  }else if(A.kind==='steal'){
+    const st=A.data;
+    if(st.out){if(D.runners.includes(st.r)){D.runners=D.runners.filter(r=>r!==st.r);D.outs++;combo++;score+=Math.round(200*dMult());pmCall('盗垒刺杀！','#ffd23f');sfx.pop();hud();if(D.outs>=3)setTimeout(()=>{if(mode==='pitch')pmSideRetired();},50);}}
+    else{st.r.base=2;st.r.target=2;st.r.prog=0;st.r.state='hold';pmCall('盗垒成功','#ff9b8f');}
+  }else if(A.kind==='wild'){
+    if(A.data.advance)pmAdvanceAll();
+  }
+}
+function pmAnimDraw(){
+  const A=PM.ballAnim;if(!A)return;
+  const s=Math.min(1,A.t/A.dur),d=Math.hypot(A.x1-A.x0,A.z1-A.z0)/FT;
+  const pos=u=>{const U=dragPart15(d,u);return pp(L(A.x0,A.x1,U),
+    A.kind==='wild'?Math.max(.35,L(A.y0,A.y1,u)-Math.sin(u*Math.PI)*.4):throwHeight15(A.dur,u,false,A.y0/FT,A.y1/FT)*FT,
+    L(A.z0,A.z1,U));};
+  for(let i=6;i>=1;i--){const q=pos(Math.max(0,s-i*.035));ctx.globalAlpha=.05*(7-i);ctx.fillStyle='#fff';
+    ctx.beginPath();ctx.arc(q.X,q.Y,Math.max(2,.12*q.k),0,7);ctx.fill();}
+  ctx.globalAlpha=1;const q=pos(s),sh=pp(L(A.x0,A.x1,dragPart15(d,s)),0,L(A.z0,A.z1,dragPart15(d,s)));
+  ctx.fillStyle='rgba(30,12,4,.35)';ctx.beginPath();ctx.ellipse(sh.X,sh.Y,.22*sh.k,.07*sh.k,0,0,7);ctx.fill();
+  sphere15(ctx,q.X,q.Y,Math.max(3,.15*q.k),spin15('fast'),A.t);
+}
 function pmPickoff(){
-  if(!PM||PM.view!=='mound'||PM.phase!=='ready')return;const r1=D.runners.find(r=>r.base===1);if(!r1){pmCall('一垒没人','#fff');return;}
+  if(!PM||PM.view!=='mound'||PM.phase!=='ready'||PM.ballAnim)return;const r1=D.runners.find(r=>r.base===1);if(!r1){pmCall('一垒没人','#fff');return;}
   if(PAUSED||PM.pickDelay>0)return;
   if(PM.pickTries>=2){pmCall(Z('请先投一球','Pitch before another pickoff'),'#ffd23f');return;}
   PM.pickDelay=1.1;PM.pickTries=(PM.pickTries||0)+1;
   PM.stam=Math.max(0,PM.stam-.75);
   PM.pick=Math.min(2,(PM.pick||0)+1);sfx.whoosh();
-  if(Math.random()<.05+(PM.hand<0?.04:0)){D.runners=D.runners.filter(r=>r!==r1);D.outs++;score+=Math.round(250*dMult());pmCall('牵制出局！','#ffd23f');sfx.pop();if(D.outs>=3)pmSideRetired();}
-  else pmCall('牵制一垒 · 跑者回垒','#fff');
+  const out=Math.random()<.05+(PM.hand<0?.04:0);
+  // 投手丘传一垒：一垒在画面左侧（x 负），距离约 69u
+  pmAnim('pickoff',[1.6*PM.hand,5.6,56],[-41,3.5,42],throwTime(69,armMph('P')),{r:r1,out});
 }
 function pmStrike(kind){
   PM.ump={t:0,out:PM.s===2,labelX:PM.bh<0?730:305};
@@ -6111,6 +6169,7 @@ function pmUpdate(dt){
     return;
   }
   if(PM.flash>0)PM.flash-=dt;
+  pmAnimStep(dt);
 
   PM.relT+=dt;if(PM.call){PM.call.life-=dt;if(PM.call.life<=0)PM.call=null;}if(PM.trace){PM.trace.life-=dt;if(PM.trace.life<=0)PM.trace=null;}
   let kx=0,ky=0;if(keys.ArrowLeft||keys.KeyA)kx--;if(keys.ArrowRight||keys.KeyD)kx++;if(keys.ArrowUp||keys.KeyW)ky++;if(keys.ArrowDown||keys.KeyS)ky--;
@@ -6127,9 +6186,9 @@ function pmUpdate(dt){
     if(PM.motion>=1)pmLaunch();
   }
   else if(PM.phase==='fly'){const p=PM.p;p.t+=dt;if(p.swing&&p.T-p.t<=.16)PM.swingT=Math.max(0,.16+Math.min(0,p.t-p.T)-dt);if(p.t>=p.T)pmResolve();}
-  else if(PM.phase==='result'){PM.timer-=dt;if(PM.timer<=0){
-    if(PM.toField){const spec=PM.toField;PM.toField=null;PM.view='field';D.phase='live';hitBall(spec,true);if(!D.ai){$('diveBtn').textContent='飞扑';}}
-    else{PM.phase='ready';PM.p=null;}}}
+  else if(PM.phase==='result'){if(PM.hitFly)PM.hitFly.t+=dt;PM.timer-=dt;if(PM.ballAnim)PM.timer=Math.max(PM.timer,.08);if(PM.timer<=0){
+    if(PM.toField){const spec=PM.toField;PM.toField=null;spec.startT=PM.hitFly?PM.hitFly.flight:0;PM.hitFly=null;PM.view='field';D.phase='live';hitBall(spec,true);if(!D.ai){$('diveBtn').textContent='飞扑';}}
+    else{PM.phase='ready';PM.p=null;PM.hitFly=null;}}}
   if(PM.swingT>=0){PM.swingT+=dt;if(PM.swingT>.6)PM.swingT=-1;}
 }
 function pmAim(X,Y){if(!PM||PM.view!=='mound'||PM.phase!=='ready')return;const a=ppInv(X,Y);PM.aim.x=Math.max(-1.8,Math.min(1.8,a.x));PM.aim.y=Math.max(.6,Math.min(4.3,a.y));PM.glove={...PM.aim};}
@@ -6330,11 +6389,30 @@ function drawMoundPitcher(){
  pitchArt(ctx,pitcherPose(u,PM.relT),a=>pp(-a[0]*h,a[1]+.8,MOUND[1]-a[2]),a=>pp(0,0,MOUND[1]-a[2]).k,true,h,pal(true),PM.pitcher,u!==null||PM.phase==='ready'&&PM.relT>=1.48,PM.fist);
 }
 
+// 投手机位里的击球飞行：和打击/捕手视角同一套时间模型（匀速短播），坐标换到投手丘机位
+function pmHitPos(H,t){
+  const sp=H.spec;
+  const q=sp.type==='ground'
+    ? {x:Math.max(0,sp.v*t-13*t*t),y:hop15(t,H.y0/FT,18)}
+    : hitSample(H,sp.d,sp.T,H.y0/FT,t/sp.T);
+  const r=q.x*FT,blend=Math.max(0,1-r/18);
+  return{x:H.x0*blend-Math.sin(sp.a)*r,y:Math.max(.12,q.y*FT),z:Math.cos(sp.a)*r}; // 全场 x 正是一垒侧，投手机位 x 正是三垒侧
+}
+function pmHitDraw(){
+  const H=PM.hitFly;if(!H)return;
+  const prog=Math.min(1,H.t/H.dur),n=32,pts=[];
+  for(let i=0;i<=n;i++){const q=pmHitPos(H,prog*i/n*H.flight);pts.push(pp(q.x,q.y,q.z));}
+  const col=H.foul?'255,255,255':'255,210,63';
+  ctx.save();
+  if(H.foul)ctx.globalAlpha=Math.min(1,Math.max(0,(H.dur-H.t)/.2));
+  for(const pass of [0,1])for(let i=1;i<=n;i++){const a=pts[i-1],b=pts[i],f=i/n;
+    ctx.strokeStyle='rgba('+col+','+(pass?.35+.65*f:.12+.18*f)+')';ctx.lineWidth=(pass?3.2:8)*(.35+.65*f);
+    ctx.beginPath();ctx.moveTo(a.X,a.Y);ctx.lineTo(b.X,b.Y);ctx.stroke();}
+  const q=pts[n];
+  sphere15(ctx,q.X,q.Y,Math.max(3,.16*q.k),spin15(H.spec.type==='ground'?'curve':'fast'),prog*H.flight);
+  ctx.restore();
+}
 function drawPmBall(){
-  if(PM.phase==='result'&&PM.p?.contact&&PM.swingT>=.134&&PM.swingT<.19){
-    const q=pp(PM.p.fx,PM.p.fy,0);
-    sphere15(ctx,q.X,q.Y,.13*q.k,PM.p.spin,PM.p.Tsim);return;
-  }
   const p=PM.p;if(!p||PM.phase!=='fly')return;const s=Math.min(1,p.t/p.T);
   for(let i=8;i>=1;i--){const a=pvPos(p,Math.max(0,s-i*.03)),q=pp(a.x,a.y,a.z);ctx.globalAlpha=.06*(9-i);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(q.X,q.Y,Math.max(2,.12*q.k),0,7);ctx.fill();}
   ctx.globalAlpha=1;const a=pvPos(p,s),q=pp(a.x,a.y,a.z),sh=pp(a.x,0,a.z);
@@ -6407,7 +6485,7 @@ function pmDraw(){
   if(PM.phase==='ready'||PM.phase==='meter'){const a=pp(PM.aim.x,PM.aim.y,0),pw=PM.meter&&PM.meter.power!==null?PM.meter.power:.8,er=(.04+.16)*(.65+.6*pw)*(1+pmFat()*1.2)*a.k;
     ctx.strokeStyle='#ffd23f';ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(a.X,a.Y,Math.max(8,er),0,7);ctx.stroke();ctx.setLineDash([]);
     ctx.beginPath();ctx.moveTo(a.X-10,a.Y);ctx.lineTo(a.X+10,a.Y);ctx.moveTo(a.X,a.Y-10);ctx.lineTo(a.X,a.Y+10);ctx.stroke();}
-  drawPmBall();
+  drawPmBall();pmHitDraw();pmAnimDraw();
   drawMoundPitcher();
   drawArsenal();pmHUD();
   if(PM.view==='mound'&&PM.phase!=='over')drawMeter();
@@ -7220,6 +7298,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-30 · V18',['投手模式下打者打中球不再冻住：球先在投手机位飞出一小段，切到全场接着那一刻走，界外球也往两侧飞出去淡出。','落地不再消失：打墙球反弹回场内、全垒打飞进看台弹滚、界外飞球落地弹滚，传球失误和漏接带着原来的速度和高度滚走，撞墙只反法向速度、沿墙滑。','投手模式的牵制、盗垒刺杀、暴投和捕逸都有球了：传一垒、捕手传二垒、漏球滚到挡网，结果等球到了再判定。'],['In pitcher mode a batted ball no longer freezes: it flies out in the mound view, then the field view picks up from that moment; foul balls fly off to the side and fade.','Landings continue: wall balls rebound into play, home runs bounce and roll in the stands, foul flies bounce and roll, and throwing errors keep their incoming speed and height. Wall bounces reflect only the normal component, so the ball slides along the wall.','Pickoffs, caught stealings, wild pitches and passed balls in pitcher mode now show the ball — the throw to first, the catcher’s throw to second, the ball rolling to the backstop — and the call waits until it arrives.']],
   ['2026-12-30 · V17',['传球改按每个人的 arm 能力出手（约 46–56 mph），用重力和空气阻力算飞行时间和弧线，不再贴地直飞；捕手传垒、中继转传和回传投手也统一到同一套速度。','击球后不再停在半路：打击和捕手视角只播一小段匀速飞行，切到全场时球、跑者和守备员接着那一刻走，不从本垒重播。界外球和漏接球也换成带缝线的三维球并淡出。'],['Throws now leave the hand at each fielder’s arm speed (about 46–56 mph) with gravity and drag setting the flight time and arc, instead of a flat laser. Catcher throws, relays and return throws share the same speeds.','Batted balls no longer stop mid-flight: the batting and catching views show a short even-paced flight, then the field view picks up the ball, runners and fielders from that same moment instead of replaying from home. Foul and missed balls are now seamed 3D balls that fade out.']],
   ['2026-12-30 · V16',['修复打击命中后画面卡死的问题。滚地球单独计算弹跳，平飞球、高飞球和界外飞球恢复飞行轨迹和镜头跟随。'],['Fixed a freeze on batting contact. Grounders now use their own bounce calculation, and line drives, fly balls and airborne fouls have valid flight and camera coordinates.']],
   ['2026-12-30 · V15',['棒球改为带连续红缝线和明暗的三维球体。投球、打击和捕手共用重力、空气阻力与旋转升力计算，八种球路有不同转轴和转速。击球飞行、地面弹跳和传球也更新了轨迹。'],['3D baseball with rotating seams. Pitching, batting and catching share gravity, drag and spin-induced lift with eight pitch profiles. Updated batted flight, hops and throws.']],
