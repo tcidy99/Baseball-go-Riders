@@ -4755,8 +4755,8 @@ const receiveMitt=(()=>{
  }
 
 
- let last='',wrist;
- function render(roll,yaw,tilt,close,palm){
+ let last='',wrist,palmView=false;
+ function render(roll,yaw,tilt,close,palm){palmView=!!palm;
   const key=[roll,yaw,tilt,close].map(x=>Math.round(x*350)).join('/')+(palm?'/p':'');
   if(last===key)return;last=key;
   const cr=Math.cos(roll),sr=Math.sin(roll),cy=Math.cos(yaw),sy=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
@@ -4764,7 +4764,7 @@ const receiveMitt=(()=>{
    const {X,Y,z}=p;
    const hinge=.055-.22*Y,side=X-hinge;
    // Thumb opposes the finger pad. Keep the heel broad and compress the web.
-   const f=close*(1-.68*ease((Y-.22)/.61)),a=f*(side>0?.97:1.12)*Math.tanh(side*5);
+   const f=close*(1-.68*ease((Y-.22)/.61)),a=(palmView?-1:1)*f*(side>0?.97:1.12)*Math.tanh(side*5); // 手心面朝镜头方向合
    const x=hinge+side*Math.cos(a)-z*Math.sin(a)*.44-.06*f;
    const y=Y*(1-.12*f)+.075*f*(1-Y);
    const d=z*Math.cos(a)+side*Math.sin(a)*.78+.14*f*Y*Y;
@@ -6724,8 +6724,7 @@ function drawUmpCatcher(){
    receiveMitt.render(-(.17+.76*reach+low*(2.53-.57*reach)+.09*close+.055*impact),
      .34*reach-.055-.10*close,.17*(PM.glove.y-2.36)-.13*impact,close,true); // 投手视角：手心朝镜头
    const r=.5*gv.k*(1+.07*impact);
-   ctx.drawImage(receiveMitt.cv,gv.X-r,gv.Y-r+3*impact,2*r,2*r);
-   if(close>.02)sphere15(ctx,gv.X,gv.Y-.12*r+3*impact,Math.max(3,.15*gv.k*(1-.45*close)),{axis:[0,0,1],w:0},0);} // 球陷进口袋被包住
+   ctx.drawImage(receiveMitt.cv,gv.X-r,gv.Y-r+3*impact,2*r,2*r);} // 手指朝镜头合上，球包在口袋里面
 }
 // 打者上场 / 下场：休息区在三垒侧本垒前方
 const OPP_DUG={x:19,z:7};
@@ -7705,7 +7704,8 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
-  ['2026-12-31 · V31',['投手模式手套手心面换成参考图纹理：棕色滚边、深口袋、黑色绑带，合上抓球。'],['Pitching-mode mitt palm now uses the reference mitt texture with tan binding and deep pocket.']],
+  ['2026-12-31 · V32',['投手模式手套改为朝镜头方向合上，球包在口袋里面，不再露在背面。'],['Pitching-mode mitt now closes toward the camera with the ball inside the pocket.']],
+['2026-12-31 · V31',['投手模式手套手心面换成参考图纹理：棕色滚边、深口袋、黑色绑带，合上抓球。'],['Pitching-mode mitt palm now uses the reference mitt texture with tan binding and deep pocket.']],
 ['2026-12-31 · V30',['投手模式捕手手套改手心朝镜头：口袋、指槽、拇指垫、网带的手心面纹理，球合进口袋里。'],['Pitching-mode mitt now shows its palm side to the mound camera, with pocket, finger stalls, thumb pad and web; the ball settles into the pocket.']],
 ['2026-12-31 · V29',['投手模式捕手手套 3D 化：复用捕手模式的立体手套，球进手套时合上抓住球，停顿后张开；暴投和捕逸不合手套。'],['Pitching-mode catcher mitt is now 3D: it closes around the ball on the catch, holds, then reopens; wild pitches and passed balls do not close it.']],
 ['2026-12-31 · V28',['球员卡皮肤和头发分层：63 张人物图各有精确的皮肤层和头发层掩码，customize 染色只动对应层，不再串到手套、帽子和球衣。'],['Player card skin and hair layers: all 63 portraits carry precise skin and hair masks, so customize tinting only touches its own layer.']],
