@@ -7917,6 +7917,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-31 · V40',['新增 Hart Mustang Field 独立 3D 球场预览（stadium.html），支持六个机位、旋转缩放和日落切换。正式比赛保持原样。'],['Preview Hart Mustang Field in stadium.html with six cameras, orbit, zoom and sunset lighting. Match rendering is unchanged.']],
   ['2026-12-31 · V39',['守备员按地滚球来向和接近速度调整接球动作，移动中保留步伐，漏接后起身追球。'],['Fielders time ground-ball pickups to the incoming path, keep stepping on the move and recover into a chase after a miss.']],
   ['2026-12-31 · V38',['逐姿势修正球员卡发色区域，补齐发梢和辫子，保护帽檐、头盔、球棒和脸部。'],['Refined hair tinting across player card poses, including loose ends and braids, with separate boundaries for gear and faces.']],
   ['2026-12-31 · V37',['局域网打击视角出手不再卡顿：投球轨迹由投球方算好传来，动作连贯、球从投手手里出来。球打进场后投球方本地播自动守备动画，不再看卡顿的串流画面。'],['LAN batting no longer stutters at release: the pitching side sends the precomputed trajectory, the motion stays smooth and the ball leaves the pitcher hand. After contact the pitching side plays local automatic fielding instead of a choppy stream.']],
