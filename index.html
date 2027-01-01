@@ -1149,7 +1149,7 @@ function hitBall(spec,quiet){
     practicePlay={before:structuredClone({inning,outs,runs,tot,batterNo,runners,fl}),points:score,combo};
   }
   D.firstThrow=null;D.margin=null;D.celebrate=null;
-  D.arr={};D.catchAt={};D.replayDone=false;D.replay=null;D.rpPend=null; // 慢动作回放：每一球重新记
+  D.webGem=null;D.gemTrail=[];D.arr={};D.catchAt={};D.replayDone=false;D.replay=null;D.rpPend=null; // 慢动作回放：每一球重新记
   D.runners.forEach(r=>{r.coach=false;r.goTo=undefined;});D.csel=null; // 教练指令每一球重新来
   D.backToP=false;D.rd=null;D.hrLine=null;D.hrJoin=0;D.rrParty=null; // 上一支全垒打来击掌的队友回休息区
   const inn=D.inning,r=Math.random();
@@ -1224,7 +1224,7 @@ function hitBall(spec,quiet){
     if(cf&&!D.ai){cf.tx=null;cf.ty=null;}
   }
 }
-function go(r){if(r.base>=4)return;
+function go(r){if(r.base>=4)return;arrivals49.delete(r);
   if(D&&D.rpPend&&D.rpPend.r===r&&!D.rpPend.out&&D.rpPend.base===r.base)D.rpPend=null; /* 安全上垒后又接着跑：这个垒的慢镜头不放了 */
   r.target=r.base+1;r.prog=Math.max(0,r.lead||0);r.lead=0;r.state='run';}
 // 离垒的跑者回到垒上（之后再按 after 状态：hold 或等接杀的 wait）
@@ -1544,7 +1544,7 @@ diamond.receive4(f,b);
    if(close){const tr=D.liveT+eta(close,90-close.prog,1),tg=isTag(close,b.tg);
      if(!tg)closePlay(b.tg,true,tr,D.liveT,close,b.recv,false);
      else if(Math.abs(tr-(D.liveT+TAG_T))<.5)closePlay(b.tg,tr-D.liveT>=TAG_T,tr,D.liveT,close,b.recv,true);}
-   else if(a&&D.liveT-a.t<.5&&(b.tg===4||D.runners.includes(a.r)))closePlay(b.tg,false,a.t,D.liveT,a.r,b.recv,isTag(a.r,b.tg));} // 脚先到一点点：安全上垒
+   else if(a&&D.liveT-a.t<.5&&(b.tg===4||D.runners.includes(a.r)))closePlay(b.tg,false,a.t,D.liveT,a.r,b.recv,a.tag??isTag(a.r,b.tg));} // 脚先到一点点：安全上垒
   const caughtOut=D.outs;
   D.runners.filter(r=>r.state==='run'&&r.target===b.tg).forEach(r=>{
     if(isTag(r,b.tg)&&(90-r.prog)/rs(r)<TAG_T){r.tagSafe=b.tg;return;} // 触杀：手套还没碰到，脚先滑进垒：安全
@@ -1626,6 +1626,14 @@ function dUpdate(dtRaw){
       db.z=hop15(db.age15,db.height15??0,db.down15??0);}
     if(D.timer<=0)nextBatter();return;}
   // live
+  if(diamond.on && !D.dead && ['ground','air'].includes(D.ball?.st)){
+    const trail=D.gemTrail??=[];
+    if(!trail.length||D.liveT-trail.at(-1).t>=.012){
+      const {x,y,z}=D.ball;
+      trail.push({t:D.liveT,x,y,z:z||0});
+      while(trail.length && D.liveT-trail[0].t>.65)trail.shift();
+    }
+  }
   D.liveT+=dt;
   moveFielders(dt);
   const b=D.ball;
@@ -1698,6 +1706,7 @@ function catchFly(f,diving){
   D.touched=true;
   if(D.ai&&Math.random()<(diving?.3:mode==='bat'?.1:.07)||!D.ai&&Math.random()<(diving?(GAME?.28:.12):GAME?.05:0)){kidFumble(f,'掉球！失误');return;} // 飞扑接飞球：失误率高一些 // 10U 守备会掉球（比赛里我们也会） // 10U 对手守备会掉球
   if(drill?.i===3)drill.caught=true;
+if(diving)queueGem51(f,true);
 diamond.receive4(f,D.ball);
   const b=D.ball;D.holder=f.k;D.ctrl=f.k;f.xfer=XFER;D.ball={st:'held',x:f.x,y:f.y,z:4};D.caughtAt=D.liveT;D.relWait=0;
   // 打者跑过一垒后 batter 标记会清掉，所以用 from===0（这一棒的打者）来认人：高飞球被接住，打者跑到哪都是出局
@@ -1771,6 +1780,7 @@ function forceAdvanceOnDrop(){
 function fieldBall(f,diving){
   D.touched=true;
   if(D.ai&&Math.random()<(diving?.2:mode==='bat'?.06:.05)||!D.ai&&Math.random()<(diving?(GAME?.18:.1):GAME?.06:0)){kidFumble(f,'漏接！失误');return;} // 飞扑拦地滚球：失误率高一些
+if(diving)queueGem51(f,false);
 diamond.receive4(f,D.ball);
   D.holder=f.k;D.ctrl=f.k;D.ball={st:'held',x:f.x,y:f.y,z:4};f.xfer=XFER;sfx.mitt&&sfx.mitt(false);
   const s=fs(f.x,f.y);say(s.X,s.Y-30,diving?'飞扑拦下！':'接住！','#fff',18);
@@ -1788,11 +1798,51 @@ function foulBall(){
    else if(b.st!=='ground')D.ball={st:'dead',x:b.x,y:b.y,z:0};}
   endPlay(false);
 }
+// Commit once per approach, before the throw arrives. Visual only: never change ETA or the call.
+const arrivals49=new WeakMap()
+function planArrival49(r){
+ const back=r.state==='back',base=back?r.base:r.target,b=D.ball
+ if(!back&&r.state!=='run')return
+ const old=arrivals49.get(r)
+ if(old&&(old.base!==base||old.back!==back||old.done!=null))arrivals49.delete(r)
+ if(r.hr||b?.hr||!base||(!back&&(base===1||r.goTo>base))||r.revStop!=null){arrivals49.delete(r);return}
+ const left=back?r.prog:90-r.prog,remaining=eta(r,left,back?-1:1)
+ if(remaining>.62||arrivals49.has(r)||D.dead)return
+ const approaching=b?.st==='thrown'&&b.tg===base&&b.T-b.t<=remaining+.52
+ const f=D.fl[D.holder],bag=BASE[base]
+ const guarded=f&&Math.hypot(f.x-bag[0],f.y-bag[1])<10
+ if(!approaching&&!guarded&&!r.steal)return
+ const tight=approaching&&Math.abs(b.T-b.t-remaining)<.26
+ const kind=back||(!r.forced&&base!==4&&tight)?'dive':'slide'
+ arrivals49.set(r,{kind,base,back,angle:Math.atan2(bag[0]-BASE[back?r.target:r.base][0],bag[1]-BASE[back?r.target:r.base][1]),speed:rs(r)})
+}
+function arrive49(r){
+ const a=arrivals49.get(r)
+ if(a)a.done=time
+}
+function arrivalFrame49(r){
+ const a=arrivals49.get(r)
+ if(!a){
+  if(r.state==='run'&&!r.hr&&r.prog>70&&D.phase==='live'){
+   const t=-eta(r,90-r.prog,1)
+   if(t>-.62)return {kind:'run',base:r.target,t,angle:Math.atan2(BASE[r.target][0]-BASE[r.base][0],BASE[r.target][1]-BASE[r.base][1])}
+  }
+  return null
+ }
+ if(a.done!=null){
+  if(time-a.done>1.20||r.state==='run'||r.state==='back'||r.base!==a.base){arrivals49.delete(r);return null}
+  return {...a,t:time-a.done}
+ }
+ if(a.back?r.state!=='back':r.state!=='run')return null
+ return {...a,t:-eta(r,a.back?r.prog:90-r.prog,a.back?-1:1)}
+}
+
 function updateRunners(dt){
   hrLineUpd(dt);
   for(const r of D.runners.slice()){
     if(D.phase!=='live')break;
     const b=D.ball;
+    planArrival49(r);
     if(r.state==='hold'){r.v=0;r.skid=0;}
     // 停在垒上的跑者：随时看情况决定要不要往下一个垒冲
     if(r.state==='hold'&&!D.dead){
@@ -1810,7 +1860,7 @@ function updateRunners(dt){
       if(!r.coach&&!r.mustTouch&&D.rd?.r!==r&&b.st==='thrown'&&b.t>=0&&b.tg===r.base&&(b.T-b.t)+.1<eta(r,r.prog,-1)&&!baseTaken(r.target,r)&&eta(r,90-r.prog,1)<defT(r.target)){r.state='run';runMsg(r,'又往前冲！');continue;}
       if(r.prog<=0){
         if(D.holder&&!D.dead){const h=D.fl[D.holder],bp=BASE[r.base];if(Math.hypot(h.x-bp[0],h.y-bp[1])<6){outRunner(r,'触杀出局');continue;}}
-        const af=r.after;r.after=null;r.mustTouch=false;r.prog=0;r.target=r.base;r.cd=.6;r.lead=0;
+        arrive49(r);const af=r.after;r.after=null;r.mustTouch=false;r.prog=0;r.target=r.base;r.cd=.6;r.lead=0;
         if(af==='wait'&&D.ball.st==='air')r.state='wait';
         else if(af==='tag'&&shouldGo(r,r.base===3?.9:1)){go(r);runMsg(r,'回踩起跑！');}
         else r.state='hold';}
@@ -1833,7 +1883,7 @@ function updateRunners(dt){
     if(r.prog>84&&D.runners.some(o=>o!==r&&o.state!=='run'&&o.base===r.target&&r.target<4)){r.prog=84;r.frozen=(r.frozen||0)+dt;
       if(r.frozen>1.2&&!r.batter&&D.ball.st==='held'){r.state='hold';r.prog=0;r.target=r.base;r.frozen=0;}continue;}
     if(r.prog>=90){
-      const tb=r.target;D.arr=D.arr||{};D.arr[tb]={t:D.liveT,r};
+      arrive49(r);const tb=r.target;D.arr=D.arr||{};D.arr[tb]={t:D.liveT,r,tag:isTag(r,tb)};
       {const ca=D.holder&&D.catchAt&&D.catchAt[tb];
        if(ca&&ca.k===D.holder&&r.tagSafe===tb){} // 触杀没赶上：安全（下面会放行）
        else if(ca&&ca.k===D.holder&&D.liveT-ca.t<.5+(isTag(r,tb)?TAG_T:0)){const tg=isTag(r,tb);
@@ -1858,6 +1908,8 @@ function updateRunners(dt){
 function pushChain(nb,me){if(nb>3)return;const o=D.runners.find(x=>x!==me&&x.state!=='run'&&x.base===nb);if(o){o.forced=true;go(o);pushChain(nb+1,o);}}
 function endPlay(inningOver){
   if(D.phase!=='live')return;
+  if(!D.rpPend && D.webGem && diamond.on)D.rpPend=D.webGem;
+  D.webGem=null;
   if(D.rpPend){D.replay=D.rpPend;D.rpPend=null;sfx.slow&&sfx.slow();} // 这一球打完：放最后一个差一点的判定
   D.rd=null;settleRuns();
   for(const f of Object.values(D.fl)){
@@ -2509,7 +2561,7 @@ function closePlay(base,out,tr,tc,r,fk,tag){
   const rUs=mode==='bat';
   // 先记下来，等这一球打完再放；双杀、三杀时后面的出局会把前面的换掉，只放最后一杀
   D.margin=tr-tc-(tag?TAG_T:0);
-  D.rpPend={source:D.catchAt?.[base]?.source,t:0,dur:3.9,P:2.8,base,out,tr,tc,rUs,num:r&&r.pl?r.pl[2]:'',fk,popped:false,stepped:false,tag:!!tag,tt:tc+TAG_T,tagged:false,r};}
+  const motion=arrivals49.get(r);D.rpPend={speed:motion?.speed||rs(r),finish:motion?.base===base?motion.kind:'run',source:D.catchAt?.[base]?.source,t:0,dur:3.9,P:2.8,base,out,tr,tc,rUs,num:r?.pl?.[2]??(rUs?2:OPP_NUM[cBatIx()]),fk,popped:false,stepped:false,tag:!!tag,tt:tc+TAG_T,tagged:false,r};}
 // Replay coordinates stay anchored to the adjudicated foot and glove positions.
 function rpLeg(K,x,y,kx,ky,fx,fy){
   const joint=(X,Y)=>({X,Y}),sock=joint(L(kx,fx,.43),L(ky,fy,.43));
@@ -2587,8 +2639,8 @@ const rpEase=t=>{t=rpClamp(t);return t*t*(3-2*t);};
 // support leg as the runner drops into a bent-leg slide.
 function rpMotion(R,g,bag){
   const t=g-R.tr,early=R.tag?Math.max(0,R.tr-R.tt-.12):0;
-  const drop=R.tag?rpEase((t+early+.43)/.29):0;
-  const settle=rpEase(t/.16),sprint=R.tag?Math.min(t,0):t;
+  const drop=R.finish==='run'?0:rpEase((t+.46)/.34);
+  const settle=rpEase(t/.16),sprint=R.finish!=='run'?Math.min(t,0):t;
   const cycle=sprint*RP_RATE/(2*Math.PI),stride=Math.cos(2*Math.PI*cycle);
   const edge=bag-(R.base===4?PLATE:BAG_SIDE)*21;
   const step=edge+10+RP_SPEED*sprint;
@@ -2596,7 +2648,7 @@ function rpMotion(R,g,bag){
   // On an early tag the runner is already sliding. Shorten the last
   // glide so the defender can reach without stretching across the dirt.
   const glide=Math.min(0,t+early*Math.min(1,-t/(early+.12)));
-  const slide=edge-14+glide*(154-124*glide)+settle*5;
+  const slide=R.finish?edge-14+Math.min(t,0)*(R.speed||RS)*34/(8/4.3)+settle*5:edge-14+glide*(154-124*glide)+settle*5;
   const hx=L(step-RP_REACH,slide-57+settle*12,drop);
   const hy=L(-57+3*Math.sin(4*Math.PI*cycle),-16+settle*2,drop);
   const lean=L(.41+.06*stride,-.94+.4*settle,drop);
@@ -2664,7 +2716,7 @@ if(!diamond.on){
   const catchX=bag+(R.tag?(diamond.on?67:35):126),catchY=G-(R.tag?73:102);
   const follow=rpEase((g-R.tt)/.11);
   const gx=L(catchX-18*(1-load)-11*recoil-8*tuck,L(targetX,m.slide-11,follow),sweep);
-  const gy=L(catchY+17*(1-load)+6*recoil,G-33,sweep)-16*Math.sin(Math.PI*sweep)+5*follow;
+  const gy=L(catchY+17*(1-load)+6*recoil,G-(R.finish==='dive'?16:27),sweep)-16*Math.sin(Math.PI*sweep)+5*follow;
 if(diamond.on)return diamond.replayFielder4(c,G,K,num,R,g,hx,hy,sx,sy,feet,gx,gy);
   const ax=sx+4,ay=sy+6,dx=gx-ax,dy=gy-ay,len=Math.hypot(dx,dy)||1;
   const bend=Math.sqrt(Math.max(0,32**2-((len-14)/2)**2))*(R.tag?-1:1);
@@ -2745,15 +2797,24 @@ function replayProjector(p,origin,field=false){
   return (field?replayLens.defender:replayLens)((origin/34)+(q.X-origin)/q.k,depth,-q.Y/q.k)
  }
 }
+function queueGem51(f,air){
+ if(!diamond.on||!f.dir||D.webGem||D.dead||D.ball.hr||!(f.dive>0||f.rec>.3))return;
+ const {x,y,z}=D.ball,trail=(D.gemTrail||[]).filter(a=>a.t<D.liveT);
+ const u=f.dir.x,v=f.dir.y;
+ trail.push({t:D.liveT,x,y,z:z||0});
+ D.webGem={gem:true,air,fk:f.k,base:1,t:0,P:2.6,dur:3.15,tc:0,tr:-.36,
+   x:f.x,y:f.y,u,v,trail,impact:D.liveT,us:mode!=='bat',speed:Math.min(27,f.v0||19)};
+}
 function replayCamera(R,g){
- const [x,y]=R.base===4?[0,.7]:[BASE[R.base][0]-Math.sign(BASE[R.base][0])*BAG_SIDE/Math.SQRT2,BASE[R.base][1]]
- const from=BASE[R.base-1],to=BASE[R.base%4],u=(to[0]-from[0])/90,v=(to[1]-from[1])/90
+ const [x,y]=R.gem?[R.x,R.y]:R.base===4?[0,.7]:[BASE[R.base][0]-Math.sign(BASE[R.base][0])*BAG_SIDE/Math.SQRT2,BASE[R.base][1]]
+ const from=BASE[R.base-1],to=BASE[R.base%4],u=R.gem?R.u:(to[0]-from[0])/90,v=R.gem?R.v:(to[1]-from[1])/90
  const world=(s,d,h)=>[x+s*u+d*v,y+s*v-d*u,h]
  const view=R.camera||0,lead=Math.min(0,g-R.tr),pan=Math.max(-3,lead*5)
  const [along,across,height,focus,f]=[
   [pan,13,2.8,1.98,846],[5,-13,1.6,1.9,664],[-3,6,15,.52,740]
  ][view]
- const eye=world(along,across,height),target=world(pan+.12,0,focus)
+ const offset=R.gem?[[1,18,4],[14,9,2.6],[1,5,19]][view]:null
+ const eye=offset?world(...offset):world(along,across,height),target=R.gem?world(.8+Math.min(0,g*9),0,1.78):world(pan+.12,0,focus)
  const norm=a=>{const n=Math.hypot(...a);return a.map(b=>b/n)}
  const forward=norm(target.map((b,i)=>b-eye[i])),right=norm([forward[1],-forward[0],0])
  const up=[right[1]*forward[2],-right[0]*forward[2],right[0]*forward[1]-right[1]*forward[0]]
@@ -2766,6 +2827,7 @@ function replayCamera(R,g){
  const src=R.source||[0,60.5],dx=src[0]-x,dy=src[1]-y,len=Math.hypot(dx,dy)||1
  const cs=(dx*u+dy*v)/len,sn=(dx*v-dy*u)/len
  // Pivot around the planted foot on force plays. Keep the tag sweep in the runner's lane.
+ lens.approach=R.tag?[cs,sn]:[1,0]
  lens.defender=R.tag?lens:(s,d,h)=>lens((s-.09)*cs-(d-.42)*sn,(s-.09)*sn+(d-.42)*cs-.31,h)
  lens.ball=(s,d,h,dt)=>R.tag?lens(s+dt*28*cs,d+dt*28*sn,h+dt*5):lens.defender(s+dt*28,d,h+dt*5)
  return lens
@@ -2788,27 +2850,30 @@ function replay47(R,g,KR,KF){
    ctx.strokeStyle='#fff9';ctx.lineWidth=2;ctx.beginPath();ctx.arc(q.X,q.Y,12+100*(g-R.tc),0,7);ctx.stroke()
   }
  }
- if(g>=R.tr&&!R.stepped){R.stepped=true;sfx.thud?.()}
+ return replayHud51(R,g)
+}
+function replayHud51(R,g){
+ if(!R.gem&&g>=R.tr&&!R.stepped){R.stepped=true;sfx.thud?.()}
  if(g>=R.tc&&!R.popped){R.popped=true;sfx.mitt?.()}
  if(R.tag&&g>=R.tt&&!R.tagged){R.tagged=true;sfx.pop()}
  const en=lang==='en',lab=(a,b)=>en?a:b
  ctx.save()
  ctx.fillStyle='#071627e6';ctx.fillRect(0,0,900,54);ctx.fillRect(0,488,900,112)
  ctx.textAlign='left';ctx.fillStyle='#baff5a';ctx.font='bold 18px system-ui'
- ctx.fillText(lab('REPLAY','慢动作')+'   /   '+tr(BNAME[R.base])+'   ·   '+(R.tag?lab('TAG','触杀'):lab('FORCE','封杀')),22,34)
- const title=[lab('Side','侧面'),lab('Bag','垒边'),lab('Above','俯视')]
+ ctx.fillText(R.gem?(lab('REPLAY','慢放')+'   /   '+R.fk+'   ·   '+(R.air?lab('DIVING CATCH','飞身接杀'):lab('DIVING STOP','扑挡地滚球'))):lab('REPLAY','慢动作')+'   /   '+tr(BNAME[R.base])+'   ·   '+(R.tag?lab('TAG','触杀'):lab('FORCE','封杀')),22,34)
+ const title=[lab('Side','侧面'),R.gem?lab('Front','正面'):lab('Bag','垒边'),lab('Above','俯视')]
  ctx.textAlign='center';ctx.font='bold 16px system-ui'
  function button(x,y,w,text,active=false){
   ctx.fillStyle=active?'#baff5a':'#28405b';ctx.beginPath();ctx.roundRect(x,y,w,38,10);ctx.fill()
   ctx.fillStyle=active?'#0a1d33':'#fff';ctx.fillText(text,x+w/2,y+25)
  }
  title.forEach((s,i)=>button(526+122*i,8,112,(i+1)+'  '+s,(R.camera||0)===i))
- const events=[[R.tr,lab('Foot','踩垒')],[R.tc,lab('Catch','接球')]]
+ const events=R.gem?[[0,lab('Catch','接球')]]:[[R.tr,R.finish==='dive'?lab('Hand','触垒'):lab('Foot','踩垒')],[R.tc,lab('Catch','接球')]]
  if(R.tag)events.push([R.tt,lab('Tag','触杀')])
  events.sort((a,b)=>a[0]-b[0])
  events.forEach(([t,name],i)=>{
   ctx.fillStyle=g>=t?'#c0fa69':'#9baec3'
-  ctx.fillText(name+(g>=t?'  '+(1000*(t-events[0][0])).toFixed(0)+' ms':''),110+i*172,514)
+  ctx.fillText(name+(!R.gem&&g>=t?'  '+(1000*(t-events[0][0])).toFixed(0)+' ms':''),110+i*172,514)
  })
  ctx.fillStyle='#fff';ctx.fillText(Math.min(R.P,R.t).toFixed(2)+' / '+R.P.toFixed(2)+' s',805,514)
  ctx.fillStyle='#51657a';ctx.fillRect(26,530,848,5);ctx.fillStyle='#baff5a';ctx.fillRect(26,530,848*Math.min(1,R.t/R.P),5)
@@ -2816,7 +2881,7 @@ function replay47(R,g,KR,KF){
   button(24,548,146,lab('Replay','重播'));button(182,548,134,'− 1');button(328,548,190,R.frozen?lab('Play','播放'):lab('Pause','暂停'),R.frozen)
   button(530,548,134,'+ 1');button(676,548,200,lab('Continue','继续比赛'))
  }
- if(R.t>=R.P){
+ if(!R.gem&&R.t>=R.P){
   ctx.fillStyle='#071627ed';ctx.beginPath();ctx.roundRect(316,62,268,54,14);ctx.fill()
   ctx.fillStyle=R.out?'#ff806a':'#acfa77';ctx.font='900 25px system-ui'
   ctx.fillText((R.out?'OUT':'SAFE')+'    '+Math.round(Math.abs(R.tr-(R.tag?R.tt:R.tc))*1000)+' ms',450,98)
@@ -2849,7 +2914,13 @@ cv.addEventListener('pointerdown',e=>{
  if(y>=546)replayCommand(R,x<176?'r':x<322?'ArrowLeft':x<524?' ':x<670?'ArrowRight':'Enter')
 },true)
 
-function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
+function drawReplay(){const R=D.replay;
+ if(R.gem){
+   const g=(Math.min(R.t,R.P)-1.6)*.31
+   diamond.gem51(R,g,replayCamera(R,g))
+   return replayHud51(R,g)
+ }
+ const P=R.P,u=Math.min(1,R.t/P);
   const first=Math.min(R.tr,R.tc),last=Math.max(R.tr,R.tag?R.tt:R.tc);
   const t0=first-.68,t1=last+.24;
   // Continuous speed ramp. Preserve actual contact times and their ordering.
@@ -3067,7 +3138,10 @@ function drawHands(f){
   tGlove(7,-11,3.7,false);
 }
 // 守备员和站在垒上的跑者挤在同一个点时，画面上把守备员往内野那一侧挪开一步，免得两人叠在一起
-function offBag(x,y,occ){for(const p of occ){const d=Math.hypot(x-p[0],y-p[1]);if(d<6){const cx=MOUND[0],cy=MOUND[1]*.75;let vx=cx-p[0],vy=cy-p[1];const l=Math.hypot(vx,vy)||1;vx/=l;vy/=l;
+function offBag(x,y,occ){
+  // Keep the 3D glove and feet anchored to the simulated catch position.
+  if(diamond.on)return [x,y];
+  for(const p of occ){const d=Math.hypot(x-p[0],y-p[1]);if(d<6){const cx=MOUND[0],cy=MOUND[1]*.75;let vx=cx-p[0],vy=cy-p[1];const l=Math.hypot(vx,vy)||1;vx/=l;vy/=l;
   const px=-vy,py=vx,side=(x-p[0])*px+(y-p[1])*py>=0?1:-1;return[p[0]+vx*5.5+px*side*3,p[1]+vy*5.5+py*side*3];}}return[x,y];}
 const baseTurns=new WeakMap();
 function runnerMotion(r){
@@ -3097,7 +3171,7 @@ function dDraw(){
     if(r.batter&&D.fieldSwing&&D.phase==='live'&&D.liveT<.4){
       const u=Math.min(1,Math.max(0,(D.liveT-.17)/.23)),e=u*u*(3-2*u);
       drawMan(L(-4,p[0],e),L(0,p[1],e),0,1,null);continue;
-    }if(r.skid>0){const q=fs(p[0],p[1]);ctx.fillStyle='rgba(222,184,135,'+Math.min(.8,r.skid*3.2)+')';for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(q.X+(i-1.5)*7,q.Y+2-(i%2)*4,3+(.25-r.skid)*18,0,7);ctx.fill();}}drawMan(p[0],p[1],0,1,{...(D.phase==='end'?{}:runnerMotion(r)),run:r.prog*3,num:r.pl?r.pl[2]:r.batter&&D.fieldSwing?OPP_NUM[cBatIx()]:'',nm:r.pl?r.pl[1]:'',hand:r.hr?r.hand||0:0,act:baseAct(r,D.phase!=='live'||D.dead)});}
+    }if(r.skid>0){const q=fs(p[0],p[1]);ctx.fillStyle='rgba(222,184,135,'+Math.min(.8,r.skid*3.2)+')';for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(q.X+(i-1.5)*7,q.Y+2-(i%2)*4,3+(.25-r.skid)*18,0,7);ctx.fill();}}drawMan(p[0],p[1],0,1,{...(D.phase==='end'?{}:runnerMotion(r)),arrival:arrivalFrame49(r),run:r.prog*3,num:r.pl?r.pl[2]:r.batter&&D.fieldSwing||arrivals49.has(r)?OPP_NUM[cBatIx()]:'',nm:r.pl?r.pl[1]:'',hand:r.hr?r.hand||0:0,act:baseAct(r,D.phase!=='live'||D.dead)});}
   if(!D.rrParty)hrLineDraw();
   // 击球前：打者
   if(D.phase==='pre'||D.phase==='pitch'){const s=fs(-4,0);drawMan(-4,0,0,1,null);
@@ -8091,6 +8165,10 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-31 · V52',['守备手套随来球方向转动，接球后合拢并回收，慢放同步显示。'],['Fielders turn the pocket toward the ball, close on contact and give with the catch in live play and replays.']],
+  ['2026-12-31 · V51',['飞身接杀和扑挡成功后增加多角度慢放，垒上判定回放优先。'],['Multi-angle diving catches and stops. Close base plays take replay priority.']],
+  ['2026-12-31 · V50',['修复跑者到垒时 3D 守备员突然移位的问题。'],['Keep 3D fielders in position when a runner reaches the bag.']],
+  ['2026-12-31 · V49',['争抢垒包时按局势滑垒或扑垒，实战与慢放共享动作，修正投手视角左打进场朝向。'],['Situational slides and headfirst dives share field and replay poses. Correct left-handed walk-ups in pitching view.']],
   ['2026-12-31 · V48',['各球场的封杀和触杀默认使用多机位回放，保留踩垒、接球、触杀时间和判定差值。'],['Multi-angle replays replace split screens for close force and tag plays across parks. Foot, catch, tag and decision margins remain visible.']],
   ['2026-12-31 · V47',['Mustang 测试赛新增多机位慢放，支持暂停、逐帧、重播和时间轴定位。'],['Mustang test match adds three close-play cameras, pause, frame stepping, replay and seeking.']],
   ['2026-12-31 · V46',['统一投球、击球和守备的棒球投影半径，修复触球瞬间放大，调整球影和高速拖尾。'],['Use a shared ball radius through contact and fielding, with a consistent distance floor, shadow and short motion trail.']],
@@ -8447,6 +8525,16 @@ const diamond=(()=>{
    }else{
     yaw=-.35;roll=.22+2.12*smooth((2.8-h[1])/1.55);tilt=.13
    }
+   if(options.receive){
+    // Pocket normal points upstream. Roll the fingers toward the projected forearm.
+    const front=unit(options.receive),flat=cross(front,cross(arm,front))
+    const fallback=cross(front,cross(Math.abs(front[1])>.92?Z:Y,front))
+    const bias=mul(unit(fallback),h[1]<1.65?-1:1)
+    const up=unit(norm(flat)>.08?plus(unit(flat),mul(bias,.18)):bias)
+    const side=unit(cross(up,front))
+    const wrist=sub(h,mul(plus(mul(up,.24),mul(arm,.105)),scale))
+    return {side,up,front,wrist,at:(x,y,z)=>plus(h,mul(plus(plus(mul(side,x),mul(up,y)),mul(front,z)),scale))}
+   }
    const front=[Math.sin(yaw)*Math.cos(tilt),Math.sin(tilt),Math.cos(yaw)*Math.cos(tilt)];
    const lateral=unit(cross(Y,front)),vertical=cross(front,lateral);
    const up=plus(mul(vertical,Math.cos(roll)),mul(lateral,-Math.sin(roll)));
@@ -8579,9 +8667,17 @@ const diamond=(()=>{
     bar(point(-.34,-.99,1),point(.34,-.99,1))
   }
   if(mitt){
-   const {side,up,front,wrist,at}=gloveFrame;
+   const {side,up,front,wrist}=gloveFrame;
+   const close=options.receive?sat(options.squeeze||0):0;
+   // Rotate the two padded edges into the pocket, leaving the heel fixed.
+   const at=(x,y,z)=>{
+    if(!close)return gloveFrame.at(x,y,z)
+    const a=close*smooth((y+.27)/.35)*(x<0?1.14:.99)
+    const r=Math.abs(x),d=Math.max(0,z-.03)
+    return gloveFrame.at(Math.sign(x)*Math.max(0,r*Math.cos(a)-d*Math.sin(a)*.53),y*(1-.13*close),z+r*Math.sin(a))
+   };
    const gear=mittOf(lk),leather=catcher?'#38232a':gear[2],ridge=catcher?'#71402a':gear[3],lace=catcher?'#edaf71':gear[4];
-   const pad=(x,y,z,a,b,d,col)=>oval(at(x,y,z),a*scale,b*scale,d*scale,col,side,front,up);
+   const pad=(x,y,z,a,b,d,col)=>oval(at(x,y,z),a*(1-.47*close)*scale,b*scale,d*scale,col,side,front,up);
    const link=(a,b,w,col)=>tube(a,b,w*scale,w*scale,col);
    const wrap=(a,b,w,col)=>link(at(...a),at(...b),w,col);
    if(catcher&&options.pitchTarget){
@@ -8610,6 +8706,7 @@ const diamond=(()=>{
      prev=row;
     }
    }else{
+   if(options.caught&&close<.96)oval(at(0,.018,.18),.116,.116,.116,'#fffcf0');
    // Laced heel and hand opening, palm recessed into the padded rim.
    pad(0,0,-.056,.345,.334,.139,leather);
    pad(0,-.214,-.135,.216,.103,.091,ink);
@@ -8846,6 +8943,7 @@ if(!c)return J;
   const num=f?.k?(us?fielderOf(f.k,curInn())[2]:ONUM[f.k]):f?.num||2;
   const run=(team||fvWide()||D?.phase==="live"&&(!D.dead||D.ball?.hr))&&Math.hypot(f?.vx||0,f?.vy||0)>3,theta=f?.lie?Math.atan2(f.dir?.x||0,f.dir?.y||0):run?Math.atan2(f.vx,f.vy):fieldBack(f)?0:Math.PI;
   const co=Math.cos(theta),si=Math.sin(theta),sz=sc*8/fs3(x,y,0).k;
+  if(team&&f?.arrival)return fieldFinish49(f.arrival,x,y,sz,K,num);
   const p=([a,b,d])=>{if(f?.lie){let t=f.lie*1.5;[b,d]=[b*Math.cos(t)-d*Math.sin(t)+1.06*f.lie,d*Math.cos(t)+b*Math.sin(t)-1.2*f.lie]}const q=fs3(x+sz*(a*co+d*si),y+sz*(d*co-a*si),b*sz);q.k*=sz;q.Y-=z||0;return q};
   if(!f){
    const live=D.phase==='live'?D.liveT:0,t=fieldBatTime();
@@ -8872,6 +8970,20 @@ if(!c)return J;
       for(const key of Object.keys(target))J[key]=mix(J[key],mul(target[key],1/.74),recover)
     }
     return model(ctx,J,project,K,lk,num,pl[1],Z,{pitch:true,mitt:true,ball:t<1,small:true})
+  }
+if(!team&&f.lie&&D?.ball){
+    const age=D.holder===f.k?D.liveT-(f.receive4?.at??-100):-1
+    const src=age>=0?f.receive4.incoming:upstream52(D.ball,f)
+    const [a,h,d]=local52(src||Z,theta,false),t=f.lie*1.5
+    const j=pose4(),reach=f.lie,left=us&&fielderOf(f.k,curInn())[3]==='L'
+    const project=left?([x,y,z])=>p([-x,y,z]):p
+    j.lHand=plus(j.lSh,[.1,1.57*reach,-.55+.65*reach])
+    j.lEl=plus(mix(j.lSh,j.lHand,.5),[.19,0,.09])
+    model(ctx,j,project,K,look4(K,num),num,'',Z,{mitt:true,small:true,catcher:f.k==='C',
+      receive:[left?-a:a,h*Math.cos(t)+d*Math.sin(t),d*Math.cos(t)-h*Math.sin(t)],caught:age>=0&&age<.09,squeeze:smooth(age/.083)})
+    const b=D.ball,near=Math.hypot(b.x-x,b.y-y)
+    if(b.st==='air'&&near<(b.closest4??Infinity)){b.closest4=near;b.glove4=project(j.lHand)}
+    return
   }
 if(!team&&(fvWide()||D?.phase==='live'&&!D.dead)&&defense4(f,D?.ball,x,y,K,num,sz))return;
   if(team&&f.sideStep){
@@ -8925,6 +9037,28 @@ if(!team&&(fvWide()||D?.phase==='live'&&!D.dead)&&defense4(f,D?.ball,x,y,K,num,s
   for(let a of ['lEl','rEl','chest','head','lSh','rSh'])J[a]=plus(J[a],mul(delta,a.endsWith('El')?.67:.32));
   return J
  }
+function pitchEntry49(J,dir,ph,u){
+ // The approach starts in the same dugout for both sides. Rotate before mirroring the box.
+ const w=1-smooth((u-.56)/.33),yaw=Math.atan2(dir,-.32),co=Math.cos(yaw),si=Math.sin(yaw)
+ const step=pose4(true,ph,true)
+ for(const k of Object.keys(step)){
+  if(!Array.isArray(J[k]))continue
+  let [x,y,z]=step[k]
+  if(/Ank|Toe|Kn/.test(k)){z*=.68;y*=.84}
+  if(/Hand|El/.test(k)){y-=k.endsWith('Hand')?.53:.28;z*=.55}
+  const pos=[-2.55+x*co+z*si,y+.08,z*co-x*si+.65]
+  J[k]=mix(J[k],pos,w)
+ }
+ const aim=unit([si,-.12,co])
+ // Turn through the pitcher's side of the arc as the lead foot plants.
+ const facing=L(yaw,.28,smooth((u-.63)/.27))
+ J.gaze=unit([Math.sin(facing),-.12-.19*Math.sin(Math.PI*u),Math.cos(facing)])
+ J.neck=mix(J.neck,plus(J.chest,[si*.06,.4,co*.06]),w)
+ const bat=plus(J.rHand,[-si*1.68,-1.86,-co*1.68])
+ J.batTip=mix(J.batTip,bat,w);J.batKnob=mix(J.batKnob,plus(J.rHand,mul(aim,.24)),w)
+ return J
+}
+
  function walk(t,ph,dir,entry){
   const rear=mode==='catch'||mode==='bat',box=rear||mode==='pitch';
   const J=SW3.pose(0,box,0,rear),u=Math.min(1,Math.max(0,(1-t)*3)),v=u*u*(3-2*u),a=Math.sin(ph)*dir;
@@ -8951,7 +9085,7 @@ if(!team&&(fvWide()||D?.phase==='live'&&!D.dead)&&defense4(f,D?.ball,x,y,K,num,s
     J.eyeDrop=Math.round(3*nod);
     J.gaze=[Math.sin(yaw)*Math.cos(down),-Math.sin(down),Math.cos(yaw)*Math.cos(down)];
    }
-   return J
+   return mode==='pitch'&&entry?pitchEntry49(J,dir,ph,entry[2]):J
  }
 
  // Orbit inspection shares the in-game rig, textures and depth buffer.
@@ -8999,13 +9133,34 @@ function reach4(low,u,height){
   j[a+'Sh']=plus(j.chest,[i*.46,0,0]);
  }
  j.lHand=low?[.06,.48,1.72]:[.43,height,1.02];
- j.rHand=plus(j.lHand,low?[-.39,.45,-.15]:[-.61,-.48,-.29]);
+ j.rHand=low?plus(j.lHand,[-.39,.45,-.15]):[-.32,Math.min(3.43,height-.32),1.18];
+ if(!low&&height>4)j.lHand=[.62,height,1.18];
  for(let a of ['r','l'])j[a+'El']=plus(mix(j[a+'Sh'],j[a+'Hand'],.52),[a==='r'?-.25:.26,-.18,0]);
  return blend4(pose4(),j,u)
 }
+// World vector from contact toward the preceding point on the ball path.
+function upstream52(b,f){
+ let x=b.x-f.x,y=b.y-f.y,h=0
+ if(b.st==='air'&&b.T>0&&b.t>0&&Number.isFinite(b.sx)){
+  const a=airPos(b,Math.max(0,b.t-.025))
+  x=a.x-b.x;y=a.y-b.y;h=a.z-b.z
+ }else if(b.st==='ground'){
+  x=-b.vx;y=-b.vy;h=.08*Math.hypot(x,y)
+ }else if(b.st==='thrown'){
+  x=b.x0-b.x1;y=b.y0-b.y1
+  const z=u=>throwHeight15(b.T,u,b.long,b.z0,b.z1)
+  h=(z(.98)-z(1))*50
+ }
+ return Number.isFinite(x+y+h)&&Math.hypot(x,y,h)>.0001?unit([x,h,y]):[0,.1,-1]
+}
+function local52([x,h,y],angle,left){
+ const c=Math.cos(angle),s=Math.sin(angle)
+ return [(x*c-y*s)*(left?-1:1),h,x*s+y*c]
+}
 function receive4(f,b){
  if(!f||!b)return;
- f.receive4={at:D.liveT,low:b.st==='ground'||b.z<1.5,high:b.st==='air',angle:Math.atan2((b.x0??b.x)-f.x,(b.y0??b.y)-f.y)}
+ const incoming=upstream52(b,f)
+ f.receive4={incoming,at:D.liveT,low:b.st==='ground'||b.z<1.5,high:b.st==='air',angle:b.st==="thrown"?Math.atan2(incoming[0],incoming[2]):Math.atan2(b.x-f.x,b.y-f.y)}
 }
 // Keep animation history out of the replay and LAN simulation state.
 const pickupHistory4=new WeakMap();
@@ -9054,7 +9209,7 @@ function defense4(f,b,x,y,K,num,size){
   if(b.t<0&&b.from===f.k&&b.t< -b.wind)return false;
  }
  if(!f?.k||f.lie||!b)return false;
- let angle=0,j,ball=false,low=false,high=false,amount=0;
+ let angle=0,j,ball=false,low=false,high=false,amount=0,incoming,elapsed=-1;
  const owner=b.st==='thrown'&&b.from===f.k,age=fvWide()?99:D.liveT-(f.release4?.at??-100);
  if(owner||(age>=0&&age<.24&&D?.holder!==f.k)){
   const m=owner?b:f.release4;
@@ -9067,7 +9222,8 @@ function defense4(f,b,x,y,K,num,size){
  }else{
   let last=f.receive4,delta=(D?.liveT??0)-(last?.at??-100);
   if(!fvWide()&&D.holder===f.k&&delta>=0&&delta<.35){
-    low=last.low;high=last.high;angle=last.angle;amount=1-smooth(delta/.35)
+    incoming=last.incoming;elapsed=delta;
+    low=last.low;high=last.high;angle=last.angle;amount=1-smooth((delta-.09)/.26)
   }else if(b.st==='thrown'&&b.recv===f.k&&b.T-b.t<.43){
     amount=smooth(1-(b.T-b.t)/.43);angle=Math.atan2(b.x0-x,b.y0-y);low=!!b.long
   }else if(b.st==='ground'){
@@ -9081,11 +9237,18 @@ function defense4(f,b,x,y,K,num,size){
   }
   if(!(amount>0))return false;
   if(!j)j=reach4(low,amount,high?4.55:3.16)
+  incoming??=upstream52(b,f)
+  if(elapsed>=0){
+   const give=smooth(elapsed/.12)*amount
+   j.lHand=plus(j.lHand,[0,low?.24*give:-.13*give,-.22*give])
+  }
  }
  const left=K===PAL.us&&fielderOf(f.k,curInn())[3]==='L';
  const proj=orient(fs3,x,y,0,angle,size);
  const p=a=>proj(left?[-a[0],a[1],a[2]]:a);
- model(ctx,j,p,K,look4(K,num),num,'',Z,{mitt:true,small:true,ball,catcher:f.k==='C'});
+ model(ctx,j,p,K,look4(K,num),num,'',Z,{mitt:true,small:true,ball,catcher:f.k==='C',
+   receive:incoming&&local52(incoming,angle,left),caught:elapsed>=0&&elapsed<.09,
+   squeeze:smooth(elapsed/.083)*(1-smooth((elapsed-.21)/.14))});
  if(!fvWide()&&b.st==='air'&&amount>.7){
    const near=Math.hypot(b.x-x,b.y-y);
    if(near<(b.closest4??Infinity)){b.closest4=near;b.glove4=p(j.lHand)}
@@ -9110,6 +9273,40 @@ function celebrate4(m,sc){
  }
  const project=([a,b,d])=>p([a,b*Math.cos(t)+d*Math.sin(t)+.46*fall,d*Math.cos(t)-b*Math.sin(t)]);
  model(ctx,j,project,pal(true),batterLook('us#'+m.num),m.num,'',Z,{small:true,helmet:!!m.hero})
+}
+
+// Both field and replay sample this pose in seconds relative to the same base contact.
+function finish49(kind,t){
+ const dive=kind==='dive',drop=kind==='run'?0:smooth((t+.46)/.34)
+ const j=pose4(true,Math.min(t,kind==='run'?10:0)*RP_RATE-Math.PI/2,true)
+ const settle=smooth(t/.16),rise=kind==='run'?0:smooth((t-.72)/.46)
+ const contact=smooth(1-Math.abs(t)/.096)*(1-drop)
+ j.lAnk=mix(j.lAnk,[.21,.325,1.01],contact)
+ j.lToe=mix(j.lToe,[.21,.292,1.43],contact)
+ let reach=1.35*contact
+ if(drop){
+  const s=slide4()
+  if(dive){
+   const kick=Math.sin(drop*Math.PI),lift=.25*(1-settle)
+   Object.assign(s,{pel:[0,.39+kick*.45,0],chest:[0,.53+lift,1.36],head:[0,.94+lift,1.85],
+    lHip:[.26,.4,0],rHip:[-.26,.4,0],lKn:[.31,.23,-.99],rKn:[-.37,.3,-.96],
+    lAnk:[.36,.33+lift,-1.94],rAnk:[-.48,.52+lift,-1.89],lToe:[.35,.17,-2.2],rToe:[-.52,.29,-2.15],
+    lSh:[.49,.53+lift,1.37],rSh:[-.49,.54+lift,1.33],lEl:[.51,.34,2.08],lHand:[.26,.29,2.79],
+    rEl:[-.83,.18,1.86],rHand:[-.69,.21,2.48]})
+  }else for(const key of ['chest','head','lSh','rSh','lEl','rEl','lHand','rHand'])s[key][2]+=.42*settle
+  blend4(j,s,drop)
+  reach=L(reach,(dive?2.79:2.27)-settle*.09,drop)
+  if(rise){blend4(j,pose4(),rise);reach*=1-rise}
+ }
+ return {j,reach,drop}
+}
+function fieldFinish49(a,x,y,sz,K,num){
+ const {j,reach}=finish49(a.kind,a.t)
+ const shift=(reach+(a.base===4?.48:.61)*smooth((a.t+.62)/.16)*(1-smooth((a.t-.72)/.46)))*sz
+ const X=x-Math.sin(a.angle)*shift,Y=y-Math.cos(a.angle)*shift
+ const p=orient(fs3,X,Y,0,a.angle,sz),q=p([0,0,0])
+ shadow(ctx,q,q.k*1.38,q.k*.26)
+ model(ctx,j,p,K,look4(K,num),num,'',Z,{helmet:true,small:true})
 }
 
 function slide4(){
@@ -9163,18 +9360,50 @@ function side4(x,G,sign,k){
  return ([a,b,d])=>{const depth=sign*a,q=k*32/(32-depth);return {X:x+sign*d*q,Y:G-b*q,k:q}}
 }
 function replayRunner4(c,G,K,num,m,bag){
- const k=34,j=pose4(true,m.cycle*2*Math.PI-Math.PI/2,true),u=m.drop;
- const s=slide4();s.chest[2]+=.42*m.settle;s.head[2]+=.42*m.settle;
- for(let key of ['lSh','rSh','lEl','rEl','lHand','rHand'])s[key][2]+=.42*m.settle;
- blend4(j,s,u);
- const edge=bag-(D.replay.base===4?PLATE:BAG_SIDE)*21;
- const contact=smooth(1-Math.abs(m.t)/.096)*(1-u);
- j.lAnk=mix(j.lAnk,[.21,.325,1.01],contact);
- j.lToe=mix(j.lToe,[.21,.292,1.43],contact);
- const origin=L(edge+RP_SPEED*m.t-(1.41-.06*contact)*k,m.slide+14-2.32*k,u);
+ const k=34,R=D.replay,{j,reach,drop:u}=finish49(R.finish||'run',m.t)
+ const edge=bag-(R.base===4?PLATE:BAG_SIDE)*17
+ const approach=Math.min(0,m.t)*(R.speed||RS)*k/(8/4.3)
+ const origin=edge+approach+Math.max(0,m.t)*(R.finish==='run'?RP_SPEED:0)-reach*k
  const side=side4(origin,G,1,k),p=replayLens?replayProjector(side,origin):side;if(!replayLens)shadow(c,{X:origin,Y:G},k*(1+u*.88),6);
  model(c,j,p,K,look4(K,num),num,'',Z,{helmet:true});
  if(!replayLens&&u>.35)rpDust(c,m.slide-24,G,Math.max(0,m.t+.26),u*.58)
+}
+function gem51(R,g,lens){
+ const K=pal(R.us),num=R.us?fielderOf(R.fk,curInn())[2]:ONUM[R.fk],j=pose4()
+ const stretch=rpEase((g+.44)/.425),land=rpEase((g+.02)/.2),give=rpEase(g/.26)
+ const h=R.air?1.52:.57
+ const travel=g<0?R.speed*g*(.36-.88*g):R.speed*.36*g*(1-g*1.55)
+ const height=L(1.86,h,stretch)+.42*Math.sin(stretch*Math.PI)-land*(h-.48)
+ j.pel=[0,height,travel]
+ j.chest=plus(j.pel,[0,L(1.21,.12,stretch),L(.56,1.39,stretch)])
+ j.head=plus(j.chest,[0,.54,.45])
+ for(const i of [-1,1]){
+  const k=i>0?'l':'r'
+  j[k+'Hip']=plus(j.pel,[i*.27,0,0])
+  j[k+'Sh']=plus(j.chest,[i*.48,0,0])
+  j[k+'Kn']=[i*.35,L(i>0?1.05:.79,height+.1,stretch),travel+L(i>0?.62:-.42,-1,stretch)]
+  j[k+'Ank']=[i*.45,L(i>0?.22:.69,height+.32+i*.19,stretch)-.25*land,travel+L(i>0?.23:-1.44,-1.98,stretch)]
+  j[k+'Toe']=plus(j[k+'Ank'],[0,-.11,L(.42,-.38,stretch)])
+ }
+ j.lHand=plus(j.lSh,[.14,L(-.72,R.air?.22:-.35,stretch)-.2*land,L(.56,1.67,stretch)-.48*give])
+ j.lEl=plus(mix(j.lSh,j.lHand,.5),[.14,-.12-.24*give,0])
+ j.rEl=plus(j.rSh,[-.32,-.35,-.43])
+ j.rHand=plus(j.rEl,[-.06,Math.max(.15-j.rEl[1],-.52),.72])
+ const left=R.us&&fielderOf(R.fk,curInn())[3]==='L',mirror=left?-1:1
+ const p=([a,b,d])=>lens(d,a*mirror,b),q=lens(travel,0,0)
+ shadow(ctx,q,q.k*1.8,q.k*.2)
+ const end=R.trail.at(-1),prev=R.trail.at(-2)
+ const src=prev?[prev.x-end.x,prev.z-end.z,prev.y-end.y]:Z
+ const normal=local52(norm(src)>.0001?unit(src):Z,Math.atan2(R.u,R.v),left)
+ model(ctx,j,p,K,look4(K,num),num,'',Z,{mitt:true,catcher:R.fk==='C',receive:normal,caught:g>=0,squeeze:smooth(g/.083)})
+ if(g<0){
+  const t=R.impact+g,A=R.trail,last=A.at(-1),i=A.findIndex(a=>a.t>=t)
+  if(i<=0)return
+  const a=A[i-1],b=A[i],k=(t-a.t)/(b.t-a.t)
+  const dx=L(a.x,b.x,k)-last.x,dy=L(a.y,b.y,k)-last.y
+  const q=lens(3.06+dx*R.u+dy*R.v,.62*mirror+dx*R.v-dy*R.u,Math.max(.13,h+(R.air?.34:-.23)+L(a.z,b.z,k)-last.z))
+  if(q.dep>1)sphere15(ctx,q.X,q.Y,ballRadiusPx(q.k,1),spin15('fast'),g)
+ }
 }
 function replayFielder4(c,G,K,num,R,g,hx,hy,sx,sy,feet,gx,gy){
  const k=34,j=pose4(),turn=R.tag?smooth((g-R.tc+.045)/Math.max(.1,R.tt-R.tc+.045)):0;
@@ -9193,7 +9422,9 @@ function replayFielder4(c,G,K,num,R,g,hx,hy,sx,sy,feet,gx,gy){
  j.lHand=pt(gx,gy,.66);j.lEl=plus(mix(j.lSh,j.lHand,.46),[.18,-.22,0]);
  j.rEl=plus(j.rSh,[-.24,-.54,-.38]);j.rHand=plus(j.rEl,[-.13,.16,-.57]);
  if(!replayLens)shadow(c,{X:hx,Y:G},43,6);
- model(c,j,replayLens?replayProjector(p,hx,true):p,K,look4(K,num),num,'',Z,{mitt:true,tag:R.tag,catcher:R.fk==="C"});
+ const [ds,dw]=replayLens?.approach||[1,0],age=g-R.tc
+ const receive=mix([dw*co-ds*s,.18,ds*co+dw*s],Z,turn)
+ model(c,j,replayLens?replayProjector(p,hx,true):p,K,look4(K,num),num,'',Z,{mitt:true,tag:R.tag,catcher:R.fk==="C",receive,caught:age>=0,squeeze:smooth(age/.083)});
  if(!replayLens&&g>=R.tc){c.fillStyle='white';c.beginPath();c.arc(gx,gy,4.5,0,7);c.fill()}
  return [gx,gy,0]
 }
@@ -9285,7 +9516,7 @@ function replayFielder4(c,G,K,num,R,g,hx,hy,sx,sy,feet,gx,gy){
 
 
 
- return {get on(){return on},stage,fieldPitchBall,umpire,receive4,celebrate4,distant4,replayRunner4,replayFielder4,align,walk,swing,thrower,ready,field,rotate,park};
+ return {get on(){return on},stage,fieldPitchBall,umpire,receive4,celebrate4,distant4,replayRunner4,gem51,replayFielder4,align,walk,swing,thrower,ready,field,rotate,park};
 })();
 hud();
 $('mLan').onclick=()=>{
