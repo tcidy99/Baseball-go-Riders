@@ -7917,6 +7917,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-31 · V39',['守备员按地滚球来向和接近速度调整接球动作，移动中保留步伐，漏接后起身追球。'],['Fielders time ground-ball pickups to the incoming path, keep stepping on the move and recover into a chase after a miss.']],
   ['2026-12-31 · V38',['逐姿势修正球员卡发色区域，补齐发梢和辫子，保护帽檐、头盔、球棒和脸部。'],['Refined hair tinting across player card poses, including loose ends and braids, with separate boundaries for gear and faces.']],
   ['2026-12-31 · V37',['局域网打击视角出手不再卡顿：投球轨迹由投球方算好传来，动作连贯、球从投手手里出来。球打进场后投球方本地播自动守备动画，不再看卡顿的串流画面。'],['LAN batting no longer stutters at release: the pitching side sends the precomputed trajectory, the motion stays smooth and the ball leaves the pitcher hand. After contact the pitching side plays local automatic fielding instead of a choppy stream.']],
   ['2026-12-31 · V36',['联机投手使用投手视角，选择投手、球种、落点、力度和控球时机。双方共享实际出手参数，球进场后自动守备。'],['LAN pitchers now use the mound camera, pitcher selection, pitch menu, aim and power/accuracy meter. Both views use the same release physics. Fielding stays automatic.']],
@@ -8813,6 +8814,46 @@ function receive4(f,b){
  if(!f||!b)return;
  f.receive4={at:D.liveT,low:b.st==='ground'||b.z<1.5,high:b.st==='air',angle:Math.atan2((b.x0??b.x)-f.x,(b.y0??b.y)-f.y)}
 }
+// Keep animation history out of the replay and LAN simulation state.
+const pickupHistory4=new WeakMap();
+// Predict the closest pass without changing fielding reach or AI.
+function groundPickup4(f,b,x,y,num,now){
+ const dx=b.x-x,dy=b.y-y,d=Math.hypot(dx,dy),vx=f.vx||0,vy=f.vy||0;
+ const rx=vx-(b.vx||0),ry=vy-(b.vy||0),speed=Math.hypot(vx,vy);
+ const closing=(dx*rx+dy*ry)/Math.max(.01,d);
+ const ahead=Math.max(0,Math.min(.23,(dx*rx+dy*ry)/(rx*rx+ry*ry||1)));
+ const miss=Math.hypot(dx-rx*ahead,dy-ry*ahead);
+ const moving=speed>3,heading=Math.atan2(vx,vy);
+ const turn=Math.atan2(dx*vy-dy*vx,dx*vx+dy*vy);
+ const range=Math.min(18,4.5+.21*Math.max(0,closing));
+ const goal=smooth((range-d)/(range-3))*smooth((6-miss)/3)*
+   smooth((closing+1)/5)*smooth((5-(b.z||0))/2)*(moving?smooth((2.1-Math.abs(turn))/.9):1);
+ let m=pickupHistory4.get(f);
+ if(!m||m.ball!==b||now<m.t||now-m.t>.3){
+  if(!goal)return null;
+  m={ball:b,t:now,weight:goal,angle:Math.atan2(dx,dy)};
+  pickupHistory4.set(f,m);
+ }
+ const dt=Math.max(0,now-m.t);m.t=now;
+ // Keep facing the last approach during the recovery instead of spinning after the ball.
+ if(goal>0)m.angle=Math.atan2(dx,dy);
+ m.weight+=Math.max(-dt*7,Math.min(dt*12,goal-m.weight));
+ if(m.weight<.001&&!goal){pickupHistory4.delete(f);return null}
+ const w=m.weight,phase=time*13.6+(+num||0);
+ const stride=pose4(moving,phase),j=reach4(true,1,0);
+ if(moving){
+  // Preserve foot contact and shorten the stride as the hips drop.
+  for(const a of ['l','r']){
+   for(const part of ['Ank','Toe']){
+    const k=a+part;j[k]=mix(j[k],stride[k],.76);
+   }
+   j[a+'Kn']=bend(j[a+'Hip'],j[a+'Ank'],[a==='l'?.52:-.52,0,1],1.07,j[a+'Kn'],1);
+  }
+ }
+ const base=moving?heading:fieldBack(f)?0:Math.PI;
+ const delta=Math.atan2(Math.sin(m.angle-base),Math.cos(m.angle-base));
+ return {j:blend4(stride,j,w),angle:base+w*(moving?Math.max(-.68,Math.min(.68,delta)):delta),amount:w};
+}
 function defense4(f,b,x,y,K,num,size){
  if(fvWide()){
   const F=C.fv,t=F.ball;if(!t||t.done)return false;
@@ -8836,19 +8877,23 @@ function defense4(f,b,x,y,K,num,size){
     low=last.low;high=last.high;angle=last.angle;amount=1-smooth(delta/.35)
   }else if(b.st==='thrown'&&b.recv===f.k&&b.T-b.t<.43){
     amount=smooth(1-(b.T-b.t)/.43);angle=Math.atan2(b.x0-x,b.y0-y);low=!!b.long
-  }else if(b.st==='ground'||b.st==='air'){
+  }else if(b.st==='ground'){
+    const pickup=groundPickup4(f,b,x,y,num,D.liveT);
+    if(!pickup)return false;
+    ({angle,amount,j}=pickup);
+  }else if(b.st==='air'){
     const d=Math.hypot(b.x-x,b.y-y);if(d>19||b.z>22)return false;
     amount=smooth((19-d)/14)*smooth(1-Math.max(0,b.z-7)/15);
-    angle=Math.atan2(b.x-x,b.y-y);low=b.st==='ground';high=!low
+    angle=Math.atan2(b.x-x,b.y-y);high=true
   }
   if(!(amount>0))return false;
-  j=reach4(low,amount,high?4.55:3.16)
+  if(!j)j=reach4(low,amount,high?4.55:3.16)
  }
  const left=K===PAL.us&&fielderOf(f.k,curInn())[3]==='L';
  const proj=orient(fs3,x,y,0,angle,size);
  const p=a=>proj(left?[-a[0],a[1],a[2]]:a);
  model(ctx,j,p,K,look4(K,num),num,'',Z,{mitt:true,small:true,ball,catcher:f.k==='C'});
- if(!fvWide()&&(b.st==='ground'||b.st==='air')&&amount>.7){
+ if(!fvWide()&&b.st==='air'&&amount>.7){
    const near=Math.hypot(b.x-x,b.y-y);
    if(near<(b.closest4??Infinity)){b.closest4=near;b.glove4=p(j.lHand)}
  }
