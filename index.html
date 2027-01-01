@@ -3063,12 +3063,18 @@ function fieldBatTime(){
  if(D.phase==='pitch')return .76*Math.max(0,1-D.timer/1.1);
  return D.phase==='live'?Math.min(1.07,.76+D.liveT*1.14):0
 }
-function drawMan(x,y,z,team,f,sel){
+function drawMan(x,y,z,team,f,sel,pin){
+  // Second straddles the line. Leave the inside corner clear for the covering foot.
+  if(diamond.on&&team&&f&&!f.party){
+    const weight=Math.max(0,1-Math.hypot(x-BASE[2][0],y-BASE[2][1])/5)
+    const stand=f.arrival?Math.min(1,Math.max(0,(f.arrival.t-.24)/.44)):1
+    x+=.82*weight*weight*stand
+  }
   const us=(team===0)===(mode!=='bat'),K=pal(us);
   const s=fs3(x,y,0),sc=Math.max(L(.42,.62,(D&&D.ov)||0),Math.min(1.9,s.k/4.3)),R=8*sc;
   ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(s.X,s.Y+1,R*1.1,R*.5,0,0,7);ctx.fill();
   if(sel){const p=1+.12*Math.sin(time*8);ctx.strokeStyle='#ffd23f';ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(s.X,s.Y+1,R*1.9*p,R*.9*p,0,0,7);ctx.stroke();}
-  if(diamond.on&&f?.party)return diamond.celebrate4(f,sc*8/s.k);if(diamond.on)return diamond.field(x,y,z,team,f,K,sc,us);ctx.save();ctx.translate(s.X,s.Y-(z||0));ctx.scale(sc,sc);
+  if(diamond.on&&f?.party)return diamond.celebrate4(f,sc*8/s.k);if(diamond.on)return diamond.field(x,y,z,team,f,K,sc,us,pin);ctx.save();ctx.translate(s.X,s.Y-(z||0));ctx.scale(sc,sc);
   if(f&&f.party){
     if(!f.hero)ctx.rotate(f.lean*(1-f.fall));
     if(f.fall){
@@ -3138,9 +3144,32 @@ function drawHands(f){
   tGlove(7,-11,3.7,false);
 }
 // 守备员和站在垒上的跑者挤在同一个点时，画面上把守备员往内野那一侧挪开一步，免得两人叠在一起
+// Visual coverage only. Leave collision, throws, scoring and LAN coordinates untouched.
+const coverHistory53=new WeakMap()
+function cover53(f,points){
+ const {x,y}=f
+ const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
+ for(let i=1;i<=3;i++){
+  const [bx,by]=BASE[i],dist=Math.hypot(x-bx,y-by)
+  if(dist>=7)continue
+  const side=i===3?1:-1,edge=bx+(side-Math.sign(bx))*BAG_SIDE/Math.SQRT2
+  const near=Math.min(...points.map(([a,b])=>Math.hypot(a-bx,b-by)))
+  const now=fvWide()?C.fv.t:D.liveT||0,old=coverHistory53.get(f)
+  let weight=ease((17-near)/12)
+  if(old?.i===i&&now>=old.t)weight=Math.max(weight,old.w-(now-old.t)*3.5)
+  coverHistory53.set(f,{i,t:now,w:weight})
+  const w=weight*ease((7-dist)/6.6)
+  if(w>0){
+   const k=fs3(bx,by,0).k,scale=8*Math.max(L(.42,.62,D?.ov||0),Math.min(1.9,k/4.3))/k
+   const tx=edge+side*((i===2?1.19:1.05)*scale+.16)
+   return [L(x,tx,w),L(y,by+(i===2?.42*scale:0),w),{x:edge-side*.09,y:by,w}]
+  }
+ }
+ coverHistory53.delete(f)
+ return [x,y]
+}
 function offBag(x,y,occ){
-  // Keep the 3D glove and feet anchored to the simulated catch position.
-  if(diamond.on)return [x,y];
+  // Legacy 2D spacing.
   for(const p of occ){const d=Math.hypot(x-p[0],y-p[1]);if(d<6){const cx=MOUND[0],cy=MOUND[1]*.75;let vx=cx-p[0],vy=cy-p[1];const l=Math.hypot(vx,vy)||1;vx/=l;vy/=l;
   const px=-vy,py=vx,side=(x-p[0])*px+(y-p[1])*py>=0?1:-1;return[p[0]+vx*5.5+px*side*3,p[1]+vy*5.5+py*side*3];}}return[x,y];}
 const baseTurns=new WeakMap();
@@ -3178,14 +3207,14 @@ function dDraw(){
     if(!diamond.on&&D.phase==='pitch'){const u=1-D.timer/1.1;if(u>.45){const k=Math.min(1,(u-.45)/.55),x=L(MOUND[0],0,k),y=L(MOUND[1],2,k),q=fs3(x,y,5-k*2);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(q.X,q.Y,2.5,0,7);ctx.fill();}}}
   // 守备球员（远的先画）
   const order=Object.values(D.fl).sort((a,b)=>diamond.on?fs3(b.x,b.y,0).dep-fs3(a.x,a.y,0).dep:b.y-a.y);
-  const occ=D.runners.filter(r=>r.base>=1&&r.base<=3&&r.state!=='run'&&r.state!=='back').map(r=>runnerXY(r));
+  const occ=diamond.on?D.runners.filter(r=>!r.hr&&r.state!=="out"&&r.base>=0&&r.base<=3).map(runnerXY):D.runners.filter(r=>r.base>=1&&r.base<=3&&r.state!=='run'&&r.state!=='back').map(r=>runnerXY(r));
 if(b){b.closest4=Infinity;b.glove4=null}
   for(const f of order){
     if(D.rrParty&&f.k==='C')continue;
-    const lay=D.phase==='live'&&!D.dead&&(f.dive>0||f.rec>0)?1:0,[fx,fy]=offBag(f.x,f.y,occ);
+    const lay=D.phase==='live'&&!D.dead&&(f.dive>0||f.rec>0)?1:0,[fx,fy,pin]=diamond.on?(lay?[f.x,f.y]:cover53(f,occ)):offBag(f.x,f.y,occ);
     if(lay){drawDiver(f,fx,fy,f.k===D.ctrl&&D.phase==='live');continue;} // 飞扑：倒地伸手套
 
-    drawMan(fx,fy,0,0,D.phase==='end'||(D.dead&&!b?.hr)?{...f,vx:0,vy:0,hand:0}:f,f.k===D.ctrl&&D.phase==='live');}
+    drawMan(fx,fy,0,0,D.phase==='end'||(D.dead&&!b?.hr)?{...f,vx:0,vy:0,hand:0}:f,f.k===D.ctrl&&D.phase==='live',pin);}
   if(diamond.on&&D.phase==='pitch')diamond.fieldPitchBall();
   if(D.rrParty)hrLineDraw();
   // 子弹时间：传球路线与来得及/来不及
@@ -3759,7 +3788,7 @@ function fvDraw(){
     if(r.st==='run'){ctx.strokeStyle='#ff9b8f';ctx.lineWidth=2;ctx.setLineDash([6,6]);ctx.beginPath();ctx.moveTo(a.X,a.Y);ctx.lineTo(cs.X,cs.Y);ctx.stroke();ctx.setLineDash([]);}}
   const ents=[];
   const occF=F.run.filter(r=>r.st!=='out'&&r.st!=='scored'&&r.b<=3).map(fvRunXY);
-  for(const f of Object.values(F.fl)){const [fx,fy]=offBag(f.x,f.y,occF);ents.push({y:fy,d:()=>drawMan(fx,fy,0,0,f,false)});}
+  for(const f of Object.values(F.fl)){const [fx,fy,pin]=diamond.on?cover53(f,occF):offBag(f.x,f.y,occF);ents.push({y:fy,d:()=>drawMan(fx,fy,0,0,f,false,pin)});}
   for(const r of F.run){if(r.st==='scored'||(r.st==='out'&&F.t-r.outT>1.2))continue;const p=fvRunXY(r),mv=(r.st==='run'&&(!r.go||F.t>=r.go))||r.st==='dive'&&F.t>=r.react||r.st==='back';
     ents.push({y:p[1],d:()=>{ctx.globalAlpha=r.st==='out'?.55:1;drawMan(p[0],p[1],0,1,{vx:mv?(BASE[Math.min(4,r.b+1)][0]-BASE[r.b][0])*(r.st==='run'?1:-1):0,vy:mv?(BASE[Math.min(4,r.b+1)][1]-BASE[r.b][1])*(r.st==='run'?1:-1):0,sideStep:r.st==='lead'||r.st==='back'||r.st==='dive'&&F.t<r.react?{b:r.b,pos:r.pos,step:r.st==='back'?{start:r.retStart??r.pos,goal:0,dir:-1}:null}:null,run:F.t*22,num:r.num,nm:''});ctx.globalAlpha=1;}});}
   ents.sort((a,b)=>b.y-a.y).forEach(o=>o.d());
@@ -8165,6 +8194,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-31 · V53',['守备员在跑者到垒前侧移让位，靠垒脚贴住垒包边缘。'],['Covering fielders move beside occupied bases and plant one foot at the edge.']],
   ['2026-12-31 · V52',['守备手套随来球方向转动，接球后合拢并回收，慢放同步显示。'],['Fielders turn the pocket toward the ball, close on contact and give with the catch in live play and replays.']],
   ['2026-12-31 · V51',['飞身接杀和扑挡成功后增加多角度慢放，垒上判定回放优先。'],['Multi-angle diving catches and stops. Close base plays take replay priority.']],
   ['2026-12-31 · V50',['修复跑者到垒时 3D 守备员突然移位的问题。'],['Keep 3D fielders in position when a runner reaches the bag.']],
@@ -8836,7 +8866,7 @@ const diamond=(()=>{
   if(J.walkMix==null&&(!J.gaze||J.boxSwing))breathe(J,time*3.86+.3,1-smooth(((J.idleTime??1)-.02)/.29));
   model(c,J,p,K,lk,num,name,J.gaze||unit([look,0,1]),{helmet:true,small})
  }
- function ready(c,p,K,num,nm,run,phase,helmet,catcher,hand=0,target=null,small=true,gear=catcher){
+ function ready(c,p,K,num,nm,run,phase,helmet,catcher,hand=0,target=null,small=true,gear=catcher,plant=null){
   let squat=catcher?.87:run?.22:.32,hips=2.25-squat+(run?.13*Math.abs(Math.sin(phase)):0),J={pel:[0,hips,0],chest:[0,hips+1.4,run?.48:.24],head:[0,hips+2,run?.62:.3]};
   for(let i of [-1,1]){
    let a=i>0?'l':'r',stride=run?i*Math.sin(phase):0,lift=run?Math.max(0,-i*Math.cos(phase)):0;
@@ -8885,6 +8915,7 @@ if(!c)return J;
     breathe(J,time*3.57+1.7,PM?.phase==='ready'||PM?.phase==='meter'?1.55:.45);
     J.lHand=original;
   }
+  if(plant)plant53(J,...plant);
   model(c,J,p,K,batterLook(K===PAL.us?'us#'+num:OPP_TEAM+'#'+num),num,nm,Z,{helmet,catcher:gear,crouched:catcher,mitt:!helmet,small,
     pitchTarget:!!target,mittClose:target?pitchMittClose():0})
  }
@@ -8939,7 +8970,20 @@ if(!c)return J;
 
 
  }
- function field(x,y,z,team,f,K,sc,us){
+ function plant53(j,pin,x,y,theta,size,left=false){
+  if(!pin)return
+  const dx=(pin.x-x)/size,dy=(pin.y-y)/size,c=Math.cos(theta),s=Math.sin(theta)
+  const a=(dx*c-dy*s)*(left?-1:1),d=dx*s+dy*c
+  const leg=a>=0?'l':'r',sign=a>=0?1:-1
+  const w=pin.w*smooth((1.95-Math.hypot(a,d))/.65)
+  if(w<=0)return
+  const ank=leg+'Ank',toe=leg+'Toe',kn=leg+'Kn'
+  const l=Math.hypot(a,d)||1
+  j[ank]=mix(j[ank],[a+.03*a/l,.15,d+.03*d/l],w)
+  j[toe]=mix(j[toe],[a+.21*a/l,.11,d+.21*d/l+.3],w)
+  j[kn]=bend(j[leg+'Hip'],j[ank],[sign*.44,0,1],1.1,j[kn],w)
+ }
+ function field(x,y,z,team,f,K,sc,us,pin){
   const num=f?.k?(us?fielderOf(f.k,curInn())[2]:ONUM[f.k]):f?.num||2;
   const run=(team||fvWide()||D?.phase==="live"&&(!D.dead||D.ball?.hr))&&Math.hypot(f?.vx||0,f?.vy||0)>3,theta=f?.lie?Math.atan2(f.dir?.x||0,f.dir?.y||0):run?Math.atan2(f.vx,f.vy):fieldBack(f)?0:Math.PI;
   const co=Math.cos(theta),si=Math.sin(theta),sz=sc*8/fs3(x,y,0).k;
@@ -8985,7 +9029,7 @@ if(!team&&f.lie&&D?.ball){
     if(b.st==='air'&&near<(b.closest4??Infinity)){b.closest4=near;b.glove4=project(j.lHand)}
     return
   }
-if(!team&&(fvWide()||D?.phase==='live'&&!D.dead)&&defense4(f,D?.ball,x,y,K,num,sz))return;
+if(!team&&(fvWide()||D?.phase==='live'&&!D.dead)&&defense4(f,D?.ball,x,y,K,num,sz,pin))return;
   if(team&&f.sideStep){
     const m=f.sideStep,at=orient(fs3,x,y,0,baseAngle(m.b)-Math.PI/2,sz);
     return model(ctx,shufflePose(m,sz),at,K,look4(K,num),num,f.nm,watchMound(m),{helmet:true,small:true})
@@ -8994,7 +9038,7 @@ if(!team&&(fvWide()||D?.phase==='live'&&!D.dead)&&defense4(f,D?.ball,x,y,K,num,s
     const j=blend4(pose4(true,time*13.6+(+num||0),true),pose4(false,0,true),f.turn*.82);
     return model(ctx,j,p,K,look4(K,num),num,f.nm,Z,{helmet:true,small:true})
    }
-   ready(ctx,p,K,num,f.nm,run,time*13.6+(+num||0),!!team&&!f.cap,f.k==='C'&&!run,f.lie?f.lie*2:f.hand||0,null,true,f.k==="C")
+   ready(ctx,p,K,num,f.nm,run,time*13.6+(+num||0),!!team&&!f.cap,f.k==='C'&&!run,f.lie?f.lie*2:f.hand||0,null,true,f.k==="C",pin?[pin,x,y,theta,sz]:null)
  }
  function rotate(C,T,e){
   const a=yaw*(1-e),x=C[0]-T[0],y=C[1]-T[1];
@@ -9202,7 +9246,7 @@ function groundPickup4(f,b,x,y,num,now){
  const delta=Math.atan2(Math.sin(m.angle-base),Math.cos(m.angle-base));
  return {j:blend4(stride,j,w),angle:base+w*(moving?Math.max(-.68,Math.min(.68,delta)):delta),amount:w};
 }
-function defense4(f,b,x,y,K,num,size){
+function defense4(f,b,x,y,K,num,size,pin){
  if(fvWide()){
   const F=C.fv,t=F.ball;if(!t||t.done)return false;
   b={...t,st:'thrown',t:F.t-t.t0,wind:t.pre,T:t.dur,recv:t.to};
@@ -9244,6 +9288,7 @@ function defense4(f,b,x,y,K,num,size){
   }
  }
  const left=K===PAL.us&&fielderOf(f.k,curInn())[3]==='L';
+ if(!owner)plant53(j,pin,x,y,angle,size,left);
  const proj=orient(fs3,x,y,0,angle,size);
  const p=a=>proj(left?[-a[0],a[1],a[2]]:a);
  model(ctx,j,p,K,look4(K,num),num,'',Z,{mitt:true,small:true,ball,catcher:f.k==='C',
