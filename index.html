@@ -930,6 +930,7 @@ function update(dt){
 
 /* ---------- 绘制 ---------- */
 function draw(){
+  if(D?.replay&&state==="play"&&diamond.on){D.replay.inPark=true;ctx.save();ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);drawReplay();ctx.restore();return}
   const w=cv.width,h=cv.height;if(ctx.reset)ctx.reset(); /* 万一上一帧中途出错留下裁剪区域，这一帧也能完整重画 */ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
   const sx=shake>0?rnd(-1,1)*shake*16:0,sy=shake>0?rnd(-1,1)*shake*16:0;
   ctx.setTransform(w/W,0,0,h/H,sx*w/W,sy*h/H);
@@ -1537,7 +1538,7 @@ diamond.receive4(f,b);
     // 还有跑者在垒间：投手拿着活球继续盯着，马上处理
     D.backToP=true;sfx.pop();D.ctrl=D.holder;assignCover();enterBullet();if(D.ai){D.aiT=.3;D.quickNext=true;}return;}
   sfx.pop();
-  D.catchAt=D.catchAt||{};D.catchAt[b.tg]={t:D.liveT,k:b.recv};
+  D.catchAt=D.catchAt||{};D.catchAt[b.tg]={t:D.liveT,k:b.recv,source:[b.x0,b.y0]};
   {const lim=r=>.5+(isTag(r,b.tg)?TAG_T:0),close=D.runners.find(r=>r.state==='run'&&r.target===b.tg&&(90-r.prog)/rs(r)<lim(r)); // 跑者再差一点就到垒：慢动作看
    const a=D.arr&&D.arr[b.tg];
    if(close){const tr=D.liveT+eta(close,90-close.prog,1),tg=isTag(close,b.tg);
@@ -1609,7 +1610,7 @@ function drawRundown(){const r=D.rd&&D.rd.r;if(!r||D.phase!=='live'||!D.runners.
 function enterBullet(){if(DF().bullet>0&&!D.ai&&D.phase==='live'&&D.holder===D.ctrl&&D.runners.some(r=>r.state==='run'||r.state==='back')){if(!D.bullet){sfx.slow();}D.bullet=true;D.btT=0;}}
 function exitBullet(){D.bullet=false;}
 function dUpdate(dtRaw){
-  if(D.replay){D.replay.t+=dtRaw;if(D.replay.t>=D.replay.dur)D.replay=null;return;} // 慢动作回放中：比赛先停住
+  if(D.replay){if(D.replay.frozen&&!lan)return;D.replay.t+=dtRaw;if(D.replay.t>=D.replay.dur)D.replay=null;return;} // 慢动作回放中：比赛先停住
   if(D.pendThrow){const h=D.holder&&D.fl[D.holder];if(!h||D.phase!=='live'||!D.ball||D.ball.st!=='held')D.pendThrow=null;else if(!(h.dive>0||h.rec>0||h.xfer>0)){const p=D.pendThrow;D.pendThrow=null;throwTo(p[0],p[1]);}}
   D.ov=(D.ov||0)+((D.bullet?1:0)-(D.ov||0))*Math.min(1,dtRaw*(D.bullet?5:3.5));
   if(D.bullet){D.btT+=dtRaw;if(D.btT>DF().bullet||D.phase!=='live'||D.holder!==D.ctrl||!D.runners.some(r=>r.state==='run'||r.state==='back'))exitBullet();}
@@ -2347,7 +2348,7 @@ function clipPark(points,dist){
 }
 function drawPark(g,project,view){
   const close=view==='plate',reverse=view==='mound';
-  const near=close?([x,y])=>PD+y-1:reverse?null:([x,y])=>
+  const near=view==='replay'?([x,y])=>project(x,y,0).dep-.51:close?([x,y])=>PD+y-1:reverse?null:([x,y])=>
     (x-CAM.C[0])*CAM.f[0]+(y-CAM.C[1])*CAM.f[1]-CAM.C[2]*CAM.f[2]-8;
   function path(points,z=0){
     g.beginPath();let first=true;
@@ -2423,7 +2424,7 @@ function drawPark(g,project,view){
   for(const box of boxes){path(box);g.strokeStyle=PARK.chalk;g.lineWidth=view==='field'?1.15:2;g.stroke();}
   for(const bag of bags)fill(bag,PARK.chalk);
   fill(plate,PARK.chalk);fill(rubber,PARK.chalk);
-  if(!reverse){
+  if(!reverse&&view!=='replay'){
     const edge=fieldEdge.map(([x,y])=>project(x,y,0)),top=fieldEdge.map(([x,y])=>project(x,y,10));
     g.beginPath();for(const p of edge.concat([...top].reverse()))g.lineTo(p.X,p.Y);
     g.closePath();g.fillStyle=PARK.wall;g.fill();
@@ -2508,7 +2509,7 @@ function closePlay(base,out,tr,tc,r,fk,tag){
   const rUs=mode==='bat';
   // 先记下来，等这一球打完再放；双杀、三杀时后面的出局会把前面的换掉，只放最后一杀
   D.margin=tr-tc-(tag?TAG_T:0);
-  D.rpPend={t:0,dur:3.9,P:2.8,base,out,tr,tc,rUs,num:r&&r.pl?r.pl[2]:'',fk,popped:false,stepped:false,tag:!!tag,tt:tc+TAG_T,tagged:false,r};}
+  D.rpPend={source:D.catchAt?.[base]?.source,t:0,dur:3.9,P:2.8,base,out,tr,tc,rUs,num:r&&r.pl?r.pl[2]:'',fk,popped:false,stepped:false,tag:!!tag,tt:tc+TAG_T,tagged:false,r};}
 // Replay coordinates stay anchored to the adjudicated foot and glove positions.
 function rpLeg(K,x,y,kx,ky,fx,fy){
   const joint=(X,Y)=>({X,Y}),sock=joint(L(kx,fx,.43),L(ky,fy,.43));
@@ -2689,6 +2690,165 @@ function replayBag(x,y,base){
   ctx.roundRect(x-span/2,y-4,span,home?5:10,2);ctx.fill();
   ctx.fillStyle=PARK.chalk;ctx.beginPath();ctx.roundRect(x-span/2,y-5,span,6,2);ctx.fill();
 }
+function replayBackdrop(eye,forward,right,up,f){
+ if(PARK.hart&&typeof showHart==='function'&&showHart(ctx,eye,forward,f,450,270))return
+ // Use the active field skin and the same projection as the player rigs.
+ const project=(x,y,z=0)=>{
+  const dx=x-eye[0],dy=y-eye[1],dz=z-eye[2],dot=a=>dx*a[0]+dy*a[1]+dz*a[2]
+  const dep=dot(forward),k=f/Math.max(.5,dep)
+  return {X:450+k*dot(right),Y:270-k*dot(up),k,dep}
+ }
+ const hz=Math.max(0,Math.min(H,270+f*forward[2]/Math.hypot(forward[0],forward[1])))
+ const sky=ctx.createLinearGradient(0,0,0,Math.max(1,hz))
+ sky.addColorStop(0,PARK.sky);sky.addColorStop(1,PARK.haze)
+ ctx.fillStyle=sky;ctx.fillRect(0,0,W,H)
+ ctx.fillStyle=PARK.rough;ctx.fillRect(0,hz,W,H-hz)
+ if(hz>0){
+  if(PARK.hart)hartSky(ctx,hz)
+  else if(PARK.community)localSky(ctx,hz)
+  if(PARK.community&&!PARK.hart){
+   neighborhood(ctx,(x,y,z)=>{const q=project(x,y,z);return q.dep>5?q:{X:-10000,Y:0,k:0}})
+  }else if(!PARK.hart){
+   ctx.fillStyle=PARK.seats;ctx.fillRect(0,hz-85,W,85)
+   const rng=seeded(38)
+   for(let i=0;i<1300;i++){ctx.fillStyle=['#f2d788','#cedbea','#d36852','#244769'][i%4];ctx.fillRect(rng()*900,hz-rng()*80,3,4)}
+  }
+ }
+ drawPark(ctx,project,'replay')
+ const face=(points,color)=>{
+  if(points.some(q=>q.dep<.5))return
+  ctx.fillStyle=color;ctx.beginPath();for(const q of points)ctx.lineTo(q.X,q.Y);ctx.closePath();ctx.fill()
+ }
+ if(hz>0){
+  const perimeter=[[-36,-24],[-94,7],[-108,58],...fieldEdge,[108,58],[94,7],[36,-24],[-36,-24]]
+  for(let n=1;n<perimeter.length;n++){
+   const a=perimeter[n-1],b=perimeter[n],h=n>=4&&n<=fieldEdge.length+2?10:6
+   face([project(...a),project(...b),project(...b,h),project(...a,h)],PARK.wall)
+   face([project(...a,h),project(...b,h),project(...b,h+.32),project(...a,h+.32)],PARK.trim)
+  }
+ }
+ for(const bag of bags){
+  for(let i=0;i<4;i++){
+   const a=bag[i],b=bag[(i+1)%4]
+   face([project(...a),project(...b),project(...b,.21),project(...a,.21)],'#c5b9a7')
+  }
+  face(bag.map(a=>project(...a,.21)),'#fffbed')
+ }
+}
+
+// Multi-camera close plays. Reuse the game's joint animations and adjudicated times.
+// Local replay axes: distance along the baseline, cross-track, height.
+let replayLens=null
+function replayProjector(p,origin,field=false){
+ return a=>{
+  const q=p(a),depth=32*(1-34/q.k)
+  return (field?replayLens.defender:replayLens)((origin/34)+(q.X-origin)/q.k,depth,-q.Y/q.k)
+ }
+}
+function replayCamera(R,g){
+ const [x,y]=R.base===4?[0,.7]:[BASE[R.base][0]-Math.sign(BASE[R.base][0])*BAG_SIDE/Math.SQRT2,BASE[R.base][1]]
+ const from=BASE[R.base-1],to=BASE[R.base%4],u=(to[0]-from[0])/90,v=(to[1]-from[1])/90
+ const world=(s,d,h)=>[x+s*u+d*v,y+s*v-d*u,h]
+ const view=R.camera||0,lead=Math.min(0,g-R.tr),pan=Math.max(-3,lead*5)
+ const [along,across,height,focus,f]=[
+  [pan,13,2.8,1.98,846],[5,-13,1.6,1.9,664],[-3,6,15,.52,740]
+ ][view]
+ const eye=world(along,across,height),target=world(pan+.12,0,focus)
+ const norm=a=>{const n=Math.hypot(...a);return a.map(b=>b/n)}
+ const forward=norm(target.map((b,i)=>b-eye[i])),right=norm([forward[1],-forward[0],0])
+ const up=[right[1]*forward[2],-right[0]*forward[2],right[0]*forward[1]-right[1]*forward[0]]
+ replayBackdrop(eye,forward,right,up,f)
+ const lens=(s,d,h)=>{
+  const delta=world(s,d,h).map((b,i)=>b-eye[i]),dot=a=>a.reduce((n,b,i)=>n+b*delta[i],0)
+  const dep=dot(forward),k=f/Math.max(.1,dep)
+  return {X:450+k*dot(right),Y:270-k*dot(up),k,dep}
+ }
+ const src=R.source||[0,60.5],dx=src[0]-x,dy=src[1]-y,len=Math.hypot(dx,dy)||1
+ const cs=(dx*u+dy*v)/len,sn=(dx*v-dy*u)/len
+ // Pivot around the planted foot on force plays. Keep the tag sweep in the runner's lane.
+ lens.defender=R.tag?lens:(s,d,h)=>lens((s-.09)*cs-(d-.42)*sn,(s-.09)*sn+(d-.42)*cs-.31,h)
+ lens.ball=(s,d,h,dt)=>R.tag?lens(s+dt*28*cs,d+dt*28*sn,h+dt*5):lens.defender(s+dt*28,d,h+dt*5)
+ return lens
+}
+function replay47(R,g,KR,KF){
+ const p=replayCamera(R,g)
+ if(!p)return false
+ const m=rpMotion(R,g,0),runner=()=>diamond.replayRunner4(ctx,0,KR,R.num,m,0)
+ let glove
+ const field=()=>{glove=rpFielder(ctx,0,0,KF,R,g,m)}
+ replayLens=p
+ try{
+  if(R.camera===1){runner();field()}else{field();runner()}
+ }finally{replayLens=null}
+ const [gx,gy]=glove,dt=Math.max(0,R.tc-g)
+ const q=p.ball(gx/34,.66,-gy/34,dt)
+ if(q.dep>1&&q.X>-15&&q.X<915&&q.Y>0&&q.Y<600){
+  if(dt>0)sphere15(ctx,q.X,q.Y,ballRadiusPx(q.k,1),spin15('fast'),g-R.tc)
+  else if(g-R.tc<.105){
+   ctx.strokeStyle='#fff9';ctx.lineWidth=2;ctx.beginPath();ctx.arc(q.X,q.Y,12+100*(g-R.tc),0,7);ctx.stroke()
+  }
+ }
+ if(g>=R.tr&&!R.stepped){R.stepped=true;sfx.thud?.()}
+ if(g>=R.tc&&!R.popped){R.popped=true;sfx.mitt?.()}
+ if(R.tag&&g>=R.tt&&!R.tagged){R.tagged=true;sfx.pop()}
+ const en=lang==='en',lab=(a,b)=>en?a:b
+ ctx.save()
+ ctx.fillStyle='#071627e6';ctx.fillRect(0,0,900,54);ctx.fillRect(0,488,900,112)
+ ctx.textAlign='left';ctx.fillStyle='#baff5a';ctx.font='bold 18px system-ui'
+ ctx.fillText(lab('REPLAY','慢动作')+'   /   '+tr(BNAME[R.base])+'   ·   '+(R.tag?lab('TAG','触杀'):lab('FORCE','封杀')),22,34)
+ const title=[lab('Side','侧面'),lab('Bag','垒边'),lab('Above','俯视')]
+ ctx.textAlign='center';ctx.font='bold 16px system-ui'
+ function button(x,y,w,text,active=false){
+  ctx.fillStyle=active?'#baff5a':'#28405b';ctx.beginPath();ctx.roundRect(x,y,w,38,10);ctx.fill()
+  ctx.fillStyle=active?'#0a1d33':'#fff';ctx.fillText(text,x+w/2,y+25)
+ }
+ title.forEach((s,i)=>button(526+122*i,8,112,(i+1)+'  '+s,(R.camera||0)===i))
+ const events=[[R.tr,lab('Foot','踩垒')],[R.tc,lab('Catch','接球')]]
+ if(R.tag)events.push([R.tt,lab('Tag','触杀')])
+ events.sort((a,b)=>a[0]-b[0])
+ events.forEach(([t,name],i)=>{
+  ctx.fillStyle=g>=t?'#c0fa69':'#9baec3'
+  ctx.fillText(name+(g>=t?'  '+(1000*(t-events[0][0])).toFixed(0)+' ms':''),110+i*172,514)
+ })
+ ctx.fillStyle='#fff';ctx.fillText(Math.min(R.P,R.t).toFixed(2)+' / '+R.P.toFixed(2)+' s',805,514)
+ ctx.fillStyle='#51657a';ctx.fillRect(26,530,848,5);ctx.fillStyle='#baff5a';ctx.fillRect(26,530,848*Math.min(1,R.t/R.P),5)
+ if(!lan){
+  button(24,548,146,lab('Replay','重播'));button(182,548,134,'− 1');button(328,548,190,R.frozen?lab('Play','播放'):lab('Pause','暂停'),R.frozen)
+  button(530,548,134,'+ 1');button(676,548,200,lab('Continue','继续比赛'))
+ }
+ if(R.t>=R.P){
+  ctx.fillStyle='#071627ed';ctx.beginPath();ctx.roundRect(316,62,268,54,14);ctx.fill()
+  ctx.fillStyle=R.out?'#ff806a':'#acfa77';ctx.font='900 25px system-ui'
+  ctx.fillText((R.out?'OUT':'SAFE')+'    '+Math.round(Math.abs(R.tr-(R.tag?R.tt:R.tc))*1000)+' ms',450,98)
+ }
+ ctx.restore()
+ return true
+}
+function replayCommand(R,key){
+ if(['1','2','3'].includes(key))R.camera=Number(key)-1
+ else if(!lan){
+  if(key===' ')R.frozen=!R.frozen
+  if(key==='r'){R.t=0;R.frozen=R.stepped=R.tagged=R.popped=false}
+  if(key==='ArrowLeft'||key==='ArrowRight'){R.frozen=true;R.t=Math.max(0,Math.min(R.P,Math.min(R.P,R.t)+(key==='ArrowLeft'?-1:1)/60))}
+  if(key==='Enter'){R.frozen=false;R.t=R.dur}
+ }
+ redraw=true
+}
+function activeReplay(){return !document.querySelector("dialog[open]")&&!PAUSED&&state==='play'&&D?.replay?.inPark&&D.replay}
+window.addEventListener('keydown',e=>{
+ const R=activeReplay()
+ if(!R||e.altKey||e.ctrlKey||e.metaKey||!['1','2','3',' ','ArrowLeft','ArrowRight','r','Enter'].includes(e.key))return
+ e.preventDefault();e.stopImmediatePropagation();replayCommand(R,e.key)
+},true)
+cv.addEventListener('pointerdown',e=>{
+ const R=activeReplay();if(!R)return
+ e.preventDefault();e.stopImmediatePropagation()
+ const {x,y}=toWorld(e)
+ if(y<54&&x>=526&&x<=882)replayCommand(R,String(1+Math.floor((x-526)/122)))
+ if(!lan&&y>=518&&y<546){R.frozen=true;R.t=R.P*rpClamp((x-26)/848);redraw=true}
+ if(y>=546)replayCommand(R,x<176?'r':x<322?'ArrowLeft':x<524?' ':x<670?'ArrowRight':'Enter')
+},true)
+
 function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
   const first=Math.min(R.tr,R.tc),last=Math.max(R.tr,R.tag?R.tt:R.tc);
   const t0=first-.68,t1=last+.24;
@@ -2698,7 +2858,7 @@ function drawReplay(){const R=D.replay,P=R.P,u=Math.min(1,R.t/P);
   const g=t0+.60*(2*a-a*a)-slow*.30*P*a*(1-a)+(last-first+.16)*b+
     slow*.16*P*d*(1-d)+.16*d*d;
   const speed=u<.30?L(1.2/(.30*P)-slow,slow,a):u<.84?slow:L(slow,.32/(.16*P)-slow,d);
-  const KR=pal(R.rUs),KF=pal(!R.rUs),bn=tr(BNAME[R.base]);
+  const KR=pal(R.rUs),KF=pal(!R.rUs),bn=tr(BNAME[R.base]);if(R.inPark&&replay47(R,g,KR,KF))return;R.inPark=false;R.frozen=false;
   ctx.save();ctx.fillStyle='rgba(5,12,30,.8)';ctx.fillRect(0,0,W,H);
   ctx.textAlign='center';ctx.fillStyle='#ffd23f';ctx.font='22px "ZCOOL KuaiLe",system-ui';ctx.fillText(Z('🎬 慢动作回放 · ','🎬 Slow-mo replay · ')+bn+(R.tag?Z(' · 触杀',' · tag play'):Z(' · 封杀',' · force play')),450,78);
   const PY=96,PH=330,PW=405,GY=PY+PH*.63+52;
@@ -2991,10 +3151,19 @@ if(diamond.on&&b.st==='thrown'){
 if(diamond.on&&b.glove4){
  const u=Math.max(0,Math.min(1,(9-b.closest4)/5))*Math.max(0,Math.min(1,(13-zz)/6));q.X=L(q.X,b.glove4.X,u);q.Y=L(q.Y,b.glove4.Y,u)
 }
-    ctx.fillStyle=`rgba(0,0,0,${.18+.4*k})`;ctx.beginPath();ctx.ellipse(s.X,s.Y,(.5+.9*(1-k))*s.k,(.25+.45*(1-k))*s.k,0,0,7);ctx.fill();
+    ctx.fillStyle=`rgba(0,0,0,${.18+.4*k})`;ctx.beginPath();ctx.ellipse(s.X,s.Y,ballRadiusPx(s.k)*(1+.65*(1-k)),ballRadiusPx(s.k)*(.45+.3*(1-k)),0,0,7);ctx.fill();
     if(zz>6){ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWidth=1;ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(s.X,s.Y);ctx.lineTo(q.X,q.Y);ctx.stroke();ctx.setLineDash([]);}
     const rolling=b.st==='ground';
-    sphere15(ctx,q.X,q.Y,Math.max(2.6,.6*q.k),rolling?{axis:[-1,0,0],w:1}:spin15('fast'),rolling?b.roll15||0:b.t||0);
+    // A short tapered streak uses the actual direction of travel, never the ball radius.
+    if(rolling||b.st==='thrown'){
+      const vx=rolling?b.vx:(b.x1-b.x0)/b.T,vy=rolling?b.vy:(b.y1-b.y0)/b.T;
+      if(Math.hypot(vx,vy)>35){
+        const prev=fs3(b.x-vx*.019,b.y-vy*.019,zz);
+        ctx.save();ctx.lineCap='round';ctx.strokeStyle='#fff7d84d';ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(prev.X,prev.Y);ctx.lineTo(q.X,q.Y);ctx.stroke();ctx.restore()
+      }
+    }
+    sphere15(ctx,q.X,q.Y,ballRadiusPx(q.k),rolling?{axis:[-1,0,0],w:1}:spin15('fast'),rolling?b.roll15||0:b.t||0);
   }
   // 计分板
   ctx.fillStyle='#0b1530e6';ctx.beginPath();ctx.roundRect(10,10,170,74,10);ctx.fill();
@@ -3018,7 +3187,7 @@ if(diamond.on&&b.glove4){
       ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(k===4?(lang==='en'?'H':'本'):String(k),x,y+4);}}
   if(D.hint){ctx.font='14px system-ui';const hw=Math.min(W-300,ctx.measureText(tr(D.hint)).width+28),hx=Math.max(285,W/2+60-hw/2);ctx.fillStyle='#0b1530dd';ctx.beginPath();ctx.roundRect(hx,12,hw,30,8);ctx.fill();ctx.fillStyle='#d2ff8f';ctx.textAlign='center';ctx.fillText(D.hint,hx+hw/2,32);}
   drawCoach();
-  if(D.replay)drawReplay();
+  if(D.replay&&!D.replay.inPark)drawReplay();
 }
 
 /* ================= 本垒捕手模式 ================= */
@@ -3503,7 +3672,7 @@ function fvPointer(X,Y){
   for(const [k,p] of FV_PICK){const s=fs(p[0],p[1]),d=Math.hypot(s.X-X,s.Y-Y);if(d<bd){bd=d;best=k;}}
   if(bd<110)fvThrow(best);
 }
-function fvBall(x,y,z){const sh=fs(x,y),p=fs3(x,y,z),r=Math.max(2.2,p.k*.55);ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(sh.X,sh.Y,r,r*.45,0,0,7);ctx.fill();
+function fvBall(x,y,z){const sh=fs(x,y),p=fs3(x,y,z),r=ballRadiusPx(p.k);ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(sh.X,sh.Y,r,r*.45,0,0,7);ctx.fill();
   sphere15(ctx,p.X,p.Y,r,spin15("fast"),C.fv?.t||0)}
 
 function fvDraw(){
@@ -4931,6 +5100,11 @@ const leather15=Array.from({length:433},(_,i)=>{
  const a=Math.PI*i/216;
  return [.75*Math.cos(a)+.25*Math.cos(3*a),.75*Math.sin(a)-.25*Math.sin(3*a),Math.sqrt(.75)*Math.sin(2*a)]
 });
+// Field positions are in simulation units. Close cameras project feet.
+// Keep the visibility floor identical on both sides of contact.
+function ballRadiusPx(k,feetPerUnit=FT){
+ return Math.max(2.85,ballRad*FT*k/feetPerUnit)
+}
 function sphere15(c,x,y,r,spin,seconds,reverse=false,outline=1){
  if(!(r>0))return;
  const axis=spin.axis,phase=spin.w*seconds,ca=Math.cos(phase),sa=Math.sin(phase),sg=reverse?-1:1;
@@ -4942,7 +5116,7 @@ function sphere15(c,x,y,r,spin,seconds,reverse=false,outline=1){
  const fill=c.createRadialGradient(-.36*r,-.48*r,0,-.31*r,-.38*r,1.41*r);
  fill.addColorStop(0,'#fff');fill.addColorStop(.52,'#fffdf3');fill.addColorStop(.8,'#e3ded1');fill.addColorStop(1,'#969cb1');
  c.beginPath();c.arc(0,0,r,0,7);
- c.strokeStyle='#111d33db';c.lineWidth=outline*(r<5?2.2:1.6);if(outline)c.stroke();c.fillStyle=fill;c.fill();c.clip();
+ c.strokeStyle='#111d33db';c.lineWidth=outline*(2.2-.6*Math.min(1,Math.max(0,(r-4)/2)));if(outline)c.stroke();c.fillStyle=fill;c.fill();c.clip();
  if(r>=2.8){
   c.lineJoin=c.lineCap='round';
   const step=r<10?12:r<32?6:1;
@@ -4964,7 +5138,7 @@ function sphere15(c,x,y,r,spin,seconds,reverse=false,outline=1){
  c.restore()
 }
 function cBall(x,y,d,a,type,tt){
- const q=prj(x,y,d),p=C.p,f=p&&pitch15(p),r=mode==='catch'&&diamond.on?Math.max(3.85,.152*q.k):Math.max(2.2,.125*q.k);
+ const q=prj(x,y,d),p=C.p,f=p&&pitch15(p),r=ballRadiusPx(q.k,1);
  ctx.save();ctx.globalAlpha=a;sphere15(ctx,q.X,q.Y,r,f?.spin||spin15(type),f?f.t*Math.min(1,tt/p.T):tt,true);ctx.restore()
 }
 // Fit launch velocity to the selected landing and hang time so defense,
@@ -5318,7 +5492,7 @@ function bHitDraw(H){
   ctx.lineCap='round';ctx.lineJoin='round';
   for(const pass of [0,1])for(let i=1;i<=n;i++){const a=prj(pts[i-1].x,pts[i-1].y,pts[i-1].d),b=prj(pts[i].x,pts[i].y,pts[i].d),f=i/n,w=(pass?3.2:8)*(.35+.65*f);
     ctx.strokeStyle='rgba('+col+','+(pass?.35+.65*f:.12+.18*f)+')';ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(a.X,a.Y);ctx.lineTo(b.X,b.Y);ctx.stroke();}
-  sphere15(ctx,bp.X,bp.Y,Math.max(2,.13*bp.k),spin15(H.spec.type==='ground'?'curve':'fast'),bHitTime(H,prog));
+  sphere15(ctx,bp.X,bp.Y,ballRadiusPx(bp.k,1),spin15(H.spec.type==='ground'?'curve':'fast'),bHitTime(H,prog));
   ctx.restore();
 }
 function bHitBall(H){const prog=Math.min(1,H.t/bHitDur(H));return bHitPos(H,bHitTime(H,prog));}
@@ -6697,7 +6871,7 @@ function pmAnimDraw(){
     ctx.beginPath();ctx.arc(q.X,q.Y,Math.max(2,.12*q.k),0,7);ctx.fill();}
   ctx.globalAlpha=1;const q=pos(s),sh=pp(L(A.x0,A.x1,dragPart15(d,s)),0,L(A.z0,A.z1,dragPart15(d,s)));
   ctx.fillStyle='rgba(30,12,4,.35)';ctx.beginPath();ctx.ellipse(sh.X,sh.Y,.22*sh.k,.07*sh.k,0,0,7);ctx.fill();
-  sphere15(ctx,q.X,q.Y,Math.max(3,.15*q.k),spin15('fast'),A.t);
+  sphere15(ctx,q.X,q.Y,ballRadiusPx(q.k,1),spin15('fast'),A.t);
 }
 function pmPickoff(){
   if(lan)return;
@@ -6937,7 +7111,7 @@ function drawUmpCatcher(){
    const r=.62*gv.k*(1+.07*impact);
    ctx.drawImage(receiveMitt.cv,gv.X-r,gv.Y-r+3*impact,2*r,2*r);
    if(close>.05){ctx.save();ctx.beginPath();ctx.ellipse(gv.X,gv.Y-.02*r+3*impact,.34*r,(.4-.36*close)*r,0,0,7);ctx.clip();
-     sphere15(ctx,gv.X,gv.Y-.02*r+3*impact,Math.max(3,.2*gv.k*(1-.35*close)),{axis:[0,0,1],w:0},0);ctx.restore();}} // 球在口袋里被包住
+     sphere15(ctx,gv.X,gv.Y-.02*r+3*impact,ballRadiusPx(gv.k,1),{axis:[0,0,1],w:0},0);ctx.restore();}} // 球在口袋里被包住
 }
 // 打者上场 / 下场：休息区在三垒侧本垒前方
 const OPP_DUG={x:19,z:7};
@@ -7028,7 +7202,7 @@ function pmHitDraw(){
     ctx.strokeStyle='rgba('+col+','+(pass?.35+.65*f:.12+.18*f)+')';ctx.lineWidth=(pass?3.2:8)*(.35+.65*f);
     ctx.beginPath();ctx.moveTo(a.X,a.Y);ctx.lineTo(b.X,b.Y);ctx.stroke();}
   const q=pts[n];
-  sphere15(ctx,q.X,q.Y,Math.max(3,.16*q.k),spin15(H.spec.type==='ground'?'curve':'fast'),prog*H.flight);
+  sphere15(ctx,q.X,q.Y,ballRadiusPx(q.k,1),spin15(H.spec.type==='ground'?'curve':'fast'),prog*H.flight);
   ctx.restore();
 }
 function drawPmBall(){
@@ -7036,7 +7210,7 @@ function drawPmBall(){
   for(let i=8;i>=1;i--){const a=pvPos(p,Math.max(0,s-i*.03)),q=pp(a.x,a.y,a.z);ctx.globalAlpha=.06*(9-i);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(q.X,q.Y,Math.max(2,.12*q.k),0,7);ctx.fill();}
   ctx.globalAlpha=1;const a=pvPos(p,s),q=pp(a.x,a.y,a.z),sh=pp(a.x,0,a.z);
   ctx.fillStyle='rgba(30,12,4,.35)';ctx.beginPath();ctx.ellipse(sh.X,sh.Y,.22*sh.k,.07*sh.k,0,0,7);ctx.fill();
-  sphere15(ctx,q.X,q.Y,Math.max(3,.13*q.k),p.spin,s*p.Tsim);
+  sphere15(ctx,q.X,q.Y,ballRadiusPx(q.k,1),p.spin,s*p.Tsim);
 
 
 }
@@ -7917,6 +8091,14 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2026-12-31 · V48',['各球场的封杀和触杀默认使用多机位回放，保留踩垒、接球、触杀时间和判定差值。'],['Multi-angle replays replace split screens for close force and tag plays across parks. Foot, catch, tag and decision margins remain visible.']],
+  ['2026-12-31 · V47',['Mustang 测试赛新增多机位慢放，支持暂停、逐帧、重播和时间轴定位。'],['Mustang test match adds three close-play cameras, pause, frame stepping, replay and seeking.']],
+  ['2026-12-31 · V46',['统一投球、击球和守备的棒球投影半径，修复触球瞬间放大，调整球影和高速拖尾。'],['Use a shared ball radius through contact and fielding, with a consistent distance floor, shadow and short motion trail.']],
+  ['2026-12-31 · V45',['Mustang 测试场新增草皮和红土磨损、球员动作投影、白天、黄昏和夜场灯光。在设置里切换。'],['Mustang test match adds worn turf and dirt, pose-based shadows and day, sunset or night lighting in Settings.']],
+  ['2026-12-31 · V44',['独立比赛测试版 match.html 接入 Mustang 3D 场地、自动守备和跟球镜头。'],['Standalone match.html uses the Mustang 3D park, live AI defense and ball tracking.']],
+  ['2026-12-31 · V43',['Mustang 测试场加入球员、投打、跑垒及棒球旋转演示，可暂停和切换机位。'],['Add player, pitch, swing, running and spinning ball demo to the Mustang preview.']],
+  ['2026-12-31 · V42',['两侧休息区与一、三垒边线平行，调整长凳、立柱、围栏和出入口。'],['Align both Mustang dugouts with their foul lines and adjust benches, posts and gates.']],
+  ['2026-12-31 · V41',['按卫星图调整 Mustang 测试场的红土、投手丘、围墙和树线，新增卫星机位。'],['Refine Mustang preview from aerial reference and add overhead camera 7.']],
   ['2026-12-31 · V40',['新增 Hart Mustang Field 独立 3D 球场预览（stadium.html），支持六个机位、旋转缩放和日落切换。正式比赛保持原样。'],['Preview Hart Mustang Field in stadium.html with six cameras, orbit, zoom and sunset lighting. Match rendering is unchanged.']],
   ['2026-12-31 · V39',['守备员按地滚球来向和接近速度调整接球动作，移动中保留步伐，漏接后起身追球。'],['Fielders time ground-ball pickups to the incoming path, keep stepping on the move and recover into a chase after a miss.']],
   ['2026-12-31 · V38',['逐姿势修正球员卡发色区域，补齐发梢和辫子，保护帽檐、头盔、球棒和脸部。'],['Refined hair tinting across player card poses, including loose ends and braids, with separate boundaries for gear and faces.']],
@@ -8513,6 +8695,16 @@ const diamond=(()=>{
   for(let y=1;y<h-1;y++)for(let i=stride*y+1,end=i+w-2;i<=end;i++)if(dep[i]){
    const d=dep[i];if(!dep[i-1]||!dep[i+1]||!dep[i-stride]||!dep[i+stride]||d-Math.min(dep[i-1],dep[i+1],dep[i-stride],dep[i+stride])>threshold)rgba[i]=0xff342117;
   }
+  if(replayLens&&!(PARK.hart&&window.hartRender)){
+   const base=project([J.pel[0],0,J.pel[2]])
+   shadow(c,base,base.k*(options.helmet?1.05:1.28),base.k*.21)
+   for(const limb of [J.lAnk,J.rAnk]){
+    if(limb&&limb[1]<.46){
+     const foot=project([limb[0],0,limb[2]])
+     shadow(c,foot,foot.k*.39,foot.k*.115)
+    }
+   }
+  }
   g.putImageData(img,0,0);c.drawImage(canvas,0,0,w,h,ox,oy,w/ss,h/ss);
  }
 
@@ -8645,7 +8837,7 @@ if(!c)return J;
    }
    const f=D.pitch15;f.timer=D.timer;
    const a=pitchSample(f.path,u*f.t,f.t),q=fs3(-a.x,a.z+2,a.y);
-   sphere15(ctx,q.X,q.Y,L(Math.max(1.65,.117*q.k),2.85,smooth(u*5)),f.spin,u*f.t,true)
+   sphere15(ctx,q.X,q.Y,ballRadiusPx(q.k),f.spin,u*f.t,true)
 
 
 
@@ -8980,9 +9172,9 @@ function replayRunner4(c,G,K,num,m,bag){
  j.lAnk=mix(j.lAnk,[.21,.325,1.01],contact);
  j.lToe=mix(j.lToe,[.21,.292,1.43],contact);
  const origin=L(edge+RP_SPEED*m.t-(1.41-.06*contact)*k,m.slide+14-2.32*k,u);
- const p=side4(origin,G,1,k);shadow(c,{X:origin,Y:G},k*(1+u*.88),6);
+ const side=side4(origin,G,1,k),p=replayLens?replayProjector(side,origin):side;if(!replayLens)shadow(c,{X:origin,Y:G},k*(1+u*.88),6);
  model(c,j,p,K,look4(K,num),num,'',Z,{helmet:true});
- if(u>.35)rpDust(c,m.slide-24,G,Math.max(0,m.t+.26),u*.58)
+ if(!replayLens&&u>.35)rpDust(c,m.slide-24,G,Math.max(0,m.t+.26),u*.58)
 }
 function replayFielder4(c,G,K,num,R,g,hx,hy,sx,sy,feet,gx,gy){
  const k=34,j=pose4(),turn=R.tag?smooth((g-R.tc+.045)/Math.max(.1,R.tt-R.tc+.045)):0;
@@ -9000,9 +9192,9 @@ function replayFielder4(c,G,K,num,R,g,hx,hy,sx,sy,feet,gx,gy){
  }
  j.lHand=pt(gx,gy,.66);j.lEl=plus(mix(j.lSh,j.lHand,.46),[.18,-.22,0]);
  j.rEl=plus(j.rSh,[-.24,-.54,-.38]);j.rHand=plus(j.rEl,[-.13,.16,-.57]);
- shadow(c,{X:hx,Y:G},43,6);
- model(c,j,p,K,look4(K,num),num,'',Z,{mitt:true,tag:R.tag,catcher:R.fk==="C"});
- if(g>=R.tc){c.fillStyle='white';c.beginPath();c.arc(gx,gy,4.5,0,7);c.fill()}
+ if(!replayLens)shadow(c,{X:hx,Y:G},43,6);
+ model(c,j,replayLens?replayProjector(p,hx,true):p,K,look4(K,num),num,'',Z,{mitt:true,tag:R.tag,catcher:R.fk==="C"});
+ if(!replayLens&&g>=R.tc){c.fillStyle='white';c.beginPath();c.arc(gx,gy,4.5,0,7);c.fill()}
  return [gx,gy,0]
 }
 

@@ -2,7 +2,7 @@
 <title>Hart Mustang Field · Riders</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101e31;color:white;font:14px system-ui;overflow:hidden}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
-header,footer{position:fixed;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none;padding:22px 3vw;background:linear-gradient(#0a142ebd,transparent)}
+header,footer{z-index:2;position:fixed;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none;padding:22px 3vw;background:linear-gradient(#0a142ebd,transparent)}
 header{top:0;align-items:flex-start}b{font:italic 900 clamp(20px,3vw,34px) Arial;letter-spacing:-1px;display:block;text-shadow:0 2px 8px #12223a}small{font:700 11px monospace;color:#c2fe65;letter-spacing:2px}
 footer{bottom:0;background:linear-gradient(transparent,#071527db);flex-direction:column;padding-bottom:20px}
 nav{display:flex;pointer-events:auto;padding:5px;border-radius:24px;background:#08172ce6;box-shadow:0 2px 12px #101b2b40;gap:2px}
@@ -11,5 +11,5 @@ button{color:#fff;border:none;cursor:pointer;background:none;border-radius:20px;
 @media(max-width:650px){button{padding:8px;font-size:12px}header{flex-wrap:wrap;padding-top:12px}small{letter-spacing:1px}footer{gap:6px}}
 </style>
 <header><div><small>ROUGH RIDERS　/　10U　·　01</small><b>Hart Mustang Field</b></div><nav><button id="light">切换黄昏</button><button id="reset">复位</button></nav></header>
-<footer><div id="tip">拖动旋转 · 滚轮或双指缩放 · 数字键 1–6 切换机位</div><nav id="cams"></nav></footer>
+<footer><div id="tip">正在加载球员…</div><nav id="cams"></nav></footer>
 <div id="error">正在载入球场…</div>
