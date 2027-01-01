@@ -21,7 +21,7 @@ function followLive(dt,b){
  return true
 }
 function showHart(g,...args){
- if(!PARK.hart||!window.hartRender)return false
- try{return window.hartRender(g,...args)}
+ if(!window.hartRender)return false
+ try{return window.hartRender(PARK,g,...args)}
  catch(e){console.warn('Falling back to classic field',e);window.hartRender=null;return false}
 }

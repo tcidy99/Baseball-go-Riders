@@ -2,12 +2,23 @@ renderer.setSize(1080,720,false)
 // Cut away the backstop and clubhouse when the field camera is behind home.
 renderer.localClippingEnabled=true
 const cutaway=new T.Plane(new T.Vector3(0,0,-1).normalize(),0)
-for(const obj of scene.children)if(obj.isMesh&&obj!==sky&&obj.geometry!==ground)obj.material.clippingPlanes=[cutaway]
 let lost=false
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true})
 renderer.domElement.addEventListener('webglcontextrestored',()=>{lost=false})
-window.hartRender=(ctx,eye,forward,f,x=450,y=300)=>{
+let current,park,override
+window.hartRender=(skin,ctx,eye,forward,f,x=450,y=300)=>{
  if(lost||renderer.getContext().isContextLost())return false
+ if(current!==skin){
+  if(park)park.scene.traverse(o=>{
+   if(o.isMesh)o.geometry.dispose()
+   if(o.material){o.material.map?.dispose();o.material.dispose()}
+  })
+  park=createPark(renderer,skin)
+  current=skin
+  if(override!=null)park.lighting(override)
+  for(const obj of park.scene.children)if(obj.isMesh&&obj!==park.sky&&obj.geometry!==park.ground)obj.material.clippingPlanes=[cutaway]
+ }
+ const {cam,scene,sky}=park
  cam.position.copy(V(...eye))
  cam.lookAt(V(...forward).add(cam.position))
  cutaway.constant=eye[1]<-20?19:2400
@@ -24,4 +35,4 @@ window.hartRender=(ctx,eye,forward,f,x=450,y=300)=>{
  ctx.drawImage(renderer.domElement,0,0,900,600)
  return true
 }
-window.hartLighting=lighting
+window.hartLighting=i=>{override=i;park?.lighting(i)}

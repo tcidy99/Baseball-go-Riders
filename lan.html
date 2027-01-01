@@ -45,7 +45,7 @@ function connect(create){
  half=m.half;const bat=id===half%2
  $('#role').textContent=(id?'主队':'客队')+(bat?' · 打击':' · 投球')
  loaded=false;queue=[];view.hidden=false
- view.src='/game?lan='+half+'&order='+m.order[half%2]+(bat?'':'&pitch=1')
+ view.src='/game?lan='+half+'&parkSeed='+room+'&order='+m.order[half%2]+(bat?'':'&pitch=1')
  view.focus()
  return
  }

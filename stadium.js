@@ -1,12 +1,14 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-const $=id=>document.getElementById(id),P=hartField(),rand=seeded(P.seed)
+const $=id=>document.getElementById(id)
 $('error').textContent='无法启动 3D 预览，请在支持 WebGL 2 的浏览器中打开。'
-const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(50,1,.3,2400)
+const renderer=new T.WebGLRenderer({antialias:true})
 document.body.appendChild(renderer.domElement)
 const V=(x,y,h=0)=>new T.Vector3(x,h,-y),orbit=new OrbitControls(cam,renderer.domElement)
 orbit.maxPolarAngle=Math.PI*.496;orbit.minDistance=2;orbit.maxDistance=650;orbit.enablePan=false
+function createPark(renderer,P){
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(50,1,.3,2400),rand=seeded(P.seed??817)
 const ambient=new T.HemisphereLight(0xfff5e1,0x77876a,1.95),sun=new T.DirectionalLight(0xffedc6,2.05)
 sun.position.set(-120,170,80);scene.add(ambient,sun)
 scene.fog=new T.FogExp2(0xc5d5d5,.00125)
@@ -67,20 +69,20 @@ function weatherAtlas(img){
  }
 }
 
-const soil=canvas(3072,3072),S=6
-soil.setTransform(S,0,0,-S,1536,394*S)
+const S=4,res=512*S,soil=canvas(res,res)
+soil.setTransform(S,0,0,-S,res/2,394*S)
 const path=(pts,fill,stroke,width=.25)=>{
- soil.beginPath();pts.forEach(([x,y])=>soil.lineTo(x,y));if(pts.length>2)soil.closePath()
+ soil.beginPath();pts.forEach(([x,y])=>soil.lineTo(x,y));if(fill||boxes.includes(pts))soil.closePath()
  if(fill){soil.fillStyle=fill;soil.fill()}
  if(stroke){soil.strokeStyle=stroke;soil.lineWidth=width;soil.stroke()}
 }
-soil.fillStyle='#658739';soil.fillRect(-256,-118,512,512)
+soil.fillStyle=P.hart?'#658739':P.rough;soil.fillRect(-256,-118,512,512)
 for(const q of stripes)path(q,'#c6da7309')
-for(let i=0;i<3300;i++){
+if(P.hart)for(let i=0;i<3300;i++){
  soil.fillStyle=i%2?'#dbb96720':'#38461915';soil.beginPath();soil.ellipse(rand()*510-255,rand()*445-60,.5+rand()*6,.4+rand()*3,rand()*3,0,7);soil.fill()
 }
-const hartRadius=a=>220+50*Math.cos(2*a)
-const boundary=fieldEdge.map(([x,y])=>{const a=Math.atan2(x,y),r=hartRadius(a);return [r*Math.sin(a),r*Math.cos(a)]})
+const radiusAt=a=>P.hart?220+50*Math.cos(2*a):wallD(a)
+const boundary=fieldEdge.map(([x,y])=>{const a=Math.atan2(x,y),r=radiusAt(a);return [r*Math.sin(a),r*Math.cos(a)]})
 const dirt='#cd925c'
 // Trace the visible first-base half of the aerial and mirror the shaded third-base half.
 const aerial=(u,v)=>[(u-515-v+490)/Math.SQRT2/1.5,(515-u+490-v)/Math.SQRT2/1.5]
@@ -88,6 +90,7 @@ function symmetric(edge){
  const pts=edge.map(p=>aerial(...p))
  return pts.concat(pts.slice().reverse().map(([x,y])=>[-x,y]))
 }
+if(P.hart){
 path(symmetric([[515,490],[513,369],[562,369],[562,342],[519,345],[493,341],[468,336],[451,336],[419,334],[398,334],[385,336],[377,339],[372,343]]),dirt)
 path(symmetric([[515,490],[512,468],[511,406],[479,400],[449,396],[430,396],[423,399]]),'#75813e')
 path(symmetric([[501,476],[486,450],[469,424],[462,420],[445,420]]),'#bf8054')
@@ -97,13 +100,39 @@ for(let i=0;i<4200;i++){
  soil.fillRect(x+rand()*11-5.5,y+rand()*11-5.5,.2+rand(),.08+rand()*.3)
 }
 wearSurface()
-for(const side of [-1,1]){
- path([[0,0],sideline(side,hartRadius(Math.PI/4),0)],null,P.chalk,.36)
- path([sideline(side,45,4.5),sideline(side,90,4.5)],null,P.chalk,.22)
+}else{
+ path(fairShape,P.grass)
+ soil.save();soil.clip()
+ for(const q of stripes)path(q,P.synthetic?'#a6faaa2b':P.community?'#e1e7860b':'#ceffad16')
+ path(track,P.track);path(infieldArc,P.clay)
+ soil.restore()
+ for(const strip of aprons)path(strip,P.clay)
+ path(turf,P.grass);soil.save();soil.clip()
+ for(const q of stripes.slice(0,5))path(q,P.synthetic?"#a6faaa2b":"#ffffff10")
+ soil.restore()
+ for(const q of cutouts)path(q,P.clay)
+ for(const patch of P.patches||[])path(patch.points,patch.color)
+ if(P.synthetic){
+  path(fairShape);soil.save();soil.clip()
+  for(let y=15;y<330;y+=15)path([[-240,y],[240,y]],null,'#132f3228',.62)
+  soil.restore()
+ }else wearSurface()
 }
-for(const q of boxes)path(q,null,P.chalk,.2)
-const img=soil.getImageData(0,0,3072,3072)
-weatherAtlas(img)
+// Keep chalk crisp even when viewed inches above the batter's box.
+function chalk(points,thickness=.18){
+ for(let i=1;i<points.length;i++){
+  const [x,y]=points[i-1],[u,v]=points[i]
+  box((x+u)/2,(y+v)/2,.012,Math.hypot(u-x,v-y)+.025,thickness,.014,P.chalk,Math.atan2(v-y,u-x))
+ }
+}
+for(const side of [-1,1]){
+ chalk([[0,0],sideline(side,radiusAt(Math.PI/4),0)],.31)
+ chalk([sideline(side,67,23),sideline(side,67,15),sideline(side,87,15),sideline(side,87,23)])
+}
+chalk([sideline(1,45,0),sideline(1,45,3),sideline(1,90,3)])
+for(const q of boxes)chalk([...q,q[0]])
+const img=soil.getImageData(0,0,res,res)
+if(!P.synthetic)weatherAtlas(img)
 soil.putImageData(img,0,0)
 const ground=new T.PlaneGeometry(512,512,256,256).rotateX(-Math.PI/2),pos=ground.attributes.position
 for(let i=0;i<pos.count;i++){
@@ -135,14 +164,14 @@ mesh(home,new T.MeshBasicMaterial({color:0xfffdf5}),V(0,0))
 function fence(a,b,h){
  const [x,y]=a,[u,v]=b,len=Math.hypot(x-u,y-v),rot=Math.atan2(v-y,u-x)
  box((x+u)/2,(y+v)/2,0,len+.12,.52,h,P.wall,rot)
- pole([x,y,h],[u,v,h],.21,'#ffcf4b');pole([x,y,0],[x,y,h],.25,'#345a5b')
+ pole([x,y,h],[u,v,h],.21,P.trim);pole([x,y,0],[x,y,h],.25,'#345a5b')
 }
 for(let i=1;i<fieldEdge.length;i++)fence(boundary[i-1],boundary[i],10)
 for(const a of [-.72,0,.72]){
- const d=hartRadius(a)-.5;sign(String(ftOf(d+.5)),Math.sin(a)*d,Math.cos(a)*d,7.3,10,3,-a)
+ const d=radiusAt(a)-.5;sign(String(ftOf(d+.5)),Math.sin(a)*d,Math.cos(a)*d,7.3,10,3,-a)
 }
 for(const s of [-1,1]){
- const [x,y]=sideline(s,220,0);pole([x,y,0],[x,y,42],.38,'#ffbd1f')
+ const [x,y]=sideline(s,radiusAt(Math.PI/4),0);pole([x,y,0],[x,y,42],.38,'#ffbd1f')
  // u runs along the foul line, v measures perpendicular distance into foul territory.
  const at=(u,v)=>sideline(s,u,v)
  const beam=(u,v,h,length,width,height,color)=>box(...at(u,v),h,length,width,height,color,s*Math.PI/4)
@@ -157,6 +186,13 @@ for(const s of [-1,1]){
  for(const v of [37,52])for(let u=26;u<=74;u+=12)beam(u,v,0,1,1,11,'#a2b6b7')
 }
 fence([-36,-BSTOP],[36,-BSTOP],7)
+for(let x=-33;x<=33;x+=6){
+ box(x,-BSTOP+.31,0,5.91,.28,6.86,P.hart?'#197579':P.wall)
+ box(x-2.88,-BSTOP+.46,.1,.045,.04,6.65,'#172f34')
+}
+if(!P.community||P.hart)for(const x of [-9,9])
+ sign(P.hart?'HART MUSTANG':P.brand,x,-BSTOP+.5,3.93,10,2.1,Math.PI,P.hart?'#197579':P.wall,P.hart?'#fff4cf':P.trim)
+if(P.hart){
 box(0,-35,0,66,15,23,'#d6ad88')
 part(new T.CylinderGeometry(5,43,11,8).rotateY(Math.PI/8),'#628491',V(0,-65,28))
 part(new T.CylinderGeometry(37,37,23,8).rotateY(Math.PI/8),'#d6ad88',V(0,-65,11.5))
@@ -197,7 +233,8 @@ for(const h of [77,94,108])for(const a of [-620,-225,-155]){
  const wire=t=>[a+t*(end-a),366,h-4*t*(1-t)*(end-a)*.042]
  for(let k=0;k<22;k++)pole(wire(k/22),wire((k+1)/22),.13,'#2b3947')
 }
-const lightPoles=[[-135,48],[135,48],[-182,188],[182,188],[-96,270],[96,270]]
+}else buildSurroundings()
+const lightPoles=P.hart?[[-135,48],[135,48],[-182,188],[182,188],[-96,270],[96,270]]:[[-125,29],[125,29],[-249,220],[249,220],[-115,336],[115,336]]
 for(const [x,y] of lightPoles){
  pole([x,y,0],[x,y,65],.62,'#455051')
  box(x,y,63,18,1,1,'#344254')
@@ -213,9 +250,9 @@ for(const [color,gs] of groups){
 }
 groups.clear()
 const sky=new T.Mesh(new T.SphereGeometry(1600,48,28),new T.ShaderMaterial({
- side:T.BackSide,depthWrite:false,uniforms:{dusk:{value:0}},
+ side:T.BackSide,depthWrite:false,uniforms:{dusk:{value:0},zenith:{value:new T.Color(P.hart?'#509ee1':P.sky).convertLinearToSRGB()},horizon:{value:new T.Color(P.hart?'#dbf4ff':P.haze).convertLinearToSRGB()}},
  vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec3 dir;uniform float dusk;
+ fragmentShader:`varying vec3 dir;uniform float dusk;uniform vec3 zenith,horizon;
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545);}
  float clouds(vec2 p){
   vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
@@ -224,7 +261,7 @@ const sky=new T.Mesh(new T.SphereGeometry(1600,48,28),new T.ShaderMaterial({
  void main(){
   vec3 d=normalize(dir);float h=pow(smoothstep(0.,.76,d.y),.32);
   float evening=min(1.,dusk),night=max(0.,dusk-1.);
-  vec3 day=mix(vec3(.70,.84,.93),vec3(.08,.36,.75),h);
+  vec3 day=mix(horizon,zenith,h);
   vec3 sunset=mix(vec3(1.,.54,.26),vec3(.12,.14,.38),h);
   vec3 c=mix(mix(day,sunset,evening),mix(vec3(.19,.25,.41),vec3(.027,.045,.13),h),night);
   vec2 p=d.xz*3./max(.14,d.y+.1);
@@ -255,7 +292,76 @@ function lighting(i){
  scene.fog.color.set([0xc5d5d5,0x967487,0x233451][i])
  glowMaterial.opacity=[0,.63,.92][i]
 }
-lighting(0)
+function buildSurroundings(){
+ const pick=a=>a[Math.floor(rand()*a.length)]
+ function tree(x,y,w){
+  box(x,y,0,w*.081,w*.081,w*.59,'#73563d')
+  for(let n=0;n<5;n++){
+   const a=n*2.4,r=w*(n===4?0:.19),size=w*(.24+rand()*.10)
+   part(new T.DodecahedronGeometry(size).scale(1,1.23,1),[P.dark,P.dark,P.mid,P.mid,P.light][n],V(x+r*Math.cos(a),y+r*Math.sin(a),w*(.49+n*.081)),a)
+  }
+ }
+ function house(x,y,w){
+  const h=w*.35
+  box(x,y,0,w*.79,w*.55,h,pick(['#ead3b0','#efdfcf','#c5b9a6']))
+  part(new T.ConeGeometry(w*.64,w*.24,4).rotateY(Math.PI/4).scale(1,1,.74),pick(['#81453b','#526077','#77564a']),V(x,y,h+w*.12))
+  for(const s of [-1,1])for(const dx of [-.26,0,.26]){
+   box(x+dx*w,y+s*w*.28,h*.32,w*.14,.4,h*.42,P.evening?'#ffe9a4':'#587491')
+  }
+ }
+ if(P.community){
+  if(P.lot){
+   const t=P.lotCenter,d=wallD(t)+29,x=d*Math.sin(t),y=d*Math.cos(t)
+   box(x,y,-.32,207,51,.35,'#676b70',-t)
+   for(let k=-5;k<=5;k++)box(x+19*k*Math.cos(t),y-19*k*Math.sin(t),.05,.28,22,.08,'#eee8cd',-t)
+  }
+  for(const {kind,x,y,w} of P.scenery){
+   if(kind==='tree')tree(x,y,w*.85)
+   else if(kind==='house')house(x,y,w)
+   else if(kind==='car'){
+    const paint=pick(['#e8ded2','#54678c','#93392d','#273144','#b8bec4'])
+    box(x,y,1,14,6,3.4,paint);box(x,y,4,8,5.6,2.6,'#344962');box(x,y,6.6,8.4,5.8,.48,paint)
+    for(const s of [-1,1])box(x+s*4.5,y,0,2.6,6.5,2.6,'#262937')
+   }
+  }
+  for(let n=0;n<22;n++){
+   const x=rand()*364-182,y=-72-rand()*55
+   if(P.homes&&n%5===0)house(x,y,40);else tree(x,y,27+rand()*25)
+  }
+  box(0,-29,0,78,2,6,P.wall)
+ }else{
+  // Stepped grandstands and spectators along the outfield and behind home.
+  function section(x,y,a,w){
+   const c=Math.cos(a),s=Math.sin(a)
+   const seat=(u,v,z,l,d,h,col)=>box(x+u*c-v*s,y+u*s+v*c,z,l,d,h,col,a)
+   for(let r=0;r<10;r++){
+    const z=9+r*2.45
+    seat(0,4*r,0,w,4.2,z,P.seats)
+    for(let u=-w/2+2;u<w/2-2;u+=3.6)if(rand()>.19){
+     seat(u,4*r,z,1.95,1.6,2,pick(['#cf5051','#eff1db','#437ca5','#eca758',P.trim]))
+     seat(u,4*r,z+2,1.25,1.25,1.15,'#dba985')
+    }
+   }
+   seat(0,39,32,w,1,4,P.trim)
+   seat(0,26,41,w,32,1.25,P.seats)
+   for(const u of [-w*.45,w*.45])seat(u,35,30,1,1,11,P.wall)
+  }
+  for(let n=-8;n<=8;n++){
+   const t=n*.092,d=wallD(t)+12
+   section(d*Math.sin(t),d*Math.cos(t),-t,30)
+  }
+  for(let n=-2;n<=2;n++)section(n*41,-33,Math.PI,41)
+  sign(P.brand,0,wallD(0)+4,23,78,13,0,P.wall,P.trim)
+  sign(P.brand,0,-28,16,64,10,Math.PI,P.wall,P.trim)
+ }
+ for(let x=-36;x<=36;x+=12)pole([x,-24,0],[x,-24,26],.18,'#63727a')
+ for(let h=8;h<=26;h+=2)pole([-36,-24,h],[36,-24,h],.044,'#596365')
+}
+
+lighting(P.hart?0:P.evening?(P.seed&1?2:1):P.brand==='SUNSET PARK'?1:0)
+return {scene,cam,sky,ground,lighting,lightMode}
+}
+const {scene,cam,sky,ground,lighting,lightMode}=createPark(renderer,hartField())
 
 let dusk=false,index=0
 function render(){scene.fog.density=index===6?.0004:.00125;sky.position.copy(cam.position);renderer.render(scene,cam)}
