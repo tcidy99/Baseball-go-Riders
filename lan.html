@@ -2,22 +2,61 @@
 <title>Riders · LAN</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#081631;color:#ecf6ff;text-align:center;font:16px system-ui}button,input,select{font:inherit;padding:.65em;border:0;border-radius:9px;margin:4px;max-width:100%}button{font-weight:bold;background:#adfa40;color:#112448;cursor:pointer}button:disabled{opacity:.48}main{margin:12vh auto;max-width:470px;background:#14294c;border-radius:18px;padding:24px}h1,b{color:#afff43}header{display:flex;align-items:center;justify-content:space-evenly;min-height:56px;gap:5px;flex-wrap:wrap}iframe{border:0;width:100%;height:calc(100dvh - 65px)}[hidden]{display:none!important}
+body.wide{overflow:hidden}body.wide iframe{position:fixed;inset:0;height:100dvh;z-index:2}
+#change{position:fixed;inset:0;z-index:3;background:#081631;display:grid;place-content:center;gap:16px;font-size:22px}
+#change b{font-size:32px}
 </style>
 <main id="lobby"><b>ROUGH RIDERS · LAN</b><h1>局域网对决</h1><p>三局比赛 · 平局加赛 · 自动守备</p>
 <button id="host">创建房间 · RR 先打</button><hr><input id="code" inputmode="numeric" maxlength="6" placeholder="六位房间号"><button id="join">加入 · 101 Nation 先投</button><p id="note">两台设备请连接同一局域网</p><a style="color:white" href="/game">单机游戏</a></main>
 <header hidden><b id="score"></b><span id="role"></span><button onclick="location.reload()">退出</button></header>
+<div id="change" hidden><b id="next"></b><span id="summary"></span></div>
 <iframe hidden title="LAN · 投打对决"></iframe>
 <script>
 const $=s=>document.querySelector(s),view=$('iframe')
 let room,key,id,half=-1,stream,ended=false,loaded=false,queue=[]
+// The persistent outer document owns fullscreen across game-frame navigations.
+let wide=false,real=false,pending=null
+function syncWide(on){
+ wide=on;document.body.classList.toggle('wide',on)
+ if(loaded)view.contentWindow.lanWide?.(on)
+}
+window.lanFullscreen=on=>{
+ syncWide(on)
+ const root=document.documentElement,active=document.fullscreenElement||document.webkitFullscreenElement
+ try{
+  if(on&&!active)(root.requestFullscreen||root.webkitRequestFullscreen)?.call(root)?.catch(()=>{})
+  if(!on&&active)(document.exitFullscreen||document.webkitExitFullscreen)?.call(document)?.catch(()=>{})
+ }catch{}
+}
+for(const ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{
+ const active=!!(document.fullscreenElement||document.webkitFullscreenElement)
+ if(real&&!active)syncWide(false)
+ real=active
+})
+function changeHalf(){
+ if(ended||!pending)return
+ if(loaded&&view.contentWindow.lanBusy?.()){setTimeout(changeHalf,60);return}
+ const m=pending;pending=null
+ if(m.over)return stop(m.score[id]>m.score[1-id]?'比赛结束 · 你赢了！':'比赛结束 · 对方胜')
+ const bat=id===m.half%2,delay=half<0?0:950
+ half=m.half;loaded=false
+ $('#role').textContent=(id?'客机':'房主')+(bat?' · 打击':' · 投球')
+ $('#next').textContent='第 '+(1+(half>>1))+' 局'+(half%2?'下':'上')+'  ·  '+(bat?'轮到你打击':'轮到你投球')
+ $('#summary').textContent='RR  '+m.score[0]+'  :  '+m.score[1]+'  101 Nation'
+ $('#change').hidden=false
+ view.hidden=false;view.style.visibility='hidden'
+ setTimeout(()=>{
+  if(!ended)view.src='/game?lan='+half+'&parkSeed='+room+'&order='+m.order[half%2]+(bat?'':'&pitch=1')
+ },delay)
+}
 window.lanLoaded=turn=>{
  if(turn!==half)return
- loaded=true
+ loaded=true;syncWide(wide);view.style.visibility="visible";$("#change").hidden=true;view.focus()
  for(const m of queue)view.contentWindow.lanEvent(m)
  queue=[]
 }
 function stop(msg){
- ended=true;stream.close();view.remove();$('header').hidden=false;$('#role').textContent=msg;$('#lobby').hidden=true
+ ended=true;pending=null;$('#change').hidden=true;syncWide(false);stream.close();view.remove();$('header').hidden=false;$('#role').textContent=msg;$('#lobby').hidden=true
 }
 async function post(data){
  if(ended)return
@@ -40,20 +79,16 @@ function connect(create){
  if(m.event==='state'){
  $('#lobby').hidden=true;$('header').hidden=false
  $('#score').textContent='RR '+m.score[0]+' : '+m.score[1]+' 101 Nation · '+(1+(m.half>>1))+' 局'+(m.half%2?'下':'上')
- if(m.over)return stop(m.score[id]>m.score[1-id]?'比赛结束 · 你赢了！':'比赛结束 · 你输了')
- if(half===m.half)return
- half=m.half;const bat=id===half%2
- $('#role').textContent=(id?'主队':'客队')+(bat?' · 打击':' · 投球')
- loaded=false;queue=[];view.hidden=false
- view.src='/game?lan='+half+'&parkSeed='+room+'&order='+m.order[half%2]+(bat?'':'&pitch=1')
- view.focus()
+ if(half===m.half&&!m.over)return
+ if(!pending){pending=m;queue=[];changeHalf()}
  return
  }
+ if(pending){queue.push(m);return}
  if(m.event==='ready')view.focus()
  if(loaded)view.contentWindow.lanEvent(m)
  else queue.push(m)
  }
 }
-window.lanSend=(turn,m)=>{if(turn===half)return post(m)}
+window.lanSend=(turn,m)=>{if(turn===half&&!pending)return post(m)}
 $('#host').onclick=()=>connect(true);$('#join').onclick=()=>connect(false)
 </script></html>
