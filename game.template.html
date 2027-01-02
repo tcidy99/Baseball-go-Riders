@@ -4821,9 +4821,7 @@ function drawBatter3D(lk,num,wk){
   wk=wk||null;const SKIN=lk.skin,SKIN2=lk.skin2,HAIR=lk.hair,WS=lk.w,A0=wk?wk.alpha:1,OX=wk?wk.ox:0,OD=wk?wk.od:0;
   const sg=batSg(),D=8.6,K=pal(mode==='bat'),us=K===PAL.us;
   const manual=mode==='bat',box=diamond.on&&(mode==='catch'||manual)&&!wk;
-  // Manual swings resolve on input. Start a confirmed hit at contact, while
-  // whiffs and CPU swings retain the full forward swing.
-  const elapsed=box&&manual&&C.bat>=0&&B.swing?.barrel?C.bat+.16:C.bat;
+  const elapsed=C.bat;
   const t3=box?boxClock(C,elapsed,C.phase==='windup'?1-C.timer/WU:0,!manual):sw3Time();
   let J=box?boxPose(C,t3,elapsed,true):SW3.pose(t3);J.idleTime=t3;
   // 预备时轻轻晃棒
@@ -5834,7 +5832,22 @@ function bSwing(){
   B.stats={ev,la,dir:Math.round(dir),q,dt,tlab,dist:0,vo:Math.round(bv*12*10)/10};
   const foul=Math.abs(dir)>46||la>66;
   Object.assign(B.feedback,{q,stats:B.stats,foul});
+  // Lock the input now. Launch and play the effects on the contact frame.
+  // Continue along the final pitch tangent even when input lands exactly at T.
+  // Keep the judgement at input and use one screen point for bat, FX and exit.
+  let hitX=B.aim.x,hitY=B.aim.y;
+  if(diamond.on){
+    const end=cPos(p,1),prev=cPos(p,1-.025/p.T);
+    const e=prj(end.x,end.y,end.d),a=prj(prev.x,prev.y,prev.d);
+    const k=Math.min(1.35,38/Math.max(1,Math.hypot(e.X-a.X,e.Y-a.Y)));
+    ps.X=e.X+k*(e.X-a.X);ps.Y=e.Y+k*(e.Y-a.Y);
+    const hit=bUnprj(ps.X,ps.Y);
+    hitX=hit.x;hitY=hit.y;
+  }
   B.swing.barrel={X:ps.X,Y:ps.Y};
+  if(diamond.on)B.swing.contact=contact;
+  else contact();
+  function contact(){
   bImpact(ps.X,ps.Y,q,foul);
   if(!foul&&q>=.9&&Math.abs(dt)<=.02){
     B.impact.perfect=true;
@@ -5846,7 +5859,7 @@ function bSwing(){
   if(B.impact.perfect){B.flash=.16;say(450,180,'完美击球！','#ffd23f',36);shake=.25;}
   const v=ev*1.467,a=dir*Math.PI/180;
   if(Math.abs(dir)>46||la>66){if(B.steal){B.steal.steal=false;B.steal=null;}setCall('界外球');if(C.s<2)C.s++;B.stats=null;C.timer=.95;
-    if(lan)lan.result(false);B.hitFly=makeHitFly(B.aim.x,B.aim.y,la<8?{type:'ground',a,v:v*.8}:{type:'fly',a,d:Math.max(60,v*v/32*Math.sin(2*la*Math.PI/180)*.6),T:Math.max(1,2*v*Math.sin(la*Math.PI/180)/32*.85),h:Math.max(6,Math.pow(v*Math.sin(la*Math.PI/180),2)/64*.8)},true);return;}
+    if(lan)lan.result(false);B.hitFly=makeHitFly(hitX,hitY,la<8?{type:'ground',a,v:v*.8}:{type:'fly',a,d:Math.max(60,v*v/32*Math.sin(2*la*Math.PI/180)*.6),T:Math.max(1,2*v*Math.sin(la*Math.PI/180)/32*.85),h:Math.max(6,Math.pow(v*Math.sin(la*Math.PI/180),2)/64*.8)},true);return;}
   if(la<8){B.spec={type:'ground',a,v:v*Math.max(.6,.8+la*.006)};}
   else{const th=la*Math.PI/180;let d=v*v/32*Math.sin(2*th)*(.72+Math.max(0,25-la)*.009)*(1-Math.max(0,la-28)*.018)*.7; /* 10U：小朋友打得没那么远，按场地比例缩到约 70% */ // 按 Statcast 校准：100 mph/28°≈400、105/26°≈420、95/30°≈375 英尺 // 空气阻力：100 mph/30° 约 400 英尺，117 mph 约 480
     if(q>=.65)d*=1.25; // 扎实的飞球多飞 25%：平均每场约 1 支全垒打
@@ -5855,7 +5868,8 @@ function bSwing(){
     {const wd=wallD(a);if(la<=50&&d>wd&&d-wd<HR_OVER&&isFair(Math.sin(a)*d,Math.cos(a)*d)){d=wd-rnd(3,9);wall=true;}}
     const T=Math.max(.9,2*v*Math.sin(th)/32*.85),h=Math.max(6,Math.pow(v*Math.sin(th),2)/64*.8);
     B.spec=wall?{type:'line',a,d,T:Math.min(T,d/130+.25),h:Math.min(h,16),wall}:{type:la<20?'line':la>50?'pop':'fly',a,d,T,h};B.stats.dist=Math.round(d);}
-  B.toField=true;B.hitFly=makeHitFly(B.aim.x,B.aim.y,B.spec,false);C.timer=B.hitFly.dur;if(lan)lan.result(true,B.spec);
+  B.toField=true;B.hitFly=makeHitFly(hitX,hitY,B.spec,false);C.timer=B.hitFly.dur;if(lan)lan.result(true,B.spec);
+  }
 }
 // 击球后在打击/捕手画面里先看一小段飞行，再切到全场接着播。
 // 画面时间略慢于真实飞行（转播式示踪），但全程匀速推进：不 ease-out、不停在半路，
@@ -5962,6 +5976,23 @@ function leadUpdate(dt){
     const cur=r.lead||0,sp=tgt>cur?(act?11:7):9;r.lead=cur+Math.sign(tgt-cur)*Math.min(Math.abs(tgt-cur),sp*dt);leadStep(r,cur,r.lead,tgt);r.shuffle=cur!==r.lead;}
 }
 function bUpdate(dt){
+  // Only hold the shared contact pose. Resume both clocks together.
+  if(B.swing?.hold>0){
+    const used=Math.min(dt,B.swing.hold);
+    B.swing.hold-=used;
+    dt-=used;
+    if(dt<1e-8)return;
+  }
+  if(B.swing?.contact){
+    C.bat=Math.min(.16,C.bat+dt*1.5);
+    if(C.bat>=.16){
+      const launch=B.swing.contact;
+      delete B.swing.contact;
+      launch();
+      B.swing.hold=B.impact.big?.050:.033;
+    }
+    return;
+  }
   if(lan&&lan.wind&&C.phase==='windup'){
     if(lan.pitch&&C.timer<=dt){
       // 等投手动作做完、手到出手点再放球；轨迹已在收到投球数据时算好，这里不卡帧
@@ -5979,7 +6010,7 @@ function bUpdate(dt){
     return;
   }
   if(B.feedback)B.feedback.age+=dt;
-  if(B.impact){B.impact.t+=dt;if(B.impact.t<(B.impact.perfect?.18:B.impact.big?.12:.06))dt*=.05;} // 顿帧：击中的一瞬间画面几乎停住
+  if(B.impact)B.impact.t+=dt;
   if(B.flash>0)B.flash-=dt;leadUpdate(dt);if(B.hitFly)B.hitFly.t+=dt;bHitCam(dt);
   if(B.view==='field'){
     dUpdate(dt);
@@ -6074,20 +6105,26 @@ function bDraw(){
   if(C.trace){const T=C.trace;ctx.globalAlpha=Math.min(1,T.life)*.8;ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;ctx.beginPath();T.pts.forEach((p,i)=>i?ctx.lineTo(p.X,p.Y):ctx.moveTo(p.X,p.Y));ctx.stroke();ctx.globalAlpha=1;}
   if(C.p&&C.phase==='fly'){
     const p=C.p,s=Math.min(1,p.t/p.T),q=cPos(p,s);
+    if(B.swing?.contact){
+      const u=C.bat/.16,target=B.swing.barrel,from=prj(q.x,q.y,q.d);
+      q.d+=(ZD-q.d)*u;
+      q.x=(from.X+(target.X-from.X)*u-450)*q.d/F;
+      q.y=CAMH-(from.Y+(target.Y-from.Y)*u-HOR)*q.d/F;
+    }
     ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineCap='round';
     pitchShadow(q);ctx.strokeStyle='rgba(255,255,255,.35)';
     for(let i=0;i<10;i++){const a=cPos(p,Math.max(0,s-(i+1)*.025)),b=cPos(p,Math.max(0,s-i*.025)),A=prj(a.x,a.y,a.d),Bq=prj(b.x,b.y,b.d);ctx.globalAlpha=(10-i)/12;ctx.lineWidth=Math.max(1,.2*Bq.k*(10-i)/10);ctx.beginPath();ctx.moveTo(A.X,A.Y);ctx.lineTo(Bq.X,Bq.Y);ctx.stroke();}
-    ctx.globalAlpha=1;cBall(q.x,q.y,q.d,1,p.type,p.t);
+    ctx.globalAlpha=1;cBall(q.x,q.y,q.d,1,p.type,p.t+(B.swing?.contact?C.bat/1.5:0));
   }
   bHitDraw();
   if(zm<.6){ctx.save();ctx.globalAlpha=1-zm/.6;drawBatter();ctx.restore();}
   if(!B.hitFly)drawPCI();
   ctx.restore();
-  bImpactDraw();
+  if(!(B.swing?.hold>0))bImpactDraw();
   bHitArrow();
   drawRadar();bHUD();swingCard();
   if(C.call){ctx.globalAlpha=Math.min(1,C.call.life*2);ctx.textAlign='center';sideCall(C.call.t,C.call.c,40,232);ctx.globalAlpha=1;} // 判定字放右边，不挡来球
-  if(B.flash>0){ctx.fillStyle='rgba(255,255,255,'+(B.flash*1.6)+')';ctx.fillRect(0,0,W,H);}
+  if(B.flash>0&&!(B.swing?.hold>0)){ctx.fillStyle='rgba(255,255,255,'+(B.flash*1.6)+')';ctx.fillRect(0,0,W,H);}
 }
 
 /* ================= 投手模式 ================= */
@@ -8487,6 +8524,8 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2027-01-01 · V60',['3D 挥棒期间来球持续前进，仅在棒球相接的一帧短暂停顿，随后出球。'],['Keep pitches moving through the swing and briefly hold only at bat–ball contact.']],
+  ['2027-01-01 · V59',['3D 打击补全触球前的挥棒，触球时同步出球和音效，取消击中后的顿帧。'],['3D batting now swings through contact with synchronized ball launch and sound, without the impact freeze.']],
   ['2027-01-01 · V58',['3D 人物加了夸张的二次元表情（大笑、星星眼、瀑布泪、暴怒、流汗、蚊香眼等），随比赛情况偶尔出现，有时还配上跳、转圈、扭屁股、抱头、跺脚等搞笑动作；打击时头盔下的脸不再有像下巴绳的线条；全垒打庆祝时队友一律戴头盔。跑回本垒的人会庆祝一下再跑回休息区；我方投出三振时响起 8-bit 版《命运》开头（游戏文件夹里放自己的 strikeout.mp3 可替换）。联机时网络抖动会自动重连并补发漏掉的消息（掉线最多等 90 秒）；修正投球方慢镜头和庆祝画面攻守颜色相反的问题。联机赛前可以拖动名单排棒次，开赛前和每局开始前可以在战术板上拖动名字调整守备。各队球员能力按 Power Rating 和战绩拉开差距，守备和传球对手也生效；每队 3 名投手，部分会额外球种（新增可投曲球、伸卡球、指叉球）。'],['3D players now pull exaggerated anime expressions that match the game situation, now and then with a silly move such as hopping, spinning or stomping. The line under a helmeted batter’s chin is gone, and everyone wears a helmet during home run celebrations. Runners who score celebrate and run to the dugout, and an 8-bit opening of Beethoven’s Fifth plays when you strike a batter out (put your own strikeout.mp3 in the game folder to replace it). LAN play now reconnects after network drops (up to 90 seconds), and the pitching side no longer sees team colours swapped in replays and celebrations. LAN: drag to set the batting order before the game, and drag names on a field board to set the defense before the game and before each inning. Team strength now follows Power Rating and record, opponent fielding and arms count, and each team has 3 pitchers, some with extra pitches (curve, sinker and splitter can now be thrown).']],
   ['2027-01-01 · V57',['联机不用房间号：房主开房后客机点击进入；赛前双方选队并查看名单；记分牌显示队名和比分。修复英文菜单和记分框里的错误翻译。'],['LAN needs no room code: the guest taps to join once the host is ready. Both players pick a team and see its roster; the scoreboard shows team names and score. Fixed garbled English labels.']],
   ['2027-01-01 · V56',['联机换边保持全屏并显示局间比分，第三出局动作与回放完成后再换边，修复已出局打者重新出现。'],['LAN keeps fullscreen through side changes, finishes the third out and replay, and clears the retired batter before the next walk-up.']],
