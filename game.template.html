@@ -472,11 +472,13 @@ const sfx={
   homer(){organ([72,76,79,84,null,79,84,88].map(n=>n&&NOTE(n)),.14);crowdSwell(.5,4);for(let i=0;i<6;i++)nz({type:'highpass',f:2500,v:.2,d:.12,at:.6+i*.25});},
   charge(){organ([67,72,76,79,null,76,79,null].map(n=>n&&NOTE(n)),.12);},
   out(){crowdSwell(.12,1.2);},
-  // 我方投出三振：游戏文件夹里放了自己的 strikeout.mp3 就放它，否则放这段原创风琴
+  // 我方投出三振：游戏文件夹里放了自己的 strikeout.mp3 就放它，否则放 8-bit 版《命运》开头两句（贝多芬第五，公版）
   kTune(){
     if(!ac||!sndOn)return;
-    const organK=()=>{organ([74,null,74,78,81,null,78,81,86,86].map(n=>n&&NOTE(n)),.13);organ([50,null,50,null,57,null,57,null,62,62].map(n=>n&&NOTE(n)),.13);
-      for(let i=0;i<3;i++)nz({type:'bandpass',f:1800,q:.9,v:.16,d:.08,at:1.4+i*.22});crowdSwell(.3,2.6);};
+    const organK=()=>{ // 方波主旋律 + 低八度 + 三角波贝斯：G G G E♭，F F F D
+      [[67,0,.11],[67,.16,.11],[67,.32,.11],[63,.48,1.15],[65,1.75,.11],[65,1.91,.11],[65,2.07,.11],[62,2.23,1.7]].forEach(([n,at,d])=>{
+        tn({f:NOTE(n),d,v:.16,w:'square',at});tn({f:NOTE(n-12),d,v:.1,w:'square',at});tn({f:NOTE(n-24),d,v:.22,w:'triangle',at});});
+      crowdSwell(.2,4);};
     try{
       if(kFile===null){kFile=new Audio('strikeout.mp3');kFile.onerror=()=>{kFile=false};}
       if(!kFile)return organK();
@@ -8505,7 +8507,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
-  ['2027-01-01 · V58',['3D 人物加了夸张的二次元表情（大笑、星星眼、瀑布泪、暴怒、流汗、蚊香眼等），随比赛情况偶尔出现，有时还配上跳、转圈、扭屁股、抱头、跺脚等搞笑动作；打击时头盔下的脸不再有像下巴绳的线条；全垒打庆祝时队友一律戴头盔。跑回本垒的人会庆祝一下再跑回休息区；我方投出三振时响起球场风琴（游戏文件夹里放自己的 strikeout.mp3 可替换）。联机时网络抖动会自动重连并补发漏掉的消息（掉线最多等 90 秒）；修正投球方慢镜头和庆祝画面攻守颜色相反的问题。联机赛前可以拖动名单排棒次，开赛前和每局开始前可以在战术板上拖动名字调整守备。各队球员能力按 Power Rating 和战绩拉开差距，守备和传球对手也生效；每队 3 名投手，部分会额外球种（新增可投曲球、伸卡球、指叉球）。'],['3D players now pull exaggerated anime expressions that match the game situation, now and then with a silly move such as hopping, spinning or stomping. The line under a helmeted batter’s chin is gone, and everyone wears a helmet during home run celebrations. Runners who score celebrate and run to the dugout, and a ballpark organ plays when you strike a batter out (put your own strikeout.mp3 in the game folder to replace it). LAN play now reconnects after network drops (up to 90 seconds), and the pitching side no longer sees team colours swapped in replays and celebrations. LAN: drag to set the batting order before the game, and drag names on a field board to set the defense before the game and before each inning. Team strength now follows Power Rating and record, opponent fielding and arms count, and each team has 3 pitchers, some with extra pitches (curve, sinker and splitter can now be thrown).']],
+  ['2027-01-01 · V58',['3D 人物加了夸张的二次元表情（大笑、星星眼、瀑布泪、暴怒、流汗、蚊香眼等），随比赛情况偶尔出现，有时还配上跳、转圈、扭屁股、抱头、跺脚等搞笑动作；打击时头盔下的脸不再有像下巴绳的线条；全垒打庆祝时队友一律戴头盔。跑回本垒的人会庆祝一下再跑回休息区；我方投出三振时响起 8-bit 版《命运》开头（游戏文件夹里放自己的 strikeout.mp3 可替换）。联机时网络抖动会自动重连并补发漏掉的消息（掉线最多等 90 秒）；修正投球方慢镜头和庆祝画面攻守颜色相反的问题。联机赛前可以拖动名单排棒次，开赛前和每局开始前可以在战术板上拖动名字调整守备。各队球员能力按 Power Rating 和战绩拉开差距，守备和传球对手也生效；每队 3 名投手，部分会额外球种（新增可投曲球、伸卡球、指叉球）。'],['3D players now pull exaggerated anime expressions that match the game situation, now and then with a silly move such as hopping, spinning or stomping. The line under a helmeted batter’s chin is gone, and everyone wears a helmet during home run celebrations. Runners who score celebrate and run to the dugout, and an 8-bit opening of Beethoven’s Fifth plays when you strike a batter out (put your own strikeout.mp3 in the game folder to replace it). LAN play now reconnects after network drops (up to 90 seconds), and the pitching side no longer sees team colours swapped in replays and celebrations. LAN: drag to set the batting order before the game, and drag names on a field board to set the defense before the game and before each inning. Team strength now follows Power Rating and record, opponent fielding and arms count, and each team has 3 pitchers, some with extra pitches (curve, sinker and splitter can now be thrown).']],
   ['2027-01-01 · V57',['联机不用房间号：房主开房后客机点击进入；赛前双方选队并查看名单；记分牌显示队名和比分。修复英文菜单和记分框里的错误翻译。'],['LAN needs no room code: the guest taps to join once the host is ready. Both players pick a team and see its roster; the scoreboard shows team names and score. Fixed garbled English labels.']],
   ['2027-01-01 · V56',['联机换边保持全屏并显示局间比分，第三出局动作与回放完成后再换边，修复已出局打者重新出现。'],['LAN keeps fullscreen through side changes, finishes the third out and replay, and clears the retired batter before the next walk-up.']],
   ['2027-01-01 · V55',['出局跑者减速、转身并走向场边。夹杀时持球人追触，搭档收拢，队友补垒。'],['Retired runners slow down and walk off. Rundowns now use a chase, a closing partner and backup coverage.']],
