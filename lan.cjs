@@ -125,6 +125,10 @@ const server=http.createServer(async(req,res)=>{
  if(path==='/status'){res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Private-Network','true')}
  else if(req.headers.origin&&req.headers.origin!=='http://'+req.headers.host)return reply(403)
  if(path==='/')return reply(200,lobby,'text/html')
+ if(path==='/strikeout.mp3'){ // 房主自备的三振音乐（可没有）
+  const f=__dirname+'/strikeout.mp3';if(!fs.existsSync(f))return reply(404)
+  res.writeHead(200,{'Content-Type':'audio/mpeg'});return void fs.createReadStream(f).pipe(res)
+ }
  if(path==='/game')return reply(200,game,'text/html')
  if(path==='/status')return reply(200,JSON.stringify({host:!!room,full:room?.players.length===2}),'application/json')
  if(path==='/events'&&req.method==='GET'){

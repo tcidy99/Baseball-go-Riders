@@ -450,6 +450,7 @@ function crowdSwell(amt,dur){if(!crowdG)return;const t=ac.currentTime;crowdG.gai
 // 球场风琴
 function organ(notes,step){notes.forEach((n,i)=>{if(n)[1,2,3].forEach((h,j)=>tn({f:n*h,d:step*.9,v:[.12,.05,.03][j],w:'triangle',at:i*step,a:.01}));});}
 const NOTE=n=>440*Math.pow(2,(n-69)/12);
+let kFile=null,kStop=0;
 const sfx={
   boom(){nz({type:'lowpass',f:500,q:.7,v:.35,a:.003,d:.35});tn({w:'sine',f:120,f2:40,v:.35,a:.004,d:.3});nz({at:.02,type:'highpass',f:3000,q:.5,v:.12,a:.002,d:.2});},
   clap(){nz({type:'bandpass',f:1600,q:.9,v:.05,a:.002,d:.07});nz({at:.03,type:'bandpass',f:2200,q:.9,v:.035,a:.002,d:.06});},
@@ -470,7 +471,19 @@ const sfx={
   thud(){tn({f:80,f2:40,d:.15,v:.5});nz({type:'lowpass',f:300,v:.3,d:.1});},
   homer(){organ([72,76,79,84,null,79,84,88].map(n=>n&&NOTE(n)),.14);crowdSwell(.5,4);for(let i=0;i<6;i++)nz({type:'highpass',f:2500,v:.2,d:.12,at:.6+i*.25});},
   charge(){organ([67,72,76,79,null,76,79,null].map(n=>n&&NOTE(n)),.12);},
-  out(){crowdSwell(.12,1.2);}
+  out(){crowdSwell(.12,1.2);},
+  // 我方投出三振：游戏文件夹里放了自己的 strikeout.mp3 就放它，否则放这段原创风琴
+  kTune(){
+    if(!ac||!sndOn)return;
+    const organK=()=>{organ([74,null,74,78,81,null,78,81,86,86].map(n=>n&&NOTE(n)),.13);organ([50,null,50,null,57,null,57,null,62,62].map(n=>n&&NOTE(n)),.13);
+      for(let i=0;i<3;i++)nz({type:'bandpass',f:1800,q:.9,v:.16,d:.08,at:1.4+i*.22});crowdSwell(.3,2.6);};
+    try{
+      if(kFile===null){kFile=new Audio('strikeout.mp3');kFile.onerror=()=>{kFile=false};}
+      if(!kFile)return organK();
+      kFile.currentTime=0;kFile.volume=.9;kFile.play().catch(organK);
+      clearTimeout(kStop);kStop=setTimeout(()=>kFile&&kFile.pause(),8000);
+    }catch{organK();}
+  }
 };
 
 /* ================= 英文解说 ================= */
@@ -673,9 +686,9 @@ function gestureCalm(){
 const G_UPPER=['chest','neck','head','lSh','rSh','lEl','rEl','lHand','rHand','batKnob','batTip'];
 const G_ALL=[...G_UPPER,'pel','lHip','rHip','lKn','rKn','lAnk','rAnk','lToe','rToe'];
 function gesture(J,face,emo,num){
-  const h=gestureHash(num,emo.seed);if(h%100>=70)return null; // 不是人人都动
+  const h=gestureHash(num,emo.seed);if(!emo.force&&h%100>=70)return null; // 不是人人都动
   const armed=!!J.batTip,list=GESTURES[emo.e].filter(g=>armed?!g.endsWith('*'):g!=='hoist');
-  const g=list[(h>>>8)%list.length].replace('*',''),t=emo.t+(h%97)/300;
+  const g=emo.force||list[(h>>>8)%list.length].replace('*',''),t=emo.t+(emo.force?0:(h%97)/300);
   const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);},w=ease(emo.t/.22)*ease((emo.dur-emo.t)/.35);
   if(w<=0)return null;
   const out={...J},move=(keys,fn)=>{for(const k of keys)if(out[k])out[k]=fn(out[k],k);};
@@ -1324,7 +1337,7 @@ function hitBall(spec,quiet){
     banner(b.wall?'打墙球！':type==='fly'?'高飞球！':type==='line'?'平飞球！':'内野高飞！','#d2ff8f',isFair(b.lx,b.ly)?'':'可能是界外');
   }
   if(mode==='fly'&&!GAME&&!drill)practicePlay.spec={type,a,v:b.v,d:Math.hypot(b.lx,b.ly),T:b.T,h:b.h};
-  D.fieldSwing=false;D.ball=b;D.dead=false;D.pend=[];D.nullRuns=false;D.playOuts=0;D.idle=0;D.liveT=0;D.foul=false;D.holder=null;D.touched=false; // touched：被守备员碰过的球就不再判界外
+  D.fieldSwing=false;D.ball=b;D.dead=false;D.pend=[];D.exits55=[];D.nullRuns=false;D.playOuts=0;D.idle=0;D.liveT=0;D.foul=false;D.holder=null;D.touched=false; // touched：被守备员碰过的球就不再判界外
   if(!quiet)sfx.crack();
   // 跑者：两出局时打出去全部起跑；否则高飞球先留在垒上等接杀
   const occ=[0,0,0,0];D.runners.forEach(rr=>occ[rr.base]=1);
@@ -1472,10 +1485,14 @@ function stepExits55(owner,dt){
   e.age+=dt
   const t=e.age-(e.slide?Math.max(0,1.18-e.slide.t):0)
   if(t<0)continue
+  if(e.scored&&t<e.hold){ // 过了本垒先收步，站住庆祝
+    const v=e.speed*(1-rpEase(t/.4));e.speedNow=v;e.phase+=dt*v*.9
+    e.x+=Math.sin(e.heading)*dt*v;e.y+=Math.cos(e.heading)*dt*v;continue
+  }
   const target=Math.atan2(e.side*62-e.x,5-e.y)
   const turn=Math.atan2(Math.sin(target-e.heading),Math.cos(target-e.heading))
-  e.heading+=Math.sign(turn)*Math.min(Math.abs(turn),dt*4.7*rpEase(t/.48))
-  const v=(e.slide?0:e.speed)*(1-rpEase(t/.56))+8.3*rpEase((t-.46)/.46)
+  e.heading+=Math.sign(turn)*Math.min(Math.abs(turn),dt*4.7*rpEase((t-(e.hold||0))/.48))
+  const v=e.scored?14*(e.hold?rpEase((t-e.hold)/.4):1):(e.slide?0:e.speed)*(1-rpEase(t/.56))+8.3*rpEase((t-.46)/.46)
   e.speedNow=v;e.phase+=dt*(v>10?12:v*.96)
   e.x+=Math.sin(e.heading)*dt*v;e.y+=Math.cos(e.heading)*dt*v
  }
@@ -1651,8 +1668,16 @@ function hrLineUpd(dt){if(D.rrParty)return partyUpdate(D.rrParty,dt);const H=D&&
 function hrLineDraw(){if(D.rrParty)return partyDraw(D.rrParty);const H=D&&D.hrLine;if(!H)return;
   for(const m of H.slice().sort((a,b)=>b.y-a.y)){if(m.wait>0)continue;const jump=m.mv?0:Math.abs(Math.sin(time*7+m.ph))*3*(m.hand>0?0:1);
     drawMan(m.x,m.y,jump,1,{vx:m.mv?1e3:0,vy:0,run:m.run,num:m.num,nm:m.nm,hand:Math.max(m.hand,m.mv?0:.35+.25*Math.sin(time*9+m.ph))});}}
+// 跑回本垒的人不直接消失：随机庆祝一下（或直接跑），再回休息区。只是画面，不参与比赛
+function score55(owner,r,cheer){
+  const a=BASE[3],b=BASE[0],pick=list=>list[Math.random()*list.length|0];
+  const act=cheer?pick(['banzai','hop','pump','spin','dance','run','run']):'run';
+  (owner.exits55??=[]).push({x:b[0],y:b[1],num:r.num??r.pl?.[2]??OPP_NUM[cBatIx()],side:mode==='bat'?1:-1,heading:Math.atan2(b[0]-a[0],b[1]-a[1]),
+    mood:0,speed:18,speedNow:18,age:0,phase:r.run||0,slide:null,scored:true,act,hold:act==='run'?0:1.3,face:cheer?pick(['joy','joy','star','smug',null]):null});
+}
 function scoreRun(r,live){
   if(r&&r.hr&&D&&D.hrLine)hrJoin(r);
+  else if(r&&D&&D.phase==='live')score55(D,r,!(D.outs>=3||D.nullRuns));
   if(live&&D.outs>=3){D.runners=D.runners.filter(x=>x!==r);return;}
   if(live&&D.phase==='live'){D.runners=D.runners.filter(x=>x!==r);(D.pend=D.pend||[]).push(r);const s=fs(0,0);say(s.X,s.Y-62,'跑回本垒','#fff',18);return;}
   D.runners=D.runners.filter(x=>x!==r);creditRun(r);
@@ -2161,7 +2186,7 @@ function endPlay(inningOver){
     f.vx=f.vy=f.run=f.dive=f.rec=0;f.tx=f.ty=null;delete f.receive4;delete f.release4;
   }
   D.phase='end';D.timer=mode==='fly'&&!drill&&!GAME?3.6:inningOver?2.2:1.5;D.dead=true;
-  if(D.exits55?.length)D.timer=Math.max(D.timer,2.65);
+  if(D.exits55?.length)D.timer=Math.max(D.timer,D.exits55.some(e=>e.scored)?3.8:2.65); // 得分的要多看一会儿庆祝
   if(inningOver){banner('三出局，换局','#d2ff8f');}
 }
 // 守备布阵（投手模式，投球前按 V 切换）
@@ -2174,7 +2199,7 @@ function nextBatter(){
    if(!lan.pitching){lan.retired=.32;D.phase='halt';return}
    D.outs=PM.lanOuts??0
   }
-  D.exits55=[];
+  D.exits55=(D.exits55||[]).filter(e=>e.scored&&D.outs<3); // 还在往回跑的继续跑完
   if(GAME&&D.outs>=3){D.phase='halt';halfOver();return;}
   if(D.outs>=3){D.inning++;level=D.inning;D.outs=0;D.runners=[];const lastI=mode==='bat'?INNINGS:mode==='pitch'?INN_P:99;if(D.inning<=lastI)banner('第 '+D.inning+' 局','#d2ff8f',mode==='bat'?'':'对手打者更强了');hud();}
   D.runners.forEach(r=>{r.state='hold';r.prog=0;r.target=r.base;r.batter=false;});
@@ -3861,7 +3886,7 @@ function cCall(p,ok,strike,framed,tg){
   if(p.swing){C.s++;if(C.s<3)setCall('挥棒落空！','#d2ff8f');}
   else if(strike){C.s++;if(C.s<3)setCall(framed?'好球！（偷来的）':'好球！','#d2ff8f');}
   else{C.b++;if(C.b<4)setCall('坏球');}
-  if(C.s>=3){if(C.run)C.run.ko=true;gainOut();const pts=Math.round(200*cMult());score+=pts;setCall('三振出局！','#ffd23f');say(450,560,'三振 +'+pts,'#d2ff8f',22);sfx.cheer(true);sfx.ump();newBatter();checkInning();}
+  if(C.s>=3){if(C.run)C.run.ko=true;gainOut();const pts=Math.round(200*cMult());score+=pts;setCall('三振出局！','#ffd23f');say(450,560,'三振 +'+pts,'#d2ff8f',22);sfx.cheer(true);sfx.ump();sfx.kTune();newBatter();checkInning();}
   else if(C.b>=4){setCall('四坏球保送');walk();newBatter();if(C.run)C.run.walked=true;C.walkNow=true;}
   traceOf(p,1);
   if(C.run&&(!ok||C.o>=3||C.run.walked))C.run=null;
@@ -4004,7 +4029,7 @@ function fvUpdate(dt){
     if(r.st==='lead'&&F.t>r.retT){r.st='back';r.retStart=r.pos}
     if(r.st==='back'){r.pos-=13*dt;if(r.pos<=0){r.pos=0;r.st='safe';}}
     if(r.st==='dive'&&F.t>=r.react){r.pos-=r.v*.95*dt;if(r.pos<=0){r.pos=0;r.st='safe';r.dove=F.t;}}
-    if(r.st==='run'&&(!r.go||F.t>=r.go)){r.pos+=r.v*dt;if(r.pos>=90){r.b++;r.pos=0;if(r.b>=4){r.st='scored';if(C.o+F.outs.length<3){F.runs++;sfx.clap&&sfx.clap();}}else{r.st='safe';if(r.steal||r.delayed)r.made=F.t;}}}
+    if(r.st==='run'&&(!r.go||F.t>=r.go)){r.pos+=r.v*dt;if(r.pos>=90){r.b++;r.pos=0;if(r.b>=4){r.st='scored';score55(F,r,C.o+F.outs.length<3);if(C.o+F.outs.length<3){F.runs++;sfx.clap&&sfx.clap();}}else{r.st='safe';if(r.steal||r.delayed)r.made=F.t;}}}
   }
   if(!F.noTag)for(const k in F.tag){if(F.t<F.tag[k])continue;const kk=+k;
     for(const r of F.run){if(((r.st==='dive'||r.st==='back')&&r.b===kk&&r.pos>0&&F.t>=(r.react||0))||(r.st==='run'&&r.b+1===kk&&(!r.go||F.t>=r.go)))fvOut(r,kk);}}
@@ -7275,7 +7300,7 @@ function pmStrike(kind){
   PM.ump={t:0,out:PM.s===2,labelX:PM.bh<0?730:305};
   PM.s++;
   if(PM.s>=3){trackPlay(PM.pitcher,"k");PM.K++;PM.fist=.85;combo++;const pts=Math.round(250*dMult());score+=pts;PM.flash=.3;shake=.2;sfx.ump();sfx.cheer(true);
-    pmCall(kind==='swing'?'挥空三振！':'站着三振！','#ffd23f');say(PM.ump.labelX,205,'K  +'+pts,'#ffd23f',40);
+    pmCall(kind==='swing'?'挥空三振！':'站着三振！','#ffd23f');sfx.kTune();say(PM.ump.labelX,205,'K  +'+pts,'#ffd23f',40);
     D.outs++;D.tot=(D.tot||0)+1;pmNewBatter(true);
     if(D.outs>=3)pmSideRetired();}
   else{const pts=kind==='swing'?25:15;score+=pts;pmCall(kind==='swing'?'挥棒落空！':'好球！','#d2ff8f');}
@@ -8480,7 +8505,7 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
-  ['2027-01-01 · V58',['3D 人物加了夸张的二次元表情（大笑、星星眼、瀑布泪、暴怒、流汗、蚊香眼等），随比赛情况偶尔出现，有时还配上跳、转圈、扭屁股、抱头、跺脚等搞笑动作；打击时头盔下的脸不再有像下巴绳的线条；全垒打庆祝时队友一律戴头盔。联机时网络抖动会自动重连并补发漏掉的消息（掉线最多等 90 秒）；修正投球方慢镜头和庆祝画面攻守颜色相反的问题。联机赛前可以拖动名单排棒次，开赛前和每局开始前可以在战术板上拖动名字调整守备。各队球员能力按 Power Rating 和战绩拉开差距，守备和传球对手也生效；每队 3 名投手，部分会额外球种（新增可投曲球、伸卡球、指叉球）。'],['3D players now pull exaggerated anime expressions that match the game situation, now and then with a silly move such as hopping, spinning or stomping. The line under a helmeted batter’s chin is gone, and everyone wears a helmet during home run celebrations. LAN play now reconnects after network drops (up to 90 seconds), and the pitching side no longer sees team colours swapped in replays and celebrations. LAN: drag to set the batting order before the game, and drag names on a field board to set the defense before the game and before each inning. Team strength now follows Power Rating and record, opponent fielding and arms count, and each team has 3 pitchers, some with extra pitches (curve, sinker and splitter can now be thrown).']],
+  ['2027-01-01 · V58',['3D 人物加了夸张的二次元表情（大笑、星星眼、瀑布泪、暴怒、流汗、蚊香眼等），随比赛情况偶尔出现，有时还配上跳、转圈、扭屁股、抱头、跺脚等搞笑动作；打击时头盔下的脸不再有像下巴绳的线条；全垒打庆祝时队友一律戴头盔。跑回本垒的人会庆祝一下再跑回休息区；我方投出三振时响起球场风琴（游戏文件夹里放自己的 strikeout.mp3 可替换）。联机时网络抖动会自动重连并补发漏掉的消息（掉线最多等 90 秒）；修正投球方慢镜头和庆祝画面攻守颜色相反的问题。联机赛前可以拖动名单排棒次，开赛前和每局开始前可以在战术板上拖动名字调整守备。各队球员能力按 Power Rating 和战绩拉开差距，守备和传球对手也生效；每队 3 名投手，部分会额外球种（新增可投曲球、伸卡球、指叉球）。'],['3D players now pull exaggerated anime expressions that match the game situation, now and then with a silly move such as hopping, spinning or stomping. The line under a helmeted batter’s chin is gone, and everyone wears a helmet during home run celebrations. Runners who score celebrate and run to the dugout, and a ballpark organ plays when you strike a batter out (put your own strikeout.mp3 in the game folder to replace it). LAN play now reconnects after network drops (up to 90 seconds), and the pitching side no longer sees team colours swapped in replays and celebrations. LAN: drag to set the batting order before the game, and drag names on a field board to set the defense before the game and before each inning. Team strength now follows Power Rating and record, opponent fielding and arms count, and each team has 3 pitchers, some with extra pitches (curve, sinker and splitter can now be thrown).']],
   ['2027-01-01 · V57',['联机不用房间号：房主开房后客机点击进入；赛前双方选队并查看名单；记分牌显示队名和比分。修复英文菜单和记分框里的错误翻译。'],['LAN needs no room code: the guest taps to join once the host is ready. Both players pick a team and see its roster; the scoreboard shows team names and score. Fixed garbled English labels.']],
   ['2027-01-01 · V56',['联机换边保持全屏并显示局间比分，第三出局动作与回放完成后再换边，修复已出局打者重新出现。'],['LAN keeps fullscreen through side changes, finishes the third out and replay, and clears the retired batter before the next walk-up.']],
   ['2027-01-01 · V55',['出局跑者减速、转身并走向场边。夹杀时持球人追触，搭档收拢，队友补垒。'],['Retired runners slow down and walk off. Rundowns now use a chase, a closing partner and backup coverage.']],
@@ -8797,7 +8822,7 @@ const diamond=(()=>{
  }
  function model(c,J,project,K,lk,num,name,face,options={}){
   const {pitch,mitt,ball,helmet,ump,catcher,small}=options,scale=pitch?1.26:1,body=lk.w||1;
-  const role=options.portrait?null:ump?'ump':catcher?'cat':pitch?'pit':helmet?'bat':mitt?'fld':null,raw=role&&emoOf(role);
+  const role=options.portrait?null:ump?'ump':catcher?'cat':pitch?'pit':helmet?'bat':mitt?'fld':null,raw=options.emo||role&&emoOf(role);
   const emo=raw&&!(raw.seed&&(role==='fld'||role==='bat'&&!options.idle)&&gestureHash('e'+num,raw.seed)%100<40)?raw:null;
   if(emo?.seed&&options.idle&&gestureCalm()){const g=gesture(J,face,emo,num);if(g){J=g.J;face=g.face;}}
   J=settle(J,lk,face,options);let orig=project(J.pel),k=orig.k*scale;
@@ -9288,6 +9313,12 @@ if(!c)return J;
   if(team&&f?.exit55){
    const e=f.exit55,t=e.age-(e.slide?1.18-e.slide.t:0),v=e.speedNow||0
    const j=pose4(false,0,true),stride=pose4(true,e.phase,true)
+   if(e.scored){
+    blend4(j,stride,smooth(v/12))
+    let J=j,face=[0,0,1]
+    if(e.hold&&t<e.hold){const g=gesture(J,face,{e:'joy',t,dur:e.hold,seed:1,force:e.act},num);if(g){J=g.J;face=g.face}}
+    return model(ctx,J,orient(fs3,x,y,0,e.heading,sz),K,look4(K,num),num,'',face,{helmet:true,small:true,emo:e.face&&{e:e.face,pop:1,t:e.age}})
+   }
    blend4(j,stride,smooth(v/12)*(.58+.42*smooth((v-9)/10)))
    const slump=smooth(t/.51)*(1-.58*smooth((t-1.65)/.8))
    for(const k of ['l','r']){
@@ -10044,7 +10075,7 @@ if(parent!==window&&location.pathname==='/game'&&new URLSearchParams(location.se
       PM.gone=true
      }
      if(m.strikes>PM.s||m.outs>PM.lanOuts)PM.ump={t:0,out:m.outs>PM.lanOuts,labelX:PM.bh<0?730:305};
-     pmCall(m.call||'等待下一球','#d2ff8f');
+     pmCall(m.call||'等待下一球','#d2ff8f');if(/三振/.test(m.call||''))sfx.kTune();
     }
     PM.b=m.balls;PM.s=m.strikes;PM.lanOuts=D.outs=m.outs;
     D.runners=m.bases.map(base=>({base,target:base,prog:0,state:'hold',lead:0}));
