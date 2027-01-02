@@ -14,12 +14,12 @@ for(const [hook,code] of [
 
 ])html=swap(html,hook,hook+'\n'+code+'\n')
 html=swap(html,'const wallD=a=>300+30*Math.cos','const wallD=a=>typeof PARK!=="undefined"&&PARK.hart?220+50*Math.cos(2*Math.max(-Math.PI/4,Math.min(Math.PI/4,a))):300+30*Math.cos')
-html=swap(html,"$('mLan').onclick=()=>{",read('follow.js')+read('light-controls.js')+`
+html=swap(html,"$('mLan').onclick=async()=>{",read('follow.js')+read('light-controls.js')+`
 if(location.pathname.endsWith('/match.html')&&!location.search.includes('menu')){
  setOpponent(0,false)
  setAuto(true)
  start(location.search.includes('field')?'fly':'game')
 }
-$('mLan').onclick=()=>{`)
+$('mLan').onclick=async()=>{`)
 fs.writeFileSync('index.html',html)
 fs.writeFileSync('match.html',html)

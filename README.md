@@ -22,13 +22,16 @@ Settings and progress are saved in each player's own browser, so one player's ch
 
 The page loads a font from Google Fonts. Offline, it falls back to a system font and the game still works.
 
-## V36 · 局域网双人比赛
+## V58 · 局域网双人比赛
+
+双击 Start-LAN.cmd 会自动打开对战大厅；服务器开着时，主菜单的“局域网”按钮也能直接进入。赛前拖动名单排棒次；开赛前和每局开始前，双方在战术板上拖动名字调整守备。
 
 在可信家庭局域网内使用，不要做公网端口转发。房主需要 Node.js 22 或更新版本，无需 npm install。
 
 1. Windows 双击 Start-LAN.cmd，或在仓库根目录运行 `node lan.cjs`。保持终端打开。若防火墙提示，只允许专用网络。
-2. 房主在浏览器打开 http://localhost:8787 ，创建房间，控制 Rough Riders。
-3. 第二台设备连同一局域网，打开终端打印的 LAN 地址，输入六位房间号，控制 101 Nation。不要在第二台设备输入 localhost。
+2. 房主在浏览器打开 http://localhost:8787 ，点「我来当房主」。
+3. 第二台设备连同一局域网，打开终端打印的 LAN 地址，看到“房主已准备好”后点击进入。不要在第二台设备输入 localhost。
+   双方各选一支队伍（不能相同），查看名单后点「准备好了」。房主先攻。
 4. 防守方选择投手，在投手视角选球种和落点。点击开始投球，再点击锁定力度和控球。打者照常瞄准和挥棒。守备由 AI 接管。双方三出局换边，三局平分继续加赛。
 5. 退出、刷新或断线会结束房间，不能续局。结束后在终端按 Ctrl+C 停止服务。
 

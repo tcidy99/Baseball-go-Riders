@@ -5,8 +5,7 @@ const $=id=>document.getElementById(id)
 $('error').textContent='无法启动 3D 预览，请在支持 WebGL 2 的浏览器中打开。'
 const renderer=new T.WebGLRenderer({antialias:true})
 document.body.appendChild(renderer.domElement)
-const V=(x,y,h=0)=>new T.Vector3(x,h,-y),orbit=new OrbitControls(cam,renderer.domElement)
-orbit.maxPolarAngle=Math.PI*.496;orbit.minDistance=2;orbit.maxDistance=650;orbit.enablePan=false
+const V=(x,y,h=0)=>new T.Vector3(x,h,-y)
 function createPark(renderer,P){
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(50,1,.3,2400),rand=seeded(P.seed??817)
 const ambient=new T.HemisphereLight(0xfff5e1,0x77876a,1.95),sun=new T.DirectionalLight(0xffedc6,2.05)
@@ -362,6 +361,8 @@ lighting(P.hart?0:P.evening?(P.seed&1?2:1):P.brand==='SUNSET PARK'?1:0)
 return {scene,cam,sky,ground,lighting,lightMode}
 }
 const {scene,cam,sky,ground,lighting,lightMode}=createPark(renderer,hartField())
+const orbit=new OrbitControls(cam,renderer.domElement)
+orbit.maxPolarAngle=Math.PI*.496;orbit.minDistance=2;orbit.maxDistance=650;orbit.enablePan=false
 
 let dusk=false,index=0
 function render(){scene.fog.density=index===6?.0004:.00125;sky.position.copy(cam.position);renderer.render(scene,cam)}
@@ -392,7 +393,8 @@ function resize(){
 }
 orbit.addEventListener('change',render);addEventListener('resize',resize)
 resize();select(1);$('error').remove()
-const overlay=canvas(1,1),layer=overlay.canvas
+const layer=document.createElement('canvas'),overlay=layer.getContext('2d')
+layer.width=layer.height=1
 layer.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0'
 document.body.insertBefore(layer,document.querySelector('header'))
 const engine=document.createElement('iframe')
