@@ -1040,7 +1040,7 @@ function autoBat(dt){
   if(!AUTO.go)return;
   const at=s=>{const c=cPos(p,Math.max(.8,Math.min(1,s))),q=prj(c.x,c.y,c.d);return bUnprj(q.X,q.Y);};
   const put=(a,k)=>{B.aim.x+=(Math.max(-1.7,Math.min(1.7,a.x+AUTO.ex))-B.aim.x)*k;B.aim.y+=(Math.max(.7,Math.min(4.4,a.y+AUTO.ey))-B.aim.y)*k;};
-  if(p.t>=p.T+AUTO.off){put(at(p.t/p.T),1);bSwing();}else if(p.t>p.T*.35)put(at(1),Math.min(1,dt*9));
+  if(p.t>=p.T+AUTO.off-(diamond.on?swingLead:0)){put(at(1),1);bSwing();}else if(p.t>p.T*.35)put(at(1),Math.min(1,dt*9));
 }
 function autoPitch(dt){
   if(!PM)return;
@@ -3725,7 +3725,7 @@ function pitch15(p){
  const sol=pmSolve(p.type,h,p.mph||90,1,-p.tx,p.ty,r0);
  const v={x:sol.vx,y:sol.vy,z:sol.vz},a=sol.acc;
  if(p.type==='knuckle'){
-  const ph=p.ph||0;a.fl={A:8,f1:10,f2:19,f3:9,f4:16,p1:ph,p2:ph*3,p3:ph*2,p4:ph*5}
+  const ph=p.ph||0;a.fl={A:6.9,f1:10,f2:19,f3:9,f4:16,p1:ph,p2:ph*3,p3:ph*2,p4:ph*5}
  }
  f=pmFly(r0,v,a,true);f.ref=pmFly(r0,v,{},true);
  Object.assign(f,{tx:p.tx,ty:p.ty,type:p.type,h:p.h,ph:p.ph,mph:p.mph});
@@ -5704,6 +5704,14 @@ function bMult(){return 1+Math.min(combo,8)*.25;}
 function bRun(n,rbi=true){if(!n)return;B.runs+=n;if(lan)lan.report('score');if(rbi)boxOf(curBatter()).rbi+=n;if(GAME)gameRun('us',n);const pts=Math.round(150*n*bMult());score+=pts;const s=fs(0,0);
   say(s.X,s.Y-46,'得 '+n+' 分！ +'+pts,'#ffd23f',24);sfx.cheer(n>1);hud();}
 function bSync(){C.inning=D.inning;C.o=D.outs;const on=[0,0,0,0];D.runners.forEach(r=>{if(r.state!=='run')on[r.base]=1;});C.bases=[on[1],on[2],on[3]];}
+function battingPitchPoint(p, s){
+  if(s<=1)return cPos(p,s);
+  const end=cPos(p,1), prior=cPos(p,1-.02/p.T);
+  const seconds=(s-1)*p.T, scale=seconds/.02;
+  return {x:end.x+(end.x-prior.x)*scale,
+    y:end.y+(end.y-prior.y)*scale-16*seconds*seconds,
+    d:end.d+(end.d-prior.d)*scale};
+}
 function bUnprj(X,Y){const k=F/ZD;return{x:(X-450)/k,y:CAMH-(Y-HOR)/k};}
 const LINEUP=()=>lan?.lineup||GAME&&GAME.lo||ROSTER; // 比赛里每场随机打击顺序
 function curBatter(){const o=GAME?GAME.order||0:B.order||0,L=LINEUP();return L[o%L.length];}
@@ -5765,7 +5773,7 @@ const HR_OVER=70; // 飞过墙至少这么远（英尺）才算全垒打
 const BAT_SW=2.15,BAT_R=.36; // 甜区判定放宽一点，好碰球
 const clutchBat=()=>mode==='bat'&&B&&curBatter()[1]==='Jiang'&&D.runners.some(r=>r.base===2||r.base===3);
 const batR=()=>BAT_R*growth()*(clutchBat()?1.07:1)*(mode==='bat'&&B?sk(curBatter(),'contact',1)*(1+.25*rf((ratOfRR(curBatter())||{}).con))*DF().bat*(B.gm||1):1); // 击球接触特长：能碰到球的范围更大
-function batGeom(){const a=B.aim,sg=batSg();let th=-.12-(2.9-a.y)*.55-sg*a.x*.06;th=Math.max(-1.05,Math.min(.3,th));
+function batGeom(a=B.aim){const sg=batSg();let th=-.12-(2.9-a.y)*.55-sg*a.x*.06;th=Math.max(-1.05,Math.min(.3,th));
   const c=Math.cos(th),s=Math.sin(th);return{th,c,s,sg,hx:a.x-sg*BAT_SW*c,hy:a.y-BAT_SW*s};}
 // Contact coordinates are measured in the bat's own frame at impact.
 function swingCard(){
@@ -5798,19 +5806,28 @@ function swingCard(){
     h.u==null?Z('绿区为最佳时机','Green = timing window'):Z('绿区为甜区 · 白点为球','Green = barrel · white = ball'),13,94,186);
   ctx.restore();
 }
+const swingLead=.16; // seconds from starting a 3D swing to barrel contact
 function bSwing(){
   if(!B||B.view!=='bat')return;
   const p=C.p;if(C.phase!=='fly'||!p||B.swing||PAUSED)return;
   if(lan)lan.send({event:'swing'});
   C.bat=0;
   B.gm=B.guess?((B.guess==='fast')===(p.type==='fast'||p.type==='sinker')?1.15:.88):1; // 猜中球种甜区变大，猜错变小
-  const dt=p.t-p.T;B.feedback={age:0,dt,dirt:p.dirt,miss:true};B.swing={dt};sfx.whoosh();B.lastPitch={mph:p.mph,type:p.type,fy:p.fy};
-  const ps=prj(B.aim.x,B.aim.y,ZD);
+  const targetTime=p.t+(diamond.on?swingLead:0);
+  const aim={...B.aim};
+  const point=battingPitchPoint(p,targetTime/p.T);
+  B.swing={barrel:point.d>.5?prj(point.x,point.y,point.d):null};
+  sfx.whoosh();
+  if(diamond.on){B.swing.resolveAt=targetTime;B.swing.resolve=resolveSwing;}
+  else resolveSwing();
+  function resolveSwing(){
+  const dt=targetTime-p.T;B.feedback={age:0,dt,dirt:p.dirt,miss:true};B.swing.dt=dt;B.lastPitch={mph:p.mph,type:p.type,fy:p.fy};
+  const ps=prj(aim.x,aim.y,ZD);
   const tlab=Math.abs(dt)<.02?'正好':(dt<0?'早 ':'晚 ')+Math.round(Math.abs(dt)*1000)+'ms';
   if(p.dirt||dt<-.16){B.swing.res='miss';B.lastWhiff=p.type;say(ps.X,ps.Y-70,dt<-.16?'挥早了':'砸地球','#fff',20);bStrike('swing');return;}
   // 用挥棒那一刻球在画面上的位置来判定（看到哪里就打哪里）：以前固定用本垒上的落点，挥晚时准星跟着球往下走，就会系统性地削到球底打成高飞
-  const cs=cPos(p,Math.max(.8,Math.min(1,p.t/p.T))),cps=prj(cs.x,cs.y,cs.d),ap=bUnprj(cps.X,cps.Y);
-  const G=batGeom(),rx=G.sg*(ap.x-G.hx),ry=ap.y-G.hy,u=rx*G.c+ry*G.s,bv=-rx*G.s+ry*G.c; // u：沿球棒到握把的距离，v：球在棒子上方(+)/下方(-)
+  const cs=battingPitchPoint(p,p.t/p.T);if(cs.d<=.5){B.swing.res="miss";bStrike("swing");return;}const cps=prj(cs.x,cs.y,cs.d),ap=bUnprj(cps.X,cps.Y);
+  const G=batGeom(aim),rx=G.sg*(ap.x-G.hx),ry=ap.y-G.hy,u=rx*G.c+ry*G.s,bv=-rx*G.s+ry*G.c; // u：沿球棒到握把的距离，v：球在棒子上方(+)/下方(-)
   Object.assign(B.feedback,{u,v:bv/batR()});
   if(u<.85-(batR()/BAT_R-1)*1.5||u>3+(batR()/BAT_R-1)*1.5||Math.abs(bv)>batR()){B.swing.res='miss';say(ps.X,ps.Y-70,'没碰到 · '+tlab,'#fff',20);bStrike('swing');return;}
   B.feedback.miss=false;B.feedback.foul=true;
@@ -5833,21 +5850,8 @@ function bSwing(){
   const foul=Math.abs(dir)>46||la>66;
   Object.assign(B.feedback,{q,stats:B.stats,foul});
   // Lock the input now. Launch and play the effects on the contact frame.
-  // Continue along the final pitch tangent even when input lands exactly at T.
-  // Keep the judgement at input and use one screen point for bat, FX and exit.
-  let hitX=B.aim.x,hitY=B.aim.y;
-  if(diamond.on){
-    const end=cPos(p,1),prev=cPos(p,1-.025/p.T);
-    const e=prj(end.x,end.y,end.d),a=prj(prev.x,prev.y,prev.d);
-    const k=Math.min(1.35,38/Math.max(1,Math.hypot(e.X-a.X,e.Y-a.Y)));
-    ps.X=e.X+k*(e.X-a.X);ps.Y=e.Y+k*(e.Y-a.Y);
-    const hit=bUnprj(ps.X,ps.Y);
-    hitX=hit.x;hitY=hit.y;
-  }
-  B.swing.barrel={X:ps.X,Y:ps.Y};
-  if(diamond.on)B.swing.contact=contact;
-  else contact();
-  function contact(){
+  if(diamond.on){ps.X=cps.X;ps.Y=cps.Y;}
+  const hit=bUnprj(ps.X,ps.Y),hitX=hit.x,hitY=hit.y;
   bImpact(ps.X,ps.Y,q,foul);
   if(!foul&&q>=.9&&Math.abs(dt)<=.02){
     B.impact.perfect=true;
@@ -5983,13 +5987,15 @@ function bUpdate(dt){
     dt-=used;
     if(dt<1e-8)return;
   }
-  if(B.swing?.contact){
-    C.bat=Math.min(.16,C.bat+dt*1.5);
-    if(C.bat>=.16){
-      const launch=B.swing.contact;
-      delete B.swing.contact;
-      launch();
-      B.swing.hold=B.impact.big?.050:.033;
+  if(B.swing?.resolve){
+    const swing=B.swing;
+    C.p.t=Math.min(swing.resolveAt,C.p.t+dt);
+    C.bat=Math.max(0,swingLead-(swing.resolveAt-C.p.t));
+    if(C.p.t>=swing.resolveAt){
+      const resolve=swing.resolve;
+      delete swing.resolve;
+      resolve();
+      if(B.hitFly)swing.hold=B.impact.big?.050:.033;
     }
     return;
   }
@@ -6038,7 +6044,7 @@ function bUpdate(dt){
   else if(C.phase==='windup'&&C.timer<=0){C.phase='fly';C.relT=0;sfx.whoosh();C.radar={mph:C.p.mph,type:C.p.type,show:false};}
   else if(C.phase==='fly'){
     const p=C.p;p.t+=dt;C.lastGaze=cPos(p,Math.min(1,p.t/p.T));
-    if(p.t>=p.T+.16){
+    if(p.t>=p.T+.16&&battingPitchPoint(p,p.t/p.T).d<=.5){
       B.lastPitch={mph:p.mph,type:p.type,fy:p.fy};B.guess=null;B.gm=1;
       if(!B.swing)C.takeAt=time;
       if(!B.swing&&hbpZone(p.fx,p.fy))bHBP(p);
@@ -6104,17 +6110,13 @@ function bDraw(){
   const z0=prj(ZL,ZT,ZD),z1=prj(ZR,ZB,ZD);ctx.strokeStyle='#ffffff40';ctx.lineWidth=2;ctx.setLineDash([8,6]);ctx.strokeRect(z0.X,z0.Y,z1.X-z0.X,z1.Y-z0.Y);ctx.setLineDash([]);
   if(C.trace){const T=C.trace;ctx.globalAlpha=Math.min(1,T.life)*.8;ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;ctx.beginPath();T.pts.forEach((p,i)=>i?ctx.lineTo(p.X,p.Y):ctx.moveTo(p.X,p.Y));ctx.stroke();ctx.globalAlpha=1;}
   if(C.p&&C.phase==='fly'){
-    const p=C.p,s=Math.min(1,p.t/p.T),q=cPos(p,s);
-    if(B.swing?.contact){
-      const u=C.bat/.16,target=B.swing.barrel,from=prj(q.x,q.y,q.d);
-      q.d+=(ZD-q.d)*u;
-      q.x=(from.X+(target.X-from.X)*u-450)*q.d/F;
-      q.y=CAMH-(from.Y+(target.Y-from.Y)*u-HOR)*q.d/F;
-    }
+    const p=C.p,s=p.t/p.T,q=battingPitchPoint(p,s);
     ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineCap='round';
+    if(q.d>.5){
     pitchShadow(q);ctx.strokeStyle='rgba(255,255,255,.35)';
-    for(let i=0;i<10;i++){const a=cPos(p,Math.max(0,s-(i+1)*.025)),b=cPos(p,Math.max(0,s-i*.025)),A=prj(a.x,a.y,a.d),Bq=prj(b.x,b.y,b.d);ctx.globalAlpha=(10-i)/12;ctx.lineWidth=Math.max(1,.2*Bq.k*(10-i)/10);ctx.beginPath();ctx.moveTo(A.X,A.Y);ctx.lineTo(Bq.X,Bq.Y);ctx.stroke();}
-    ctx.globalAlpha=1;cBall(q.x,q.y,q.d,1,p.type,p.t+(B.swing?.contact?C.bat/1.5:0));
+    for(let i=0;i<10;i++){const a=battingPitchPoint(p,Math.max(0,s-(i+1)*.025)),b=battingPitchPoint(p,Math.max(0,s-i*.025));if(a.d<=.5||b.d<=.5)continue;const A=prj(a.x,a.y,a.d),Bq=prj(b.x,b.y,b.d);ctx.globalAlpha=(10-i)/12;ctx.lineWidth=Math.max(1,.2*Bq.k*(10-i)/10);ctx.beginPath();ctx.moveTo(A.X,A.Y);ctx.lineTo(Bq.X,Bq.Y);ctx.stroke();}
+    ctx.globalAlpha=1;cBall(q.x,q.y,q.d,1,p.type,p.t);
+    }
   }
   bHitDraw();
   if(zm<.6){ctx.save();ctx.globalAlpha=1-zm/.6;drawBatter();ctx.restore();}
@@ -7139,7 +7141,7 @@ function pmLaunch(){PM.fresh=false;
   const vx=A_.v.x+Math.cos(a)*r/(sol.T*simV),vy=A_.v.y+Math.sin(a)*r*.9/(sol.T*simV);
   const vz=-Math.sqrt(Math.max(100,A_.sp*A_.sp-vx*vx-vy*vy));
   let acc=A_.acc,flut=0;
-  if(K_){const A=7+dance*24;acc={spin:acc.spin,fl:{A,f1:rnd(5,11),f2:rnd(11,19),f3:rnd(5,11),f4:rnd(11,19),p1:rnd(0,6.3),p2:rnd(0,6.3),p3:rnd(0,6.3),p4:rnd(0,6.3)}};}
+  if(K_){const A=1.15*(4.5+dance*14.5);acc={spin:acc.spin,fl:{A,f1:rnd(5,11),f2:rnd(11,19),f3:rnd(5,11),f4:rnd(11,19),p1:rnd(0,6.3),p2:rnd(0,6.3),p3:rnd(0,6.3),p4:rnd(0,6.3)}};}
   const f=pmFly(sol.r0,{x:vx,y:vy,z:vz},acc,true);
   if(K_){const g0=pmFly(sol.r0,{x:vx,y:vy,z:vz},sol.acc,false);flut=Math.hypot(f.x-g0.x,f.y-g0.y)*12*FT;}
   const neutral=pmFly(sol.r0,{x:vx,y:vy,z:vz},{},true);
@@ -8524,6 +8526,11 @@ let fsReal=false;
 $('pauseBtn').addEventListener('click',()=>setPause(!PAUSED));
 /* ---- 版本说明：点标题打开。新版本加在数组最前面 [日期, 中文条目, 英文条目] ---- */
 const RELEASES=[
+  ['2027-01-02 · V65',['蝴蝶球飘移强度比 V64 增加 15%。'],['Increased knuckleball flutter strength by 15% over V64.']],
+  ['2027-01-02 · V64',['蝴蝶球飘移调到原版和 V63 的中间值。'],['Knuckleball flutter now sits halfway between its original strength and V63.']],
+  ['2027-01-02 · V63',['减小蝴蝶球的随机飘移，尤其是投手模式和联机的高质量出手。'],['Reduced knuckleball flutter, especially on clean releases in pitching and LAN play.']],
+  ['2027-01-02 · V62',['挥棒提前启动。来球按投球时钟飞行，到棒头经过击球点时才判定击球并短暂停顿。'],['Start the swing before the pitch reaches the plate. The ball keeps flying until barrel contact.']],
+  ['2027-01-02 · V61',['打击视角的来球穿过好球带并飞出镜头，挥棒按球的实时位置判断，击中时短暂停顿。'],['Pitches continue past the plate and leave the batting camera. Swings track the live ball position and pause briefly on contact.']],
   ['2027-01-01 · V60',['3D 挥棒期间来球持续前进，仅在棒球相接的一帧短暂停顿，随后出球。'],['Keep pitches moving through the swing and briefly hold only at bat–ball contact.']],
   ['2027-01-01 · V59',['3D 打击补全触球前的挥棒，触球时同步出球和音效，取消击中后的顿帧。'],['3D batting now swings through contact with synchronized ball launch and sound, without the impact freeze.']],
   ['2027-01-01 · V58',['3D 人物加了夸张的二次元表情（大笑、星星眼、瀑布泪、暴怒、流汗、蚊香眼等），随比赛情况偶尔出现，有时还配上跳、转圈、扭屁股、抱头、跺脚等搞笑动作；打击时头盔下的脸不再有像下巴绳的线条；全垒打庆祝时队友一律戴头盔。跑回本垒的人会庆祝一下再跑回休息区；我方投出三振时响起 8-bit 版《命运》开头（游戏文件夹里放自己的 strikeout.mp3 可替换）。联机时网络抖动会自动重连并补发漏掉的消息（掉线最多等 90 秒）；修正投球方慢镜头和庆祝画面攻守颜色相反的问题。联机赛前可以拖动名单排棒次，开赛前和每局开始前可以在战术板上拖动名字调整守备。各队球员能力按 Power Rating 和战绩拉开差距，守备和传球对手也生效；每队 3 名投手，部分会额外球种（新增可投曲球、伸卡球、指叉球）。'],['3D players now pull exaggerated anime expressions that match the game situation, now and then with a silly move such as hopping, spinning or stomping. The line under a helmeted batter’s chin is gone, and everyone wears a helmet during home run celebrations. Runners who score celebrate and run to the dugout, and an 8-bit opening of Beethoven’s Fifth plays when you strike a batter out (put your own strikeout.mp3 in the game folder to replace it). LAN play now reconnects after network drops (up to 90 seconds), and the pitching side no longer sees team colours swapped in replays and celebrations. LAN: drag to set the batting order before the game, and drag names on a field board to set the defense before the game and before each inning. Team strength now follows Power Rating and record, opponent fielding and arms count, and each team has 3 pitchers, some with extra pitches (curve, sinker and splitter can now be thrown).']],
